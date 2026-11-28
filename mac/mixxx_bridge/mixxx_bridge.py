@@ -1587,6 +1587,9 @@ def setup_library(fw, args, lib, pm):
             tries = 1
         if ms.start(tries=tries, retry_bg=True):
             fw.music = ms
+            # Musikordner aus dem Panel gleich holen (28.11.2026, Windows beim Freund: ein Fehler in einem der Werkzeuge unten
+            # liess den Abgleich nie starten, der Ordner aus den Einstellungen kam nie an)
+            ms.sync(f"http://{args.send}:{getattr(args, 'pi_web', 8080)}/api/musik/conf")
             ms.on_converted = lambda src, dst: fw.folder is not None and setattr(fw.folder, "t", 0.0)   # neue MP3: Ordner gleich neu einlesen
             ms.meta = fw.meta_for_path
             ms.on_tags = fw.tags_written                            # Tag geschrieben: Liste am Pi gleich mit den neuen Werten
@@ -1632,20 +1635,19 @@ def setup_library(fw, args, lib, pm):
                 from file_check import FileCheck
                 ms.check = FileCheck(lambda: ms.loc.root, fw.lib_with_tags, ms.loc.locate, log=fw.log,
                                      renamed=fw.path_moved, ready=fw.file_tags_ready)
-            except ImportError as e:
+            except Exception as e:                                 # noqa: BLE001  (auch Fehler beim Anlegen, Windows)
                 fw.log(f"Dateien pruefen aus: file_check.py fehlt ({e})")
             try:                                                   # Genre-Editor (Seite /musik/genres)
                 from genre_edit import GenreEditor
                 ms.genres = GenreEditor(fw.lib_with_tags, ms.loc.locate, lambda: ms.loc.root, log=fw.log, ready=fw.file_tags_ready,
                                         on_written=lambda p, f: ms.on_tags is not None and ms.on_tags(p, f))
-            except ImportError as e:
+            except Exception as e:                                 # noqa: BLE001  (auch Fehler beim Anlegen, Windows)
                 fw.log(f"Genre-Editor aus: genre_edit.py fehlt ({e})")
-            ms.sync(f"http://{args.send}:{getattr(args, 'pi_web', 8080)}/api/musik/conf")   # Musikordner aus dem Panel
             try:                                                   # Spur-Kurven vom Pi auf den Stick sichern (neben dem Musikordner)
                 from stems_backup import Keeper
                 fw.stems_backup = Keeper(f"http://{args.send}:{getattr(args, 'pi_web', 8080)}", lambda: ms.loc.root, log=fw.log)
                 fw.stems_backup.start()
-            except ImportError as e:
+            except Exception as e:                                 # noqa: BLE001  (auch Fehler beim Anlegen, Windows)
                 fw.log(f"Kurven-Sicherung aus: stems_backup.py fehlt ({e}), install_launcher.sh erneut ausfuehren")
 
 
