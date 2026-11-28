@@ -294,6 +294,7 @@ class Rig:
     def __init__(self, path="fixtures.yaml"):
         with open(path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
+        Rig.add_builtin_types(cfg, path)
         # Aenderungen aus dem Web-Panel (fixtures_user.json) einarbeiten; ein Fehler dort darf den Start nie verhindern
         import copy as _copy
         self.base_cfg = _copy.deepcopy(cfg)
@@ -357,6 +358,30 @@ class Rig:
                     self.by_name[fx.name] = fx
         self.lock = threading.Lock()
         self.blackout()  # Start immer dunkel (auch der Vega mit Dimmer 0)
+
+    BUILTIN_TYPES = "geraetetypen.yaml"
+
+    @staticmethod
+    def add_builtin_types(cfg, path):
+        """Mitgelieferte Geraetetypen (28.11.2026): geraetetypen.yaml neben fixtures.yaml kommt mit jedem Update neu (die eigene
+        fixtures.yaml bleibt bei einer Aktualisierung stehen). Ergaenzt nur Typen, die in fixtures.yaml fehlen; eigene gehen vor.
+        Ohne die Datei (Entwicklung, eigene Anlage) aendert sich nichts."""
+        p = os.path.join(os.path.dirname(os.path.abspath(path)), Rig.BUILTIN_TYPES)
+        try:
+            with open(p, encoding="utf-8") as f:
+                extra = (yaml.safe_load(f) or {}).get("types") or {}
+        except FileNotFoundError:
+            return []
+        except Exception as e:                       # noqa: BLE001  eine defekte Datei darf den Start nie verhindern
+            print(f"Hinweis: {Rig.BUILTIN_TYPES} nicht benutzt ({e})")
+            return []
+        types = cfg.setdefault("types", {})
+        added = []
+        for k, v in extra.items():
+            if k not in types and isinstance(v, dict) and isinstance(v.get("map"), dict) and v.get("channels"):
+                types[k] = v
+                added.append(k)
+        return added
 
     @staticmethod
     def _check_merged(cfg):

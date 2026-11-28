@@ -146,7 +146,7 @@ def win_zip(dirs=WIN_DIRS):
 # gerade am Pi laufen: nach jedem Einspielen ist die neue Fassung dabei. own=False: neutrale Geraetedatei (alle Geraetetypen,
 # keine Geraete, keine Adressen) und keine HomeMatic-Datei. own=True (Ersatzgeraet): die eigene fixtures.yaml und homematic.yaml.
 PI_SKIP_DIRS = {"__pycache__", "shows", "aufnahmen", "songrec_tmp", "backups", ".git"}
-PI_SKIP_FILES = {"show.conf", "backup.conf", "fixtures.yaml", "homematic.yaml", "MEINE_ANLAGE.md"}   # MEINE_ANLAGE: nur eigene Anlage
+PI_SKIP_FILES = {"show.conf", "backup.conf", "fixtures.yaml", "homematic.yaml", "MEINE_ANLAGE.md", "geraetetypen.yaml"}   # MEINE_ANLAGE: nur eigene Anlage
 PI_SKIP_EXT = (".json", ".pyc", ".tmp", ".bak", ".log", ".zip", ".wav", ".neu", ".alt", ".sqlite", ".DS_Store")
 PI_SHOW_CONF = """# Startoptionen fuer den Dienst "lichtshow" (eine Zeile, ohne Anfuehrungszeichen).
 # --device NAME     Audiokarte per Namensteil, zum Beispiel --device USB (ohne: Standard-Eingang)
@@ -201,6 +201,16 @@ def neutral_fixtures(text, restart="sudo systemctl restart lichtshow"):
             + head.lstrip("\n").rstrip() + "\n\naim_targets: {}\n\nfixtures: []\n")
 
 
+def types_file(text):
+    """geraetetypen.yaml: nur die mitgelieferten Geraetetypen aus fixtures.yaml. Kommt in jedes Paket und wird bei jeder
+    Aktualisierung ersetzt (die eigene fixtures.yaml bleibt stehen), Rig.add_builtin_types ergaenzt fehlende Typen daraus."""
+    import yaml
+    types = (yaml.safe_load(text) or {}).get("types") or {}
+    return ("# geraetetypen.yaml - mitgelieferte Geraetetypen, kommt mit jedem Update neu. Nicht bearbeiten: eigene Typen\n"
+            "# gehoeren in fixtures.yaml oder werden im Panel angelegt, sie gehen vor.\n"
+            + yaml.safe_dump({"types": types}, allow_unicode=True, sort_keys=False, width=200))
+
+
 def _pi_docs(base):
     """Handbuecher und Technische Beschreibung: am Pi neben den Programmen, in der Entwicklung in docs/."""
     out = {}
@@ -244,6 +254,7 @@ def pi_zip(base=HERE, own=False):
         with open(fx, encoding="utf-8") as f:
             text = f.read()
         z.writestr(top + "lichtshow/fixtures.yaml", text if own else neutral_fixtures(text))
+        z.writestr(top + "lichtshow/geraetetypen.yaml", types_file(text))
         if own and os.path.isfile(os.path.join(base, "homematic.yaml")):
             _add(z, os.path.join(base, "homematic.yaml"), top + "lichtshow/homematic.yaml")
     return buf.getvalue()
@@ -344,8 +355,9 @@ def windows_zip(base=HERE, mac_dirs=MAC_DIRS):
         _add_programs(z, base, top + "lichtshow/")
         z.writestr(top + "lichtshow/show.conf", crlf(WIN_SHOW_CONF))
         with open(os.path.join(base, "fixtures.yaml"), encoding="utf-8") as f:
-            z.writestr(top + "lichtshow/fixtures.yaml",
-                       neutral_fixtures(f.read(), "den Light-Butler neu starten (Aufgabenplanung -> Light-Butler)"))
+            text = f.read()
+        z.writestr(top + "lichtshow/fixtures.yaml", neutral_fixtures(text, "den Light-Butler neu starten (Aufgabenplanung -> Light-Butler)"))
+        z.writestr(top + "lichtshow/geraetetypen.yaml", types_file(text))
         _add_helper(z, top + "helfer/", mac_dirs)
     return buf.getvalue()
 
@@ -467,8 +479,9 @@ def mac_full_zip(base=HERE):
         _add_programs(z, base, top + "lichtshow/")
         z.writestr(top + "lichtshow/show.conf", MAC_SHOW_CONF)
         with open(os.path.join(base, "fixtures.yaml"), encoding="utf-8") as f:
-            z.writestr(top + "lichtshow/fixtures.yaml",
-                       neutral_fixtures(f.read(), "den Light-Butler neu starten (launchctl kickstart -k gui/$(id -u)/light-butler.show)"))
+            text = f.read()
+        z.writestr(top + "lichtshow/fixtures.yaml", neutral_fixtures(text, "den Light-Butler neu starten (launchctl kickstart -k gui/$(id -u)/light-butler.show)"))
+        z.writestr(top + "lichtshow/geraetetypen.yaml", types_file(text))
     return buf.getvalue()
 
 
