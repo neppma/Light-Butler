@@ -88,6 +88,27 @@ class Broken(FakeSC):
         raise RuntimeError("Kein Wiedergabegeraet")
 
 
+import threading  # noqa: E402
+
+
+class FirstThreadBroken(FakeSC):
+    """Wie beim Windows-Start (28.11.2026, Error 0x10000001): im ersten Faden geht es nie, in einem frischen schon."""
+    first = None
+
+    def get_microphone(self, id, include_loopback=False):
+        if FirstThreadBroken.first is None:
+            FirstThreadBroken.first = threading.get_ident()
+        if threading.get_ident() == FirstThreadBroken.first:
+            raise RuntimeError("Error 0x10000001")
+        return FakeSC.get_microphone(self, id, include_loopback)
+
+
+got2 = []
+lf = lw.LoopbackIn(lambda b: got2.append(b), 44100, 512, mod=FirstThreadBroken())
+lf.start()
+time.sleep(1.8)
+check(got2 and lf.restarts >= 1 and lf.status()["alive"], "nach einem Fehler beim Start: von selbst neu in frischem Faden, Ton kommt")
+lf.stop()
 lb = lw.LoopbackIn(lambda b: None, 44100, 512, mod=Broken())
 lb.start()
 time.sleep(0.3)

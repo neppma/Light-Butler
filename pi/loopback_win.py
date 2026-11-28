@@ -41,7 +41,7 @@ class LoopbackIn:
         self.mod = mod                           # Tests: nachgebautes soundcard
         self.buf = None
         self.speaker, self.error = "", ""
-        self.t, self.blocks = None, 0
+        self.t, self.blocks, self.restarts = None, 0, 0
         self._run = False
         self._thread = None
 
@@ -52,9 +52,13 @@ class LoopbackIn:
 
     def stop(self):
         self._run = False
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-            self._thread = None
+        for _ in range(3):                       # auch ein gerade neu gestarteter Faden endet
+            t = self._thread
+            if t is None:
+                break
+            t.join(timeout=2.0)
+            if self._thread is t:
+                self._thread = None
         self.buf = None
 
     def _sc(self):
@@ -78,6 +82,15 @@ class LoopbackIn:
                 self.once(sc)
             except Exception as e:               # noqa: BLE001  ein Fehler haelt den Eingang nie an
                 self.error = str(e)[:120]
+                self.restarts += 1
+                for _ in range(10):              # 1 s warten, dann in einem frischen Faden neu (28.11.2026: nach "Error 0x10000001"
+                    if not self._run:            # beim Windows-Start blieb der alte Faden haengen, Umstellen des Eingangs half)
+                        return
+                    time.sleep(0.1)
+                if self._run:
+                    self._thread = threading.Thread(target=self._loop, daemon=True)
+                    self._thread.start()
+                return
             for _ in range(10):                  # 1 s warten, dann neu versuchen
                 if not self._run:
                     return
