@@ -549,7 +549,7 @@ You can also place the **pixel matrix** and the **API display** (a TV or screen 
 Under **⚙** → **Devices and outputs** → **Connections** you see all network devices and whether they are reachable. A tap on the address opens their web interface.
 
 - Per output (DMX, WLED, Nanoleaf) there is **Off**, **On** and **Not present**. **Off** is meant for a while (orange reminder), **Not present** for a rig without this device (no warning).
-- **DMX route:** **Art-Net gateway** over the network or **USB adapter** directly on the lighting computer. For the gateway you enter its **address** below; it applies after the restart.
+- **DMX route:** **Art-Net gateway** over the network or **USB adapter** directly on the lighting computer. For the gateway you enter its **address** below; it applies after the restart. For the USB adapter its **port** is shown below: “automatic” looks for the adapter itself; if it does not find it, choose the COM port from the list.
 - **Art-Net input** (default off): accepts light from another lighting program. The locks for laser, fog and strobe still apply.
 - **Ableton Link** passes the tempo on to Link devices on the network.
 

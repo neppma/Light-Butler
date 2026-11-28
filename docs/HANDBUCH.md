@@ -549,7 +549,7 @@ Auch die **Pixel-Matrix** und die **API-Anzeige** (ein Fernseher oder Bildschirm
 Unter **⚙** → **Geräte und Ausgänge** → **Verbindungen** siehst du alle Netzwerk-Geräte und ob sie erreichbar sind. Ein Tipp auf die Adresse öffnet ihre Weboberfläche.
 
 - Je Ausgabe (DMX, WLED, Nanoleaf) gibt es **Aus**, **An** und **Nicht vorhanden**. **Aus** ist für eine Weile gedacht (orange Erinnerung), **Nicht vorhanden** für eine Anlage ohne dieses Gerät (keine Warnung).
-- **DMX-Weg:** **Art-Net-Gateway** über das Netzwerk oder **USB-Adapter** direkt am Licht-Rechner. Beim Gateway trägst du darunter seine **Adresse** ein, sie gilt nach dem Neustart.
+- **DMX-Weg:** **Art-Net-Gateway** über das Netzwerk oder **USB-Adapter** direkt am Licht-Rechner. Beim Gateway trägst du darunter seine **Adresse** ein, sie gilt nach dem Neustart. Beim USB-Adapter steht darunter sein **Anschluss**: „automatisch“ sucht den Adapter selbst; findet er ihn nicht, wählst du den COM-Anschluss aus der Liste.
 - **Art-Net-Eingang** (Standard aus): nimmt Licht von einem anderen Lichtprogramm an. Die Sperren für Laser, Nebel und Strobe gelten weiter.
 - **Ableton Link** gibt das Tempo an Link-Geräte im Netz weiter.
 

@@ -318,7 +318,7 @@ class Rig:
         self.cfg = cfg
         self.universe = int(cfg.get("universe", 0))
         self.target = cfg.get("artnet_target", "127.0.0.1")
-        self.dmx_port = None                         # Geraetedatei des USB-DMX-Adapters (None = automatisch suchen)
+        self.dmx_port = cfg.get("dmx_port") or None  # Geraetedatei des USB-DMX-Adapters (None = automatisch; im Panel waehlbar)
         self.fixtures = []
         self.by_name = {}
         for e in cfg["fixtures"]:

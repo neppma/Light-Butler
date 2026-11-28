@@ -2262,7 +2262,7 @@ class Show:
                 self.glevel = {k: 1.0 for k, _ in GROUP_LABELS}
             if ("master" in d or "glevel" in d or "blitz_hz" in d or "beam" in d or d.get("glevel_reset")) and self.levels_dirty_t is None:
                 self.levels_dirty_t = time.monotonic()         # gespeichert wird gesammelt (Fader am APC mini senden viel)
-            if any(k in d for k in ("fx_save", "fx_delete", "fx_restore", "fx_desc", "type_save", "type_import", "type_delete", "fx_reset", "restart", "nano_host", "nano_token", "nano_pair", "artnet_target")):
+            if any(k in d for k in ("fx_save", "fx_delete", "fx_restore", "fx_desc", "type_save", "type_import", "type_delete", "fx_reset", "restart", "nano_host", "nano_token", "nano_pair", "artnet_target", "dmx_port")):
                 self._fixture_cmd(d)
             if d.get("backup"):                                # Sicherung jetzt starten (laeuft im Hintergrund)
                 self._backup_now()
@@ -3264,6 +3264,14 @@ class Show:
             ip = fe.cmd_artnet_target(self.rig, d["artnet_target"])
             self._fx_check()
             self.note = f"Art-Net-Gateway {ip} gespeichert." + (" Es gilt nach dem Neustart." if self.fx_pending else "")
+        if "dmx_port" in d:                                # Anschluss des USB-DMX-Adapters, wirkt sofort
+            port = fe.cmd_dmx_port(self.rig, d["dmx_port"])
+            r = self._dmx_router()
+            if r is not None and r.usb is not None:
+                r.usb.port_cfg = port or None
+                r.usb._drop()
+                r.usb.next_try = 0.0
+            self.note = f"USB-DMX-Adapter an {port}." if port else "USB-DMX-Adapter: wird automatisch gesucht."
         if "nano_pair" in d:
             name, n = fe.cmd_nano_pair(self.rig, d["nano_pair"])
             self._fx_check()
@@ -4266,7 +4274,8 @@ def main():
     rig = Rig(a.config)
     if a.target:
         rig.target = a.target
-    rig.dmx_port = a.dmx_port
+    if a.dmx_port:                                         # --dmx-port geht vor der Wahl im Panel
+        rig.dmx_port = a.dmx_port
     problems = rig.check()
     if problems:
         sys.exit("YAML-Probleme: " + "; ".join(problems))

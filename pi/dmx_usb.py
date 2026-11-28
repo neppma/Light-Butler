@@ -21,17 +21,38 @@ BREAK_S = 0.00011             # Break: DMX verlangt mindestens 88 us
 MAB_S = 0.00002               # Mark after Break: mindestens 8 us
 
 
-def find_port(serial_mod):
-    """Geraetedatei des ersten FTDI-Adapters (z. B. /dev/ttyUSB0), sonst None."""
+def _comports(serial_mod):
     try:
         from serial.tools import list_ports
-        ports = list_ports.comports()
+        return list_ports.comports()
     except Exception:                                   # noqa: BLE001
-        ports = getattr(serial_mod, "fake_ports", [])
+        return getattr(serial_mod, "fake_ports", [])
+
+
+def find_port(serial_mod):
+    """Geraetedatei des ersten FTDI-Adapters (z. B. /dev/ttyUSB0, COM3), sonst None. Zuerst FT232R (0403:6001), dann jeder
+    andere FTDI-Chip (FT230X, FT232H ..., 28.11.2026: Adapter am Surface eines Freundes wurde nicht gefunden)."""
+    ports = list(_comports(serial_mod))
     for p in ports:
         if getattr(p, "vid", None) == FTDI_VID and getattr(p, "pid", None) == FTDI_PID:
             return p.device
+    for p in ports:
+        if getattr(p, "vid", None) == FTDI_VID:
+            return p.device
+    for p in ports:                                     # Kennung nur im Text (FTDI-Treiber: FTDIBUS\VID_0403+PID_6001+...)
+        if "VID_0403" in str(getattr(p, "hwid", "") or "").upper() or str(getattr(p, "manufacturer", "") or "").upper() == "FTDI":
+            return p.device
     return None
+
+
+def list_ports(serial_mod=None):
+    """Alle seriellen Anschluesse fuers Panel (Wahl von Hand): Geraet, Beschreibung, Kennung, FTDI ja/nein."""
+    out = []
+    for p in _comports(serial_mod):
+        vid, pid = getattr(p, "vid", None), getattr(p, "pid", None)
+        out.append({"device": str(getattr(p, "device", "")), "desc": str(getattr(p, "description", "") or "")[:80],
+                    "id": "%04X:%04X" % (vid, pid) if vid is not None and pid is not None else "", "ftdi": vid == FTDI_VID})
+    return out
 
 
 class OpenDmxSender:

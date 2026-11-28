@@ -38,7 +38,7 @@ ROLES = ["dimmer", "r", "g", "b", "w", "uv", "strobe"]          # Parameter, die
 
 
 def empty_user():
-    return {"version": 1, "edits": {}, "added": [], "removed": [], "types": {}, "desc": {}, "nano_host": "", "artnet_target": ""}
+    return {"version": 1, "edits": {}, "added": [], "removed": [], "types": {}, "desc": {}, "nano_host": "", "artnet_target": "", "dmx_port": ""}
 
 
 def user_path_for(yaml_path, cfg=None):
@@ -105,6 +105,9 @@ def apply_user(cfg, user):
     nh = user.get("nano_host")
     if nh and _ip_ok(nh):
         c["nano_host"] = nh
+    dp = user.get("dmx_port")
+    if dp and DMX_PORT_RE.match(str(dp)):
+        c["dmx_port"] = str(dp)
     at = user.get("artnet_target")
     if at and _ip_ok(at):
         c["artnet_target"] = at
@@ -523,6 +526,22 @@ def cmd_artnet_target(rig, ip):
     rig.user = u
     save_user(rig.user_path, u)
     return ip or base
+
+
+DMX_PORT_RE = re.compile(r"^(COM[0-9]{1,3}|/dev/(tty|cu)[A-Za-z0-9._-]{1,40})$")
+
+
+def cmd_dmx_port(rig, port):
+    """Anschluss des USB-DMX-Adapters von Hand (28.11.2026), leer = automatisch (FTDI suchen). Wirkt sofort."""
+    port = str(port or "").strip()
+    if port and not DMX_PORT_RE.match(port):
+        raise ValueError("Der Anschluss muss wie COM3 oder /dev/ttyUSB0 aussehen")
+    u = copy.deepcopy(rig.user)
+    u["dmx_port"] = port
+    rig.user = u
+    save_user(rig.user_path, u)
+    rig.dmx_port = port or None
+    return port
 
 
 def artnet_info(rig):
