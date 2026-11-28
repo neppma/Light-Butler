@@ -169,7 +169,7 @@ Alle außer AUTO sind **Taster**: Sie wirken nur, solange du drückst.
 
 ### Farbe und Licht-Mix
 
-- **Farbe:** eine Farbe antippen = nur diese Farbe. Mehrere Farben antippen = sie wechseln sich bei jeder Phrase und jedem Drop ab. Nochmal antippen nimmt eine Farbe weg. Weiß und UV gehen nur einzeln.
+- **Farbe:** eine Farbe antippen = nur diese Farbe, auch ohne Musik für Ambiente und das ruhige Atmen. Mehrere Farben antippen = sie wechseln sich bei jeder Phrase und jedem Drop ab (ohne Musik alle 20 Sekunden). Nochmal antippen nimmt eine Farbe weg. Weiß und UV gehen nur einzeln.
 - **Licht-Mix:** ein Muster für alle Lichter, zum Beispiel **Disco**, **Carousel**, **Sparkle**, **Static** (Farben bleiben stehen), **Chase-Out**, **Chase-In**, **Scanner** oder **Rainbow**. Nochmal antippen wählt ab.
 
 ### Bewegung, Ziele und Beam

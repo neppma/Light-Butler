@@ -329,7 +329,7 @@ When switched off, all spiders always light up and the moving head runs independ
 | silence | short darkening right before the drop |
 | drop | white impact (0.6 s), then full colour and brightness for the set drop duration, faded out softly in the last second. A strobe burst only comes with the permission |
 | break | dimmed, calm light without a bass carpet |
-| no music | idle mode, the lasers are off |
+| no music | idle mode, the lasers are off; colours chosen by hand also apply here (`Show._render_idle`) |
 
 **Scenes**
 

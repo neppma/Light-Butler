@@ -4457,6 +4457,9 @@ class Show:
             return
         breath = 0.5 + 0.5 * math.sin(now * 0.25)
         hue = (now * 0.01) % 1.0
+        hues = [SCENE_COLORS[c] for c in self.auto_colors if c in SCENE_COLORS] if not self.pilot else []
+        if hues:                                          # Farbe von Hand gewaehlt: gilt auch ohne Musik (28.11.2026, beim Freund
+            hue = hues[int(now // 20) % len(hues)]        # wanderte die Nebelmaschine trotz Rot), mehrere wechseln alle 20 s
         for fx, zi in self.bars + self.wash + self.barlight:
             r, g, b = hsv(hue, 1.0, 0.06 + 0.1 * breath)
             self.paint(fx, zi, r, g, b)

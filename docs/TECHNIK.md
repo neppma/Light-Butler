@@ -329,7 +329,7 @@ Ausgeschaltet leuchten alle Spider immer, und der Moving Head läuft unabhängig
 | Stille | kurzes Abdunkeln direkt vor dem Drop |
 | Drop | weißer Einschlag (0,6 s), dann volle Farbe und Helligkeit für die eingestellte Drop-Dauer, in der letzten Sekunde weich ausgeblendet. Ein Strobo-Burst kommt nur mit Erlaubnis |
 | Break | gedimmtes, ruhiges Licht ohne Bassteppich |
-| keine Musik | Ruhemodus, die Laser sind aus |
+| keine Musik | Ruhemodus, die Laser sind aus; von Hand gewählte Farben gelten auch hier (`Show._render_idle`) |
 
 **Szenen**
 

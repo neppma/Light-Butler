@@ -169,7 +169,7 @@ All except AUTO are **push buttons**: they only act while you hold them.
 
 ### Color and Light Mix
 
-- **Color:** tap one colour = only this colour. Tap several colours = they alternate at every phrase and every drop. Tap again removes a colour. White and UV only work on their own.
+- **Color:** tap one colour = only this colour, also without music for ambience plus the calm breathing. Tap several colours = they alternate at every phrase and every drop (without music every 20 seconds). Tap again removes a colour. White and UV only work on their own.
 - **Light Mix:** a pattern for all lights, for example **Disco**, **Carousel**, **Sparkle**, **Static** (colours stand still), **Chase-Out**, **Chase-In**, **Scanner** or **Rainbow**. Tap again deselects it.
 
 ### Movement, targets and Beam
