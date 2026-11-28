@@ -401,6 +401,12 @@ class Analyzer:
             return block[:, 1]
         return block.mean(axis=1)
 
+    def _clip_level(self):
+        """Ab welchem Spitzenwert der Eingang als uebersteuert gilt. Wiedergabe dieses PCs (WASAPI-Loopback, 28.11.2026): der Ton
+        kommt digital vor dem Lautstaerkeregler von Windows, gemasterte Musik erreicht dort fast 100 %, ohne verzerrt zu sein;
+        uebersteuert ist erst ein Wert ueber 100 % (Fliesskomma kann das). Sonst wie bisher 98,5 %."""
+        return 1.001 if self._loop_in is not None else 0.985
+
     def _loop(self):
         while self._run:
             try:
@@ -409,7 +415,7 @@ class Analyzer:
                 continue
             raw_peak = float(np.max(np.abs(block))) if block.size else 0.0
             now = time.time()
-            if raw_peak >= 0.985:                          # Vollaussteuerung am Eingang = uebersteuert
+            if raw_peak >= self._clip_level():              # Vollaussteuerung am Eingang = uebersteuert
                 self.clip_t = now
             mono = self._select(block) * (10.0 ** (self.gain_db / 20.0))
             peak_db = 20.0 * math.log10(max(float(np.max(np.abs(mono))), 1e-6))

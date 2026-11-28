@@ -104,10 +104,12 @@ time.sleep(0.6)
 info = a.audio_info()
 check(a.dev_name == lw.LOOP_NAME and info["running"] and info["loop"]["alive"], "gewaehlt: laeuft, Status im Audio-Eingang")
 check(a.level()["alive"] and a.level()["rms_db"] > -40, "Pegel kommt an")
+check(a._clip_level() > 1.0, "Wiedergabe dieses PCs: volle Aussteuerung (gemasterte Musik) gilt nicht als uebersteuert")
 from audio_net import NET_NAME  # noqa: E402
 a.net_port = 0
 a._switch(NET_NAME)
 check(a._loop_in is None and a.dev_name == NET_NAME, "zurueck auf einen anderen Eingang: Loopback geschlossen")
+check(a._clip_level() == 0.985, "andere Eingaenge: Uebersteuerung wie bisher ab 98,5 %")
 a.stop()
 a._close_stream()
 
