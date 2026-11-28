@@ -76,8 +76,20 @@ MUSIK_ARGS = ["--no-stems"]          # Musik-Rechner (16.11.2026): Helfer mit AP
 PI_FILE = ".light-butler-pi"         # Adresse des Light-Butler, schreibt der Installer (wie install_mac.sh und deploy.sh)
 
 
-def pi_host(home=None):
-    """Adresse des Light-Butler aus ~/.light-butler-pi (erste Zeile), sonst lightbutler.local."""
+def local_light_butler(timeout=1.0):
+    """Laeuft der Light-Butler auf diesem PC (Port 8080)? Nur eine kurze Anfrage an 127.0.0.1, nichts wird geaendert."""
+    try:
+        import urllib.request
+        with urllib.request.urlopen("http://127.0.0.1:8080/api/takt", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:                                       # noqa: BLE001
+        return False
+
+
+def pi_host(home=None, local=None):
+    """Adresse des Light-Butler aus ~/.light-butler-pi (erste Zeile). Ohne Datei: dieser PC, wenn der Light-Butler hier laeuft
+    (28.11.2026: Musik-Setup zusaetzlich auf dem Licht-PC eines Freundes suchte lightbutler.local und fand nichts), sonst
+    lightbutler.local."""
     try:
         with open(os.path.join(home or os.path.expanduser("~"), PI_FILE), encoding="utf-8") as f:
             h = f.readline().strip()
@@ -85,6 +97,8 @@ def pi_host(home=None):
             return h
     except OSError:
         pass
+    if (local or local_light_butler)():
+        return "127.0.0.1"
     return "lightbutler.local"
 
 

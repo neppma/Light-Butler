@@ -123,11 +123,12 @@ check(all(x in src for x in ("COLLECT", "if available(m)")), "nur installierte P
 
 # Musik-Rechner (16.11.2026): --musik startet den Helfer ohne Fenster, --helfer-musik mit der Adresse aus ~/.light-butler-pi
 home = tempfile.mkdtemp(prefix="s2l_home_")
-check(lbe.pi_host(home) == "lightbutler.local", "ohne Datei: lightbutler.local")
+check(lbe.pi_host(home, local=lambda: False) == "lightbutler.local", "ohne Datei: lightbutler.local")
+check(lbe.pi_host(home, local=lambda: True) == "127.0.0.1", "ohne Datei, Light-Butler laeuft auf diesem PC: 127.0.0.1 (28.11.2026)")
 open(os.path.join(home, ".light-butler-pi"), "w").write("licht.example\n")
-check(lbe.pi_host(home) == "licht.example", "Adresse aus .light-butler-pi")
+check(lbe.pi_host(home, local=lambda: True) == "licht.example", "Adresse aus .light-butler-pi geht vor")
 open(os.path.join(home, ".light-butler-pi"), "w").write("a b;rm\n")
-check(lbe.pi_host(home) == "lightbutler.local", "ungueltige Adresse: Standard")
+check(lbe.pi_host(home, local=lambda: False) == "lightbutler.local", "ungueltige Adresse: Standard")
 base3 = tempfile.mkdtemp(prefix="s2l_exe_")
 os.makedirs(os.path.join(base3, "helfer", "helper"))
 open(os.path.join(base3, "helfer", "helper", "helper.py"), "w").write("# Attrappe\n")
