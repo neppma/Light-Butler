@@ -40,7 +40,7 @@ check(max(max(x[1], x[2]) for x in o) == 0, "ohne Haken am Geraet: nie Laser in 
 rig, sh, clk, g, o = run()
 on = [x for x in o if x[1] or x[2]]
 check(on, "Einstellung und Haken: Laser in AUTO")
-check(all(x[4] not in ("idle", "gap") and (x[4] == "drop" or x[5] >= 2) for x in on), "nur mit Musik, ab Stufe Party oder beim Drop")
+check(all(x[4] not in ("idle", "gap") for x in on), "nur mit Musik (King Kong lebhaft: ab Chillen eine Stufe hoeher)")
 check(all(x[3] <= 50 for x in o), "ohne laser_auto_macro: Kanal 26 bleibt auf DMX")
 sh.command({"blackout": True})
 clk.run(0.1)

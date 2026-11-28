@@ -63,7 +63,7 @@ for mv in ("circle", "vertical", "random"):
 sh.command({"move": "random"})                                      # nochmal tippen = wieder nach der Musik
 seen = []
 clk.run(10, lambda t: seen.append(arms()))
-check(all(a[0] == a[2] == a[4] and a[1] == a[3] == a[5] for a in seen[-100:]), "nach der Musik: wie die Spider (1/3/5 und 2/4/6)")
+check(len({tuple(a) for a in seen[-200:]}) > 20, "nach der Musik: lebhaft, die Arme wechseln ihre Muster (lively)")
 # Center-Beam (Kanal 16 Helligkeit, Kanal 3 Drehung): leuchtet und dreht mit der Musik, BLACKOUT und Szene Laser aus
 cb, rz = [], []
 clk.run(30, lambda t: (cb.append(g("center_beam")), rz.append(g("axis_z"))))

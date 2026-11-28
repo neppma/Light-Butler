@@ -768,6 +768,8 @@ class Show:
             if (c["laser_auto"] > 0.5 and self.override is None and not frozen and not building and not cfrozen and not sm_on
                     and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")):
                 self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
+            else:
+                self._la_on, self._la_gate = False, self._laser_gate(now, "mid")
         self._own_strobe_end()
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
             self.output.delay_frames = int(round(c["light_delay_ms"] / 25.0))   # Licht-Verzoegerung (25.11.2026)
@@ -2035,24 +2037,25 @@ class Show:
         Stop/Ziel/Ruhe = Mitte und still, sonst (nach der Musik, Ente, Schwimmer) leichter Schwenk mit den Spidern.
         Dazu der Center-Beam: Helligkeit (Kanal 16) und Drehung (Kanal 3) nach Stufe, in Ruhe aus."""
         stop = self.mo is not None and (self.mo.get("hold") or self.mo.get("stop"))
-        tier = max(0, min(3, tier))
+        tier = self._fx_tier(fx, tier)                            # Temperament: lively hebt die Stufe fuer dieses Geraet
         drop = self.state == "drop"
         # Center-Beam (am Geraet geprueft 28.11.2026): Kanal 16 Helligkeit, Kanal 3 Drehung (0 bis 10 steht, ab 11 dreht er)
         if "center_beam" in fx.map:
-            lvl = 0 if (idle or stop) else (255 if drop else (0, 110, 180, 255)[tier])
+            lvl = 0 if (idle or stop) else (255 if drop else (90, 150, 210, 255)[tier])
             fx.set("center_beam", int(lvl * self.master))
-        if "strip1" in fx.map:                                    # LED-Streifen (Kanal 22-25): Muster je 8 Takte, Tempo nach Stufe
+        if "strip1" in fx.map:                                    # LED-Ringe (Kanal 22-25): Muster je 8 Takte, Tempo nach Stufe
             k = (self.step // (8 * max(1, self.bar_len))) + getattr(self, "cue_seq", 0)
-            on = not (idle or stop) and tier >= 1
-            spd = min((60, 90, 140, 200)[tier] + (40 if drop else 0), 255 if self.strobe else 120)   # ohne Erlaubnis gemaessigt
+            on = not (idle or stop)
+            spd = min((70, 110, 160, 220)[tier] + (35 if drop else 0), 255 if self.strobe else 120)   # ohne Erlaubnis gemaessigt
             for n, (p, ps) in enumerate((("strip1", "strip1_speed"), ("strip2", "strip2_speed"))):
                 if p in fx.map:
                     fx.set(p, 10 + ((k + 7 * n) % 24) * 10 + 5 if on else 0)
                     if ps in fx.map:
                         fx.set(ps, spd if on else 0)
         if "motif" in fx.map:                                     # Kanal 17: bewegte Punkte am Boden (Helligkeit), ab Groove
-            lvl = 0 if (idle or stop) else (255 if drop else (0, 80, 160, 255)[tier])
+            lvl = 0 if (idle or stop) else (255 if drop else (60, 120, 190, 255)[tier])
             fx.set("motif", int(lvl * self.master))
+        self._fx_strobe_accent(fx, idle or stop, tier, drop)
         if "axis_z" in fx.map:
             fx.set("axis_z", 0 if (idle or stop or (self.sc.move if self.sc is not None else self.auto_move) == "home")
                    else min(255, (25, 50, 90, 140)[tier] + (40 if drop else 0)))
@@ -2060,7 +2063,7 @@ class Show:
             if "axis_x_speed" in fx.map:
                 fx.set("axis_x_speed", 255)
             return
-        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        m = self._fx_move(fx)
         beats = now * bpm / 60.0
         bl = max(1, self.bar_len)
         x, xs = 128.0, 255
@@ -2086,6 +2089,36 @@ class Show:
         if "axis_x_speed" in fx.map:
             fx.set("axis_x_speed", xs)
 
+    LIVELY_MOVES = ("sweep", "circle", "random", "horizontal")   # lebhafte Geraete nach der Musik: je 8 Takte ein anderes Muster
+
+    def _fx_tier(self, fx, tier):
+        """Stufe fuer ein Geraet: Typ-Schluessel lively (King Kong 1, 28.11.2026, Wunsch: mehr Leben) hebt sie, hoechstens 3."""
+        return max(0, min(3, int(tier) + int(fx.tdef.get("lively", 0) or 0)))
+
+    def _fx_move(self, fx):
+        """Bewegung fuer ein Geraet: die gewaehlte; nach der Musik bei lebhaften Geraeten je 8 Takte ein anderes Muster."""
+        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        if m in ("auto", "duck", "fan") and fx.tdef.get("lively"):
+            k = (self.step // (8 * max(1, self.bar_len))) + getattr(self, "cue_seq", 0)
+            m = self.LIVELY_MOVES[k % len(self.LIVELY_MOVES)]
+        return m
+
+    def _fx_strobe_accent(self, fx, off, tier, drop):
+        """Stroboskop-Akzente eines Geraets mit strobe_own (King Kong Kanal 20/21), nur mit Strobe-Erlaubnis (Regel 4): beim Drop
+        die ersten 2,5 s, ab Party am Anfang jeder 8-Takt-Phrase einen Takt lang. Tempo nach Stufe."""
+        so = fx.tdef.get("strobe_own")
+        if not so or off or not self.strobe:
+            return
+        bl = max(1, self.bar_len)
+        t_drop = (self.last_t or 0.0) - self.state_t
+        if not ((drop and t_drop < 2.5) or (tier >= 2 and self.step % (8 * bl) < bl)):
+            return
+        v = int(so.get("lo", 40) + (so.get("hi", 230) - so.get("lo", 40)) * (0.85 if drop else 0.4 + 0.15 * tier))
+        for p in so.get("params", []):
+            if p in fx.map and p not in fx.locked_params:
+                fx.set(p, v)
+        self._own_on.add(id(fx))
+
     ARM_AMP = (25, 45, 70, 95)                                   # Ausschlag der Arme je Stufe (0 bis 255 = 0 bis 180 Grad)
 
     def _arm_pattern(self, fx, st, now, bpm, idle, tier, dt):
@@ -2094,7 +2127,7 @@ class Show:
         gemeinsam. Sonst False: dann wie die Spider (tilt1/tilt2 im Wechsel). Docooler (zwei Arme) aendern sich nie."""
         if "tilt3" not in fx.map:
             return False
-        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        m = self._fx_move(fx)
         if m not in ("circle", "horizontal", "sweep", "random", "vertical"):
             return False
         arms = []
@@ -2105,7 +2138,7 @@ class Show:
         n = len(arms)
         beats = now * bpm / 60.0
         bl = max(1, self.bar_len)
-        amp = 0.0 if idle else self.ARM_AMP[max(0, min(3, tier))]
+        amp = 0.0 if idle else self.ARM_AMP[self._fx_tier(fx, tier)]
         for k, p in enumerate(arms):
             if m == "circle":
                 v = 127 + amp * math.sin(2 * math.pi * (beats / (2 * bl) - k / n))       # Welle laeuft rundherum (2 Takte)
@@ -4105,19 +4138,30 @@ class Show:
         self.laser_on = True
 
     def _laser_auto(self, now):
-        """Laser in AUTO (vom Nutzer freigegebene Ausnahme zu Regel 2, 28.11.2026): nur Geraete mit dem Haken laser_auto, nur ab
-        Stufe Party (2 bzw. 4 von 8 Takten) und beim Drop, im Takt gepulst (_laser_gate). Die Freigabe gilt wie in der Szene
+        """Laser in AUTO (vom Nutzer freigegebene Ausnahme zu Regel 2, 28.11.2026): nur Geraete mit dem Haken laser_auto, ab Stufe
+        Groove 2 von 8 Takten, Party 4 von 8, Vollgas und Drop immer (Typ lively hebt die Stufe), im Takt gepulst (_laser_gate),
+        eingeschaltet nur am Anfang eines Pulses (ohne Strobe-Erlaubnis hoechstens 2 pro Sekunde). Die Freigabe gilt wie in der Szene
         Laser nur fuer dieses Bild; der Aufrufer prueft BLACKOUT, Freeze, Stille, Sprache, Szene, Ziel und Showmanager.
         Mit laser_auto_macro und Strobe-Erlaubnis beim Drop das eigene Zufallsprogramm des Geraets (auto_mode)."""
         lasers = [fx for fx in self.lasers if fx.extra.get("laser_auto") and not fx.locked]
+        prev_on, prev_gate = getattr(self, "_la_on", False), getattr(self, "_la_gate", False)
+        raw = self._laser_gate(now, "mid")                        # Puls jedes Bild mitverfolgen, auch wenn die Laser gerade ruhen
+        self._la_on, self._la_gate = False, raw
         if not lasers:
             return
-        tier, drop, bl = self.eff_tier(), self.state == "drop", max(1, self.bar_len)
-        if not drop and tier < 2:
+        drop, bl = self.state == "drop", max(1, self.bar_len)
+        tier = max(self._fx_tier(fx, self.eff_tier()) for fx in lasers)      # Temperament (lively) zaehlt mit
+        if not drop and tier < 1:
             return
-        if not drop and (self.step // bl) % 8 >= (2 if tier == 2 else 4):
-            return
-        gate = self._laser_gate(now, "mid")
+        if not drop and tier < 3 and (self.step // bl) % 8 >= (2 if tier == 1 else 4):
+            return                                                # Groove 2 von 8 Takten, Party 4 von 8, Vollgas immer
+        gate = raw and (prev_on or not prev_gate)                 # nur am Anfang eines Pulses an (hoechstens 2/s ohne Erlaubnis)
+        if gate and not prev_on:
+            if not self.strobe and now - getattr(self, "_la_t", -9.0) < 0.5:
+                gate = False                                      # Mindestabstand 0,5 s, auch wenn das Tempo noch unsicher ist
+            else:
+                self._la_t = now
+        self._la_on = gate
         macro = drop and self.cfg["laser_auto_macro"] > 0.5 and self.strobe
         for fx in lasers:
             fx.laser_unlock = True
