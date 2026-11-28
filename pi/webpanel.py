@@ -506,7 +506,7 @@ body.vfx>*:not(#fxsec):not(#toast):not(script){display:none!important}
 <script>
 const MIXP=__MIXP__, MOVES=__MOVES__, COLORS=__COLORS__, SPEEDS=__SPEEDS__, AIMS=__AIMS__, STYB=__STYB__, STYHUE=__STYHUE__;
 const ECOL=['#2f4f8f','#33609f','#2f7a9a','#2f8a80','#2f8a5a','#6f9933','#339933','#997733','#993333','#b02a5a'];   // Energiestufe E1-E10: blau ruhig bis rot, 7-9 wie die Trackfarben in Mixxx
-let LANG='',TXT=__TEXTS__,TXREV=-1,HL=null;
+let LANG='',TXT=__TEXTS__,TXREV=-1,HL=null;const PLAT=__PLAT__;   // Betriebssystem des Licht-Rechners (linux, win32, darwin)
 function tr(k){const t=TXT[k];return esc(t?t[LANG==='de'?0:1]:k).replace(/[|]/g,'<br>')}
 function setLang(l,force){l=l==='de'?'de':'en';const hb=document.getElementById('helpbtn');if(hb)hb.href='/help?lang='+l;if(l===LANG&&!force)return;LANG=l;if(window.S2LNAV)S2LNAV.set(l,TXT);document.documentElement.lang=l;
  document.querySelectorAll('[data-tx]').forEach(e=>e.innerHTML=tr(e.dataset.tx));
@@ -1045,6 +1045,7 @@ function renderAudio(){
  AUD.devices.forEach(d=>{h+='<option value="'+esc(d.name)+'"'+(d.current?' selected':'')+'>'+esc(d.name)+' ('+d.channels+' Kanäle, '+d.rate+' Hz)</option>'});
  h+='</select><button id="aud_scan" style="margin:6px 0 4px" title="Neu eingesteckte Soundkarten (zum Beispiel USB) finden, ohne den Dienst neu zu starten. Der Ton setzt dabei kurz aus.">Geräte neu suchen</button>';
  if(AUD.net){const n=AUD.net;h+='<div style="font-size:13px;margin:4px 0 6px;color:'+(n.alive?'#9fd0ff':'#ffb86b')+'">'+(n.alive?'<span class="dot ok"></span>Empfängt vom Musik-Rechner ('+esc(n.src)+')'+(n.lost?' · '+n.lost+' Pakete verloren':''):(n.error?esc(n.error):'Wartet auf Ton vom Musik-Rechner: am Mac App „Light-Butler Mixxx“ starten, Ton über BlackHole ausgeben'))+'</div>'}
+ if(AUD.loop){const n=AUD.loop;h+='<div style="font-size:13px;margin:4px 0 6px;color:'+(n.alive?'#9fd0ff':'#ffb86b')+'">'+(n.alive?'<span class="dot ok"></span>Hört mit, was dieser PC abspielt'+(n.speaker?' ('+esc(n.speaker)+')':''):n.error?esc(n.error):'Wartet auf das Wiedergabegerät …')+'</div>'}   // Windows: Wiedergabe dieses PCs (28.11.2026)
  if(AUD.bt){const n=AUD.bt;h+='<div style="font-size:13px;margin:4px 0 6px;color:'+(n.alive?'#9fd0ff':'#ffb86b')+'">'+(n.alive?'<span class="dot ok"></span>Empfängt über Bluetooth'+(n.src?' von '+esc(n.src):'')+(n.rate&&n.rate!==AUD.rate?' ('+n.rate+' Hz, umgerechnet)':''):n.error?esc(n.error):n.connected?'Verbunden'+(n.src?' mit '+esc(n.src):'')+': am Gerät Musik abspielen':'Noch kein Ton über Bluetooth: am Handy „Light-Butler“ als Ausgabe wählen und Musik abspielen')+'</div>'}
  h+='<div id="wlanbox" style="margin:6px 0 4px"></div><div id="netoutbox" style="margin:6px 0 4px"></div><div id="btbox" style="margin:6px 0 10px;border-top:1px solid #2a2f45;padding-top:8px"></div>';
  if(AUD.error)h+='<div style="color:#ff6b5a;font-size:13px;margin-bottom:6px">'+esc(AUD.error)+'</div>';
@@ -1064,7 +1065,7 @@ function renderAudio(){
   h+='<div id="aud_recst" style="font-size:13px;margin:6px 0"></div>';
   if(R.files&&R.files.length){h+='<div style="font-size:13px;color:#aab;margin-top:4px">'+R.n+' Aufnahme'+(R.n===1?'':'n')+', '+R.mb+' MB <button id="aud_recdel" class="danger" style="min-height:26px;padding:0 10px;margin-left:6px">Alle löschen</button></div>';
    h+='<div style="max-height:180px;overflow:auto;font-size:13px">'+R.files.map(f=>'<div><a href="/aufnahmen/'+encodeURIComponent(f.name)+'" download>⤓ '+esc(f.name)+'</a> <span style="color:#889">'+Math.round(f.dur)+' s, '+(f.ch==2?'Stereo':f.ch==1?'Mono':f.ch+' Kanäle')+', '+(f.size/1e6).toFixed(1)+' MB'+(f.mp3?', MP3':f.conv?', WAV, wird zur MP3':', WAV')+'</span></div>').join('')+'</div>'}
-  const E=R.enc||{};if(R.mp3===false)h+='<div style="font-size:12px;color:#ffb86b;margin-top:4px">Für MP3 fehlt am Pi lame (oder ffmpeg): die Aufnahmen bleiben WAV. Einmal im Terminal: ssh -t admin@'+esc(location.hostname)+' sudo apt-get install -y lame, dann den Dienst neu starten.</div>';
+  const E=R.enc||{};if(R.mp3===false)h+='<div style="font-size:12px;color:#ffb86b;margin-top:4px">'+(PLAT==='win32'?'Für MP3 fehlt am Licht-Rechner ffmpeg (oder lame): die Aufnahmen bleiben WAV. Einmal in der Eingabeaufforderung: winget install ffmpeg, dann den Light-Butler neu starten.':PLAT==='darwin'?'Für MP3 fehlt am Licht-Rechner lame (oder ffmpeg): die Aufnahmen bleiben WAV. Einmal im Terminal: brew install lame, dann den Light-Butler neu starten.':'Für MP3 fehlt am Pi lame (oder ffmpeg): die Aufnahmen bleiben WAV. Einmal im Terminal: ssh -t admin@'+esc(location.hostname)+' sudo apt-get install -y lame, dann den Dienst neu starten.')+'</div>';
   else if(E.cur||E.wait||E.last||E.err)h+='<div style="font-size:12px;color:#889;margin-top:4px">'+(E.cur?'Wandle '+esc(E.cur)+' zur MP3 …'+(E.wait?' (noch '+E.wait+' danach)':''):'')+(E.last&&E.last.x?(E.cur?' · ':'')+'Zuletzt '+E.last.s+' s gebraucht ('+E.last.x+'-fach schneller als die Aufnahme, niedrigste Priorität)':'')+(E.err?' <span style="color:#ffb86b">'+esc(E.err)+'</span>':'')+'</div>';
   h+='</div>'}
  b.innerHTML=h;
@@ -1670,7 +1671,8 @@ def make_page():
             .replace("__MOVES__", json.dumps(MOVES)).replace("__COLORS__", json.dumps(COLORS))
             .replace("__SPEEDS__", json.dumps(SPEEDS)).replace("__AIMS__", json.dumps(AIMS))
             .replace("__STYB__", json.dumps(STYLE_BTNS)).replace("__STYHUE__", json.dumps({k: v["colors"] for k, v in STYLES.items()}))
-            .replace("__TEXTS__", json.dumps({k: [de, en] for k, _, de, en in catalog()}, ensure_ascii=False)))
+            .replace("__TEXTS__", json.dumps({k: [de, en] for k, _, de, en in catalog()}, ensure_ascii=False))
+            .replace("__PLAT__", json.dumps(sys.platform)))
 
 
 # ---- Fixture-Ansicht: Kanalbeschreibungen --------------------------------------------------------

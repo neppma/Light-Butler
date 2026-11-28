@@ -7,5 +7,6 @@ pyyaml
 # python-rtmidi
 # aubio   (optional, Beat-Erkennung)
 # pyserial   (optional, DMX direkt ueber den FTDI-USB-Adapter, dmx_usb.py)
+# soundcard   (nur Windows, optional: Eingang "Wiedergabe dieses PCs", loopback_win.py)
 # LinkPython-extern   (optional, Ableton Link: Tempo ins Netz)
 # SongRec   (optional, Titelerkennung, kein Python-Paket: am Pi per snap install songrec, siehe Handbuch)

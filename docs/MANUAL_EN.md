@@ -638,6 +638,8 @@ Use a line input, never a microphone input.
 
 **Bluetooth:** The lighting computer can also receive music via Bluetooth, like a speaker. Under **Audio input** → **Bluetooth-Empfänger** press **Sichtbar machen** (make visible, 3 minutes), pair "Light-Butler" on the phone and choose the input **Bluetooth** at the top. Set it up once before: the hint there names the command. So that the music from the phone can still be heard, choose an output of the lighting computer below at **Ton weiterleiten an** (forward sound to: headphone socket or USB sound card into the mixer). The same exists for the sound from the music computer: **Ton vom Musik-Rechner weiterleiten an**, in case the music computer is away from the mixer. A **Bluetooth speaker** also works as output: find it with **Geräte suchen** (search devices), **Koppeln** (pair), then it appears in the list. Since it plays a little later, the **light delay** in milliseconds can be set under settings → safety (about 150 to 250). If the Bluetooth sound stutters while the lighting computer is on a cable, press **WLAN trennen** (disconnect Wi-Fi) there (Bluetooth shares the radio with Wi-Fi).
 
+**Windows PC that plays itself:** if the music plays on the lighting computer itself (Windows), choose **Wiedergabe dieses PCs** (playback of this PC) at the very top of the **Audio input**. The Light-Butler then listens to what the PC plays, without a cable or extra program.
+
 ### The most important switches
 
 - **Laser operation** (group **Laser**) plus **Fog via** DMX or HomeMatic (group **Fog**).

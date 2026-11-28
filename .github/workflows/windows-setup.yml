@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Pakete fuer die Exe
-        run: python -m pip install pyinstaller numpy pyyaml sounddevice mido python-rtmidi pyserial
+        run: python -m pip install pyinstaller numpy pyyaml sounddevice mido python-rtmidi pyserial soundcard
 
       - name: Light-Butler.exe bauen
         run: python windows/build_exe.py

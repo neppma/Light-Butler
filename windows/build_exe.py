@@ -70,7 +70,7 @@ Beim Anmelden starten: Verknuepfung zu Light-Butler.exe in den Autostart-Ordner 
 """
 
 
-COLLECT = ("sounddevice", "rtmidi", "soundfile", "aubio")
+COLLECT = ("sounddevice", "rtmidi", "soundfile", "aubio", "soundcard")   # soundcard: Eingang "Wiedergabe dieses PCs" (28.11.2026)
 HELPER_DIRS = [os.path.join(ROOT, "mac", "helper"), os.path.join(ROOT, "mac", "mixxx_bridge")]   # Musik-Teil (15.11.2026)
 
 

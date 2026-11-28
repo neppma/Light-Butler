@@ -178,6 +178,27 @@ def hw_set(card, control, percent):
         raise ValueError("Der Hardware-Regler laesst sich nicht setzen")
 
 
+
+def wasapi_extra(sd, idx):
+    """Windows (28.11.2026): Eingaenge ueber WASAPI laufen oft mit 48000 oder 16000 Hz und verweigern 44100 Hz. Mit auto_convert
+    rechnet Windows selbst um. Sonst (Pi, Mac, andere Windows-Treiber) None: alles wie bisher."""
+    if sys.platform != "win32":
+        return None
+    try:
+        api = sd.query_hostapis(sd.query_devices(idx)["hostapi"])["name"]
+        if "WASAPI" in api:
+            return sd.WasapiSettings(auto_convert=True)
+    except Exception:                                       # noqa: BLE001  (alte sounddevice ohne auto_convert: wie bisher)
+        pass
+    return None
+
+
+def wasapi_kw(sd, idx):
+    """extra_settings nur, wenn es eine WASAPI-Einstellung gibt (sonst genau der bisherige Aufruf)."""
+    ex = wasapi_extra(sd, idx)
+    return {"extra_settings": ex} if ex is not None else {}
+
+
 class Analyzer:
     tap = None                                           # Abnehmer des Tons (songrec_id.TitleFinder.feed), sonst None
     raw_tap = None                                       # Abnehmer der rohen Bloecke [n, Kanaele] direkt vom Eingang (recorder.Recorder.feed)
@@ -255,6 +276,7 @@ class Analyzer:
         self._thread = None
         self._net = None                                 # Eingang "Mac (Netzwerk)" (audio_net.py), sonst None
         self._bt = None                                  # Eingang "Bluetooth" (bt_audio.py, 24.11.2026), sonst None
+        self._loop_in = None                             # Eingang "Wiedergabe dieses PCs" (loopback_win.py, Windows), sonst None
         self._bt_fwd = None                              # nur Weiterleitung, wenn der Eingang nicht Bluetooth ist
         self._pt = None                                  # bt_audio.PassThrough (Weiterleitung an eine Ausgabe)
         self._net_fwd = None                             # dasselbe fuer den Ton vom Musik-Rechner (LAN)
@@ -554,7 +576,7 @@ class Analyzer:
             for i in hits:
                 try:
                     ch = min(2, sd.query_devices(i)["max_input_channels"])
-                    sd.check_input_settings(device=i, channels=ch, samplerate=rate, dtype="float32")
+                    sd.check_input_settings(device=i, channels=ch, samplerate=rate, dtype="float32", **wasapi_kw(sd, i))
                     return i
                 except Exception:                           # noqa: BLE001
                     continue
@@ -579,6 +601,10 @@ class Analyzer:
         if available()[0] or self.dev_name == BT_NAME:                  # Pi als Bluetooth-Empfaenger (24.11.2026)
             out.append({"index": -2, "name": BT_NAME, "stable": BT_NAME, "channels": 2, "rate": self.rate,
                         "current": self.dev_name == BT_NAME})
+        from loopback_win import LOOP_NAME
+        if self.dev_name == LOOP_NAME or __import__("loopback_win").available(self.loop_mod):   # Windows: was der PC abspielt
+            out.insert(0, {"index": -3, "name": LOOP_NAME, "stable": LOOP_NAME, "channels": 2, "rate": self.rate,
+                           "current": self.dev_name == LOOP_NAME})
         return out
 
     def audio_info(self):
@@ -586,7 +612,8 @@ class Analyzer:
         now = time.time()
         return {"devices": self.list_devices(), "current": self.dev_name,
                 "channels": self.dev_channels, "rate": self.rate, "gain_db": self.gain_db, "channel": self.channel,
-                "hw": hw_controls(card), "error": self.error, "running": self._stream is not None or self._net is not None or self._bt is not None,
+                "hw": hw_controls(card), "error": self.error, "running": self._stream is not None or self._net is not None or self._bt is not None or self._loop_in is not None,
+                "loop": self._loop_in.status() if self._loop_in is not None else None,
                 "net": self._net.status() if self._net is not None else None,
                 "bt": self._bt.status() if self._bt is not None else None,
                 "clip": now - self.clip_t < 3.0}
@@ -607,8 +634,9 @@ class Analyzer:
         if sd is None:
             import sounddevice as sd
         from bt_audio import BT_NAME
+        from loopback_win import LOOP_NAME
         with self.cfg_lock:
-            net = self.device in (NET_NAME, BT_NAME)
+            net = self.device in (NET_NAME, BT_NAME, LOOP_NAME)
             name = self.dev_name
             if not net:
                 self._close_stream()
@@ -646,8 +674,9 @@ class Analyzer:
     def _switch(self, name):
         from audio_net import NET_NAME, net_alias
         from bt_audio import BT_NAME
+        from loopback_win import LOOP_NAME
         name = net_alias(name)
-        if name in (NET_NAME, BT_NAME):                     # Ton vom Mac oder Bluetooth: kein Geraet zu pruefen
+        if name in (NET_NAME, BT_NAME, LOOP_NAME):          # Ton vom Mac, Bluetooth, Wiedergabe des PCs: kein Geraet zu pruefen
             idx = name
             prev_dev, prev_name, prev_ch = self.device, self.dev_name, self.dev_channels
             self._close_stream()
@@ -672,7 +701,7 @@ class Analyzer:
         try:
             info = sd.query_devices(idx, "input")
             n_ch = min(2, info["max_input_channels"])
-            sd.check_input_settings(device=idx, channels=n_ch, samplerate=self.rate, dtype="float32")
+            sd.check_input_settings(device=idx, channels=n_ch, samplerate=self.rate, dtype="float32", **wasapi_kw(sd, idx))
         except Exception as e:                              # noqa: BLE001
             raise ValueError(f"Eingang nicht nutzbar: {str(e)[:120]}") from None
         self._close_stream()
@@ -697,6 +726,9 @@ class Analyzer:
         if self._bt is not None:
             self._bt.stop()
             self._bt = None
+        if self._loop_in is not None:
+            self._loop_in.stop()
+            self._loop_in = None
         if self._stream:
             try:
                 self._stream.stop()
@@ -714,14 +746,16 @@ class Analyzer:
 
     bt_opts = {}                                         # Tests: runner/opener fuer BtAudioIn
     net_port = 9022                                      # UDP-Port fuer "Mac (Netzwerk)" (Tests: 0 = beliebig)
+    loop_mod = None                                      # Tests: nachgebautes soundcard fuer "Wiedergabe dieses PCs"
 
     def start(self):
         from audio_net import NET_NAME, NetAudioIn
         from audio_net import net_alias
         from bt_audio import BT_NAME, BtAudioIn, manager
+        from loopback_win import LOOP_NAME, LoopbackIn
         self.device = net_alias(self.device) if isinstance(self.device, str) else self.device   # alter Name (--device "Mac (Netzwerk)")
         if not self.dev_name and self.saved_device:         # gespeicherte Wahl hat Vorrang vor --device
-            idx = self.saved_device if self.saved_device in (NET_NAME, BT_NAME) else self.find_device(self.saved_device, self.rate)
+            idx = self.saved_device if self.saved_device in (NET_NAME, BT_NAME, LOOP_NAME) else self.find_device(self.saved_device, self.rate)
             if idx is not None:
                 self.device = idx
         if self.device == NET_NAME:                         # Ton vom MacBook (UDP 9022) statt Soundkarte
@@ -751,6 +785,15 @@ class Analyzer:
             self._thread = threading.Thread(target=self._loop, daemon=True)
             self._thread.start()
             return
+        if self.device == LOOP_NAME:                        # Windows: was dieser PC abspielt (WASAPI-Loopback, loopback_win.py)
+            self._loop_in = LoopbackIn(lambda b: self._callback(b, len(b), None, None), self.rate, self.hop, mod=self.loop_mod)
+            self._loop_in.start()
+            self.dev_name, self.dev_channels = LOOP_NAME, 2
+            print(f"Audio: {LOOP_NAME} | {self.rate} Hz | Block {self.hop}")
+            self._run = True
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
+            return
         import sounddevice as sd
         if isinstance(self.device, str) and not self.device.isdigit():   # --device NAME: selbst aufloesen (Windows: mehrere Treffer)
             idx = self.find_device(self.device, self.rate)
@@ -762,7 +805,7 @@ class Analyzer:
         print(f"Audio: {info['name']} | {self.rate} Hz | Block {self.hop} | Kanaele {n_ch}")
         self._run = True
         self._stream = sd.InputStream(device=self.device, channels=n_ch,
-                                      samplerate=self.rate, blocksize=self.hop,
+                                      samplerate=self.rate, blocksize=self.hop, **wasapi_kw(sd, self.device),
                                       dtype="float32", callback=self._callback)
         self._stream.start()
         self._thread = threading.Thread(target=self._loop, daemon=True)

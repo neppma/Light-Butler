@@ -638,6 +638,8 @@ Verwende einen Line-Eingang, keinen Mikrofon-Eingang.
 
 **Bluetooth:** Der Licht-Rechner kann Musik auch per Bluetooth empfangen, wie ein Lautsprecher. Unter **Audio-Eingang** → **Bluetooth-Empfänger** **Sichtbar machen** drücken (3 Minuten), am Handy „Light-Butler“ koppeln und oben den Eingang **Bluetooth** wählen. Einmal vorher einrichten: der Hinweis dort nennt den Befehl. Damit die Musik vom Handy trotzdem zu hören ist, wähle darunter bei **Ton weiterleiten an** eine Ausgabe des Licht-Rechners (Kopfhörer-Anschluss oder USB-Soundkarte ins Mischpult). Dasselbe gibt es für den Ton vom Musik-Rechner: **Ton vom Musik-Rechner weiterleiten an**, falls der Musik-Rechner nicht am Mischpult hängt. Auch ein **Bluetooth-Lautsprecher** geht als Ausgabe: unter **Geräte suchen** finden, **Koppeln**, dann steht er in der Liste. Weil er etwas später spielt, lässt sich unter Einstellungen → Sicherheit die **Licht-Verzögerung** in Millisekunden einstellen (etwa 150 bis 250). Kommt der Bluetooth-Ton abgehackt und hängt der Licht-Rechner am Kabel, drücke dort **WLAN trennen** (Bluetooth und WLAN teilen sich den Funk).
 
+**Windows-PC, der selbst spielt:** Läuft die Musik am Licht-Rechner selbst (Windows), wähle unter **Audio-Eingang** ganz oben **Wiedergabe dieses PCs**. Der Light-Butler hört dann mit, was der PC abspielt, ohne Kabel und ohne Zusatzprogramm.
+
 ### Die wichtigsten Schalter
 
 - **Laser-Betrieb** (Gruppe **Laser**) und **Nebel über** DMX oder HomeMatic (Gruppe **Nebel**).

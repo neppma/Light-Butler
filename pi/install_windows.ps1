@@ -79,6 +79,8 @@ $VPy = Join-Path $Venv "Scripts\python.exe"
 if ($LASTEXITCODE -ne 0) { throw "Python-Pakete liessen sich nicht installieren" }
 & $VPy -m pip install -q python-rtmidi
 if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: python-rtmidi fehlt, APC und Lumi per USB gehen dann nicht (alles andere schon)." }
+& $VPy -m pip install -q soundcard
+if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: soundcard fehlt, der Eingang 'Wiedergabe dieses PCs' geht dann nicht (Mikrofone und Ton vom Musik-Rechner schon)." }
 & $VPy -m pip install -q aubio
 if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: aubio liess sich nicht installieren, Tempo und Takt kommen vom Ersatz tempo_np (geht auch)." }
 

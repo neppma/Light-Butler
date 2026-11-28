@@ -1,0 +1,124 @@
+"""Eingang "Wiedergabe dieses PCs" (Windows, 28.11.2026, Wunsch von Markus): nimmt mit, was der Licht-Rechner selbst abspielt
+(WASAPI-Loopback des Standard-Wiedergabegeraets), ohne Stereomix und ohne virtuelles Kabel. Braucht das Paket soundcard
+(nur unter Windows, vom Nutzer erlaubt 28.11.2026). Liefert Bloecke wie die Soundkarte an den Analyzer (hop Frames, 2 Kanaele,
+float32). Wechselt das Standard-Wiedergabegeraet (Kopfhoerer eingesteckt), folgt der Eingang nach wenigen Sekunden.
+Nur lesen: der Light-Butler spielt hier nichts ab und stellt am PC nichts um."""
+import sys
+import threading
+import time
+
+import numpy as np
+
+LOOP_NAME = "Wiedergabe dieses PCs"
+CHECK_S = 3.0                                    # so oft nachsehen, ob ein anderes Wiedergabegeraet Standard ist
+
+
+def available(mod=None):
+    """Gibt es den Eingang hier? Nur unter Windows mit dem Paket soundcard."""
+    if mod is not None:
+        return True
+    if sys.platform != "win32":
+        return False
+    try:
+        import soundcard  # noqa: F401
+        return True
+    except Exception:                            # noqa: BLE001  (Paket fehlt oder laedt nicht: Eingang nicht anbieten)
+        return False
+
+
+def _com_init():
+    """COM im Lesefaden einschalten (WASAPI braucht das je Faden); Fehler stoeren nicht, soundcard tut es auch selbst."""
+    try:
+        import ctypes
+        ctypes.windll.ole32.CoInitializeEx(None, 0)
+    except Exception:                            # noqa: BLE001
+        pass
+
+
+class LoopbackIn:
+    def __init__(self, deliver, rate=44100, hop=512, mod=None):
+        self.deliver, self.rate, self.hop = deliver, rate, hop
+        self.mod = mod                           # Tests: nachgebautes soundcard
+        self.buf = None
+        self.speaker, self.error = "", ""
+        self.t, self.blocks = None, 0
+        self._run = False
+        self._thread = None
+
+    def start(self):
+        self._run = True
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._run = False
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+        self.buf = None
+
+    def _sc(self):
+        if self.mod is not None:
+            return self.mod
+        _com_init()
+        import warnings
+
+        import soundcard as sc
+        try:
+            warnings.filterwarnings("ignore", category=sc.SoundcardRuntimeWarning)   # Luecken melden wir nicht ins Log
+        except AttributeError:
+            pass
+        return sc
+
+    def _loop(self):
+        sc = None
+        while self._run:
+            try:
+                sc = sc or self._sc()
+                self.once(sc)
+            except Exception as e:               # noqa: BLE001  ein Fehler haelt den Eingang nie an
+                self.error = str(e)[:120]
+            for _ in range(10):                  # 1 s warten, dann neu versuchen
+                if not self._run:
+                    return
+                time.sleep(0.1)
+
+    def once(self, sc):
+        """Das Standard-Wiedergabegeraet mitschneiden, bis es wechselt oder der Eingang aus ist."""
+        sp = sc.default_speaker()
+        mic = sc.get_microphone(sp.id, include_loopback=True)
+        self.speaker, self.error = sp.name, ""
+        next_check = time.time() + CHECK_S
+        with mic.recorder(samplerate=self.rate, channels=2, blocksize=self.hop) as rec:
+            while self._run:
+                x = rec.record(numframes=self.hop)
+                self.push(np.asarray(x, dtype=np.float32))
+                if time.time() >= next_check:
+                    next_check = time.time() + CHECK_S
+                    if sc.default_speaker().id != sp.id:
+                        return True              # anderes Wiedergabegeraet: neu oeffnen
+        return True
+
+    def push(self, x):
+        if x.ndim == 1:
+            x = x[:, None]
+        if x.shape[1] == 1:
+            x = np.repeat(x, 2, axis=1)
+        elif x.shape[1] > 2:
+            x = x[:, :2]
+        if not len(x):
+            return
+        self.t = time.time()
+        if self.buf is None:
+            self.buf = x[:0]
+        self.buf = np.concatenate([self.buf, x])
+        while len(self.buf) >= self.hop:         # in Bloecke wie von der Soundkarte zerlegen
+            self.deliver(self.buf[:self.hop].copy())
+            self.blocks += 1
+            self.buf = self.buf[self.hop:]
+        if len(self.buf) > self.hop * 8:
+            self.buf = self.buf[-self.hop:]
+
+    def status(self):
+        alive = self.t is not None and time.time() - self.t < 2.0
+        return {"speaker": self.speaker, "alive": alive, "blocks": self.blocks, "error": self.error}
