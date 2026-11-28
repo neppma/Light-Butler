@@ -83,6 +83,8 @@ def attrs_for(fx):
     has_zones = bool(fx.zones())
     if fx.laser_params:
         out.append({"attr": A_LASER, "label": "Laser", "kind": "laser", "lo": 0, "hi": 0})
+    if getattr(fx, "fog", False):                       # Nebelmaschine mit freien LEDs (FM-1500): Nebel nur als eigene Spur
+        out.append({"attr": A_FOG, "label": "Nebel", "kind": "fog", "lo": 0, "hi": 0})
     if has_zones or "dimmer" in fx.map:
         out.append({"attr": A_DIMMER, "label": ATTR_LABELS[A_DIMMER], "kind": "scalar", "lo": 0, "hi": 255})
     if has_zones:

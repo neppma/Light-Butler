@@ -25,7 +25,7 @@ seen = {"red": 0, "green": 0, "z": set(), "mode": set()}
 def watch(t):
     seen["red"] = max(seen["red"], g("laser_red"))
     seen["green"] = max(seen["green"], g("laser_green"))
-    seen["z"].add(g("axis_z"))
+    seen["z"].add(g("axis_x"))
     seen["mode"].add(g("mode"))
 
 
@@ -37,7 +37,7 @@ sh.command({"scene": "Laser"})
 seen.update(red=0, green=0, z=set(), mode=set())
 clk.run(30, watch)
 check(seen["red"] == 255 and seen["green"] == 255, "Szene Laser, Pi steuert: Rot und Gruen leuchten im Takt")
-check(any(z > 10 for z in seen["z"]), "Kopf dreht sich (Z-Motor ab 11)")
+check(max(seen["z"]) - min(seen["z"]) > 100, "Karussell schwenkt, damit die Strahlen wandern")
 check(seen["mode"] == {0}, "Makro bleibt auf DMX (0)")
 for lm, want in ((1, 151), (2, 51)):
     sh.cfg.set("laser_mode", lm)

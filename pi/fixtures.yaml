@@ -293,9 +293,9 @@ types:
     channels: 26
     label: Six-armed King Kong (26 Kanäle)
     desc:                        # Kanalbeschreibung (im Panel bearbeitbar)
-      axis_x: X-Achse, 0 bis 255 = 0 bis 540 Grad Drehung
-      axis_x_speed: Geschwindigkeit der X-Achse, 0 schnell bis 255 langsam
-      axis_z: Z-Motor, 0 bis 10 aus, 11 bis 255 Drehung langsam bis schnell
+      axis_x: Karussell der äußeren Lichter, Winkel 0 bis etwa 360 Grad (fährt hin und zurück, nicht endlos)
+      axis_x_speed: Tempo des Karussells, 0 schnell bis 255 Stillstand
+      axis_z: Drehung des Center-Beams (Strahlenring in der Mitte), 0 bis 10 steht, 11 bis 255 langsam bis schnell
       tilt1: Arm 1, 0 bis 255 = 0 bis 180 Grad
       tilt2: Arm 2, 0 bis 255 = 0 bis 180 Grad
       tilt3: Arm 3, 0 bis 255 = 0 bis 180 Grad
@@ -308,16 +308,16 @@ types:
       g: Grün
       b: Blau
       w: Weiß
-      center_beam: Beam (Funktion am Gerät noch nicht geprüft, bleibt 0)
-      motif: Motiv (Funktion am Gerät noch nicht geprüft, bleibt 0)
+      center_beam: Helligkeit des Center-Beams (Strahlenring in der Mitte)
+      motif: Helligkeit der bewegten Punkte am Boden
       laser_red: Laser Rot (gesperrt, nur in der Szene Laser)
       laser_green: Laser Grün (gesperrt, nur in der Szene Laser)
-      strobe_a: Strobo 1, 0 bis 10 aus, 11 bis 255 langsam bis schnell
-      strobe_b: Strobo 2, 0 bis 10 aus, 11 bis 255 langsam bis schnell
-      strip1: LED-Streifen 1, 0 bis 9 aus, darüber Effektwechsel (eigene Programme). Grenze 9
-      strip1_speed: Tempo LED-Streifen 1
-      strip2: LED-Streifen 2, 0 bis 9 aus, darüber Effektwechsel (eigene Programme). Grenze 9
-      strip2_speed: Tempo LED-Streifen 2
+      strobe_a: Weißes Stroboskop in der Mitte, 0 bis 10 aus, 11 bis 255 langsam bis schnell (nur mit Strobe-Erlaubnis)
+      strobe_b: Gelbes Stroboskop in der Mitte, 0 bis 10 aus, 11 bis 255 langsam bis schnell (nur mit Strobe-Erlaubnis)
+      strip1: Muster LED-Ring in der Mitte, 0 bis 9 aus, ab 10 alle 10 Werte ein anderes Muster
+      strip1_speed: Tempo LED-Ring in der Mitte, langsam bis schnell
+      strip2: Muster äußerer LED-Ring, 0 bis 9 aus, ab 10 alle 10 Werte ein anderes Muster
+      strip2_speed: Tempo äußerer LED-Ring, langsam bis schnell
       mode: Makro, 0 bis 50 DMX (Kanäle 1 bis 25), 51 bis 150 Zufall, 151 bis 250 Ton, 251 bis 255 Reset (nie). Grenze 50, Ton und Zufall nur in der Szene Laser
     map: {axis_x: 1, axis_x_speed: 2, axis_z: 3, tilt1: 4, tilt2: 5, tilt3: 6, tilt4: 7, tilt5: 8, tilt6: 9,
           dimmer: 10, strobe: 11, r: 12, g: 13, b: 14, w: 15, center_beam: 16, motif: 17,
@@ -329,7 +329,11 @@ types:
     # Arme: wie die Spider (Gruppe bars) bewegt, Arme 1, 3, 5 wie tilt1 und 2, 4, 6 wie tilt2 (Show._set_tilts).
     # SICHERHEIT: Kanal 18 und 19 sind LASER (LS) -> immer 0, nur in der Szene Laser freigegeben.
     # mode (CH26): 251-255 = 3 s Reset -> nie; 0-50 = DMX. LED-Streifen-Effekte (CH22, CH24) bleiben aus.
-    safe_limits: {mode: [0, 50], strip1: [0, 9], strip2: [0, 9]}
+    safe_limits: {mode: [0, 50]}
+    # Eigene Strobe-LED in der Mitte (Kanal 20, 21): laeuft bei STROBE und Strobo-Burst mit, nur mit Strobe-Erlaubnis.
+    # Tempo aus den Blitzen/s linear zwischen lo und hi (Annahme, am Geraet nicht nachgemessen).
+    strobe_own: {params: [strobe_a, strobe_b], lo: 40, hi: 230}
+    hw_strobe: {param: strobe, lo: 60, hi: 220}            # Einzel-Strobe im AUTO-Modus (Kanal 11, nur mit Strobe-Erlaubnis)
     locked_channels: [laser_red, laser_green]
     laser_channels: [laser_red, laser_green]   # nur in der Szene Laser freigegeben
     sound_mode: 151        # Sprachaktiviert, selbstfahrend (eigenes Mikrofon)
@@ -353,20 +357,22 @@ types:
     label: FM-1500 Nebelmaschine mit LEDs (7 Kanäle)
     desc:                        # Kanalbeschreibung (im Panel bearbeitbar)
       pump: Nebel (Spray the fog), nur über den Nebel-Knopf
-      r: LED Rot, leuchtet nur während eines Nebelschubs (Farbe der Show)
-      g: LED Grün, nur während eines Nebelschubs
-      b: LED Blau, nur während eines Nebelschubs
-      strobe: Strobe der LEDs, bleibt 0
-      led_mode: LED-Programme, 10 bis 99 Farbverlauf, 100 bis 199 Sprung, 200 bis 255 Puls; bleibt 0
+      r: LED Rot (Farblicht wie andere Geräte, beim Nebelschub in der Farbe der Show)
+      g: LED Grün
+      b: LED Blau
+      strobe: Strobe der LEDs, nur mit Strobe-Erlaubnis
+      led_mode: LED-Programme, 10 bis 99 Farbverlauf, 100 bis 199 Sprung, 200 bis 255 Puls. Grenze 9 (aus)
       led_speed: Tempo der LED-Programme, bleibt 0
     map: {pump: 1, r: 2, g: 3, b: 4, strobe: 5, led_mode: 6, led_speed: 7}
-    locked: true
+    locked_channels: [pump]      # Nebel NIE von allein (Regel 5): nur der Nebel-Knopf schaltet ihn (manual), die LEDs sind frei
+    safe_limits: {led_mode: [0, 9]}
     manual_allowed: true
     fog_machine: true
     dip: 9                       # Startadresse ueber 9 Tippschalter (1, 2, 4 ... 256), im Panel als Bild
     defaults: {pump: 0, r: 0, g: 0, b: 0, strobe: 0, led_mode: 0, led_speed: 0}
-    # NIE automatisch, wie der Hazer: das ganze Geraet ist gesperrt, nur der Nebel-Knopf (Show._fog_fire) schaltet es,
-    # hoechstens 10 s, Mindestpause. Waehrend des Schubs leuchten die LEDs in der ersten Farbe der Show (color: true).
+    # Nebel NIE automatisch, wie beim Hazer: der Kanal pump ist gesperrt, nur der Nebel-Knopf (Show._fog_fire) schaltet ihn,
+    # hoechstens 10 s, Mindestpause. Die LEDs sind ein normales Farblicht (Gruppe waehlbar, 28.11.2026); waehrend des Schubs
+    # leuchten sie in der ersten Farbe der Show (color: true).
     # Vorsicht Rauchmelder! Werte bitte am Geraet pruefen.
     burst: {pump: 255, seconds: 3, cooldown: 20, color: true}
 

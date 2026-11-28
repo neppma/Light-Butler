@@ -120,7 +120,8 @@ class Fixture:
         self.manual_vals, self.manual_until = None, 0.0
         # Nebelmaschine (27.11.2026): der Hazer und jeder Typ mit fog_machine (zum Beispiel FM-1500 mit LEDs); immer ganz gesperrt,
         # nur der Nebel-Knopf (manual) schaltet sie, auch ihre LEDs
-        self.fog = self.manual_ok and self.locked and (ftype == "hazer" or bool(tdef.get("fog_machine")))
+        # Nebel-Kanal immer gesperrt: entweder ganzes Geraet (Hazer) oder der Kanal pump (FM-1500, LEDs frei, 28.11.2026)
+        self.fog = self.manual_ok and (ftype == "hazer" or bool(tdef.get("fog_machine"))) and (self.locked or "pump" in self.locked_params)
         # Laser-Kanaele (nur 21 Eyes, Derby): gesperrt, ausser die Show gibt sie in diesem Frame frei
         self.laser_params = set(tdef.get("laser_channels", []))
         self.laser_unlock = False
@@ -132,6 +133,9 @@ class Fixture:
         self.level = 1.0
         zs = self.zones()
         self.light_params = {p for z in zs for p in z.values()}
+        for p in ("center_beam", "motif"):              # King Kong: Center-Beam und Punkte folgen auch dem Gruppen-Regler
+            if p in self.map:
+                self.light_params.add(p)
         if not zs and "dimmer" in self.map:
             self.light_params.add("dimmer")
         # Installationsspezifische Grenzen (z. B. Richtungsbegrenzung des Moving Heads)
@@ -229,6 +233,9 @@ class Fixture:
             self.set_color(0, 0, 0, 0, 0)
         elif "dimmer" in self.map:
             self.set("dimmer", 0)
+        for p in ("center_beam", "motif", "strip1", "strip2"):   # King Kong: Center-Beam, Punkte und Streifen sind eigene Lichter
+            if p in self.map:
+                self.set(p, 0)
 
     # ---- Ausgabe mit Sicherheitslogik ----------------------------------------
     def manual(self, vals, seconds):
@@ -240,7 +247,7 @@ class Fixture:
         return True
 
     def write(self, buf):
-        active = (self.locked and self.manual_ok and self.manual_vals is not None
+        active = (self.manual_ok and self.manual_vals is not None and (self.locked or self.fog)
                   and time.time() < self.manual_until)
         for param, ch in self.map.items():
             v = self.values[param]
@@ -456,6 +463,8 @@ class Rig:
                     problems.append(f"Ueberlappung bei Adresse {a} ({tgt}): "
                                     f"{used[(tgt, a)]} / {f.name}")
                 used[(tgt, a)] = f.name
+            if f.tdef.get("fog_machine") and not (f.locked or "pump" in f.locked_params):
+                problems.append(f"{f.name}: Nebelmaschine ohne gesperrten Nebel-Kanal (locked oder locked_channels: [pump])")
             want = f.tdef.get("rest_values", {})
             if want and ("power" not in f.locked_params or "power" in want or set(want) - f.locked_params):
                 problems.append(f"{f.name}: rest_values nur fuer gesperrte Kanaele ausser 'power', und 'power' muss gesperrt sein")

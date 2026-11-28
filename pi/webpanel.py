@@ -615,7 +615,7 @@ function renderFix(){
   const h=document.createElement('div');h.className='fxh';
   h.innerHTML='<span class="fxn">#'+esc(f.nr)+'</span><span class="fxl">'+esc(f.label)+(f.locked?' <small style="color:#c8a050">(gesperrt)</small>':'')+(f.user_added?' <small style="color:#7ec8ff">neu/geändert</small>':'')+'</span><span class="fxa">ab DMX '+f.address+(f.nano_host||f.own_target?' · '+esc(f.nano_host||f.own_target):'')+'</span>';
   const b=document.createElement('div');b.className='fxb';b.style.display=FIXOPEN.has(f.name)?'block':'none';
-  let t=(FXEDIT&&nano?nanoForm(f):'')+(f.dmx&&!nano?'<details class="dipw"'+(f.dip?' open':'')+'><summary>'+esc(tr('dip_h'))+'</summary><div class="dipin">'+dipHtml(f.address,f.dip,f.dip_offset)+'</div></details>':'')+(f.hw_strobe?'<div style="padding:6px 4px"><button class="sbtest" data-n="'+esc(f.name)+'">Einzel-Strobe testen (3 s)</button>'+(f.blitz_ok?'':' <small style="color:#889">nicht im allgemeinen Strobe (dunkel)</small>')+'</div>':'')+(ed?editForm(f):'');
+  let t=(FXEDIT&&nano?nanoForm(f):'')+(f.laser?'<label style="display:block;margin:6px 4px;font-size:13px;color:#ffb86b"><input type="checkbox" data-la="'+esc(f.name)+'"'+(f.laser_auto?' checked':'')+'> '+esc(tr('laser_auto_fx'))+'</label>':'')+(f.dmx&&!nano?'<details class="dipw"'+(f.dip?' open':'')+'><summary>'+esc(tr('dip_h'))+'</summary><div class="dipin">'+dipHtml(f.address,f.dip,f.dip_offset)+'</div></details>':'')+(f.hw_strobe?'<div style="padding:6px 4px"><button class="sbtest" data-n="'+esc(f.name)+'">Einzel-Strobe testen (3 s)</button>'+(f.blitz_ok?'':' <small style="color:#889">nicht im allgemeinen Strobe (dunkel)</small>')+'</div>':'')+(ed?editForm(f):'');
   t+='<table><tr><th>Kanal</th><th>DMX</th><th>Beschreibung</th><th>Wert</th></tr>';
   f.channels.forEach(c2=>{
    const dcell=(ed&&c2.param)?'<textarea class="fxd" rows="'+Math.min(7,Math.max(1,Math.ceil(c2.desc.length/30)))+'" data-type="'+esc(f.type)+'" data-param="'+esc(c2.param)+'" title="Beschreibung (wirkt für alle Geräte dieses Typs)">'+esc(c2.desc)+'</textarea>'+(c2.note?'<small>'+esc(c2.note)+'</small>':''):esc(c2.desc)+(c2.note?'<br><small>'+esc(c2.note)+'</small>':'');
@@ -624,6 +624,7 @@ function renderFix(){
    ex='<div class="fxexp"><span>Export</span><a href="'+u('lb')+'" download title="Ganzer Gerätetyp mit Sperren und Grenzen, lässt sich wieder importieren">Light-Butler</a><a href="'+u('ofl')+'" download title="Open Fixture Library (JSON)">OFL</a><a href="'+u('qxf')+'" download title="QLC+ Gerätedatei">QLC+</a><a href="'+u('yaml')+'" download title="Ausschnitt wie in fixtures.yaml">YAML</a></div>'}
   b.innerHTML=t+'</table>'+ex;
   b.querySelectorAll('.sbtest').forEach(x=>x.onclick=()=>c({solo_test:x.dataset.n}));
+  b.querySelectorAll('[data-la]').forEach(x=>x.onchange=()=>{if(x.checked&&!confirm(tr('laser_auto_q'))){x.checked=false;return}c({laser_auto_fx:{name:x.dataset.la,on:x.checked}}).then(loadFix)});   // Ausnahme Laser in AUTO (28.11.2026)
   const ai=b.querySelector('[data-k="address"]'),dw=b.querySelector('.dipin');if(ai&&dw)ai.addEventListener('input',()=>{dw.innerHTML=dipHtml(ai.value,f.dip,f.dip_offset)});   // Tippschalter folgen der Adresse beim Eintippen
   const ns=b.querySelector('[data-a="nanosave"]');if(ns)ns.onclick=()=>c({nano_host:b.querySelector('[data-k="nano_host"]').value.trim()}).then(loadFix);
   const nt=b.querySelector('[data-a="nanotoken"]');if(nt)nt.onclick=()=>{const i=b.querySelector('[data-k="nano_token"]');const v=i.value.trim();i.value='';if(v)c({nano_token:v}).then(loadFix)};
@@ -657,7 +658,7 @@ async function loadSet(){
    if(it.unit.indexOf('switch:')===0){
     const lab=it.unit.slice(7).split('|');
     row.innerHTML='<div class="sname">'+esc(it.label)+'</div><div class="sdesc">'+esc(it.desc)+'</div><div class="seg">'+lab.map((l,i)=>'<button data-v="'+i+'"'+(Math.round(it.value)===i?' class="on"':'')+'>'+esc(l)+'</button>').join('')+'</div><div class="sdef">Standard: '+esc(lab[Math.round(it.default)])+'</div>';
-    row.querySelectorAll('.seg button').forEach(bt=>bt.onclick=()=>{c({set:{[it.key]:+bt.dataset.v}}).then(()=>{row.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===bt));row.classList.toggle('mod',+bt.dataset.v!==Math.round(it.default))})});
+    row.querySelectorAll('.seg button').forEach(bt=>bt.onclick=()=>{if(+bt.dataset.v===1&&SET_CONFIRM[it.key]&&!confirm(tr(SET_CONFIRM[it.key])))return;c({set:{[it.key]:+bt.dataset.v}}).then(()=>{row.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===bt));row.classList.toggle('mod',+bt.dataset.v!==Math.round(it.default))})});
     row.querySelector('.sdef').insertAdjacentHTML('afterend','<button class="sres" title="Auf Standard" style="margin-top:4px">&#8634;</button>');
     row.querySelector('.sres').onclick=()=>{c({reset:it.key}).then(loadSet)};
     d.appendChild(row);return}
@@ -860,6 +861,7 @@ function renderGenres(D){const box=document.getElementById('gsed');if(!box||box.
   c({genre_style:{genre:r.genre,style:sel.value}}).then(loadGenres)})}
 // Einstellungsseite in Bereichen (27.11.2026): Gruppe aus settings.py -> Bereich, einzelne Schluessel koennen abweichen, sonst 'licht'
 const SETCAT_G={'Ausgabe':'dev','Pixel-Matrix':'dev','Eingang und Stille':'ton','Titelerkennung':'ton','Mixxx-Vorhersage':'ton','Laser':'sicher','Nebel':'sicher','Haus':'haus','Panel':'bed'};
+const SET_CONFIRM={laser_auto:'laser_auto_q',laser_auto_macro:'laser_macro_q'};   // Rueckfrage beim Einschalten (Sicherheit)
 const SETCAT_T={'Ausgabe|ton':'set_g_show','Ausgabe|sicher':'set_g_safe'};   // eigener Titel fuer abgespaltene Teile einer Gruppe
 const SETCAT_K={sm_laser:'sicher',sm_fog:'sicher',light_delay_ms:'sicher',sm_stems_max_min:'ton',sm_mixxx_auto:'ton'};
 const CATS=[['dev','💡'],['ton','🎵'],['licht','✨'],['sicher','🛡️'],['haus','🏠'],['bed','🎛️'],['sys','🖥️']];
@@ -2088,7 +2090,8 @@ def fixtures_info(rig):
                     "allowed": allowed, "user_added": bool(f.extra.get("user_added")), "channels": chans,
                     "hw_strobe": bool(f.tdef.get("hw_strobe")) and not f.locked, "blitz_ok": f.blitz_ok,
                     "dip": int(f.tdef.get("dip", 0) or 0), "dip_offset": int(f.tdef.get("dip_offset", 0) or 0),
-                    "dmx": (f.target or rig.target) == rig.target})
+                    "dmx": (f.target or rig.target) == rig.target,
+                    "laser": bool(f.laser_params) and not f.locked, "laser_auto": bool(f.extra.get("laser_auto"))})
     if nano:                                          # alle Panels als ein Eintrag mit 3 Kanaelen je Panel
         chans = []
         for i, f in enumerate(nano):

@@ -38,7 +38,7 @@ ROLES = ["dimmer", "r", "g", "b", "w", "uv", "strobe"]          # Parameter, die
 
 
 def empty_user():
-    return {"version": 1, "edits": {}, "added": [], "removed": [], "types": {}, "desc": {}, "nano_host": "", "artnet_target": "", "dmx_port": ""}
+    return {"version": 1, "edits": {}, "added": [], "removed": [], "types": {}, "desc": {}, "nano_host": "", "artnet_target": "", "dmx_port": "", "laser_auto": []}
 
 
 def user_path_for(yaml_path, cfg=None):
@@ -105,6 +105,10 @@ def apply_user(cfg, user):
     nh = user.get("nano_host")
     if nh and _ip_ok(nh):
         c["nano_host"] = nh
+    la = set(str(x) for x in (user.get("laser_auto") or []))
+    for e in c.get("fixtures", []):                       # Haken "Laser darf in AUTO" (Ausnahme, 28.11.2026)
+        if e.get("name") in la:
+            e["laser_auto"] = True
     dp = user.get("dmx_port")
     if dp and DMX_PORT_RE.match(str(dp)):
         c["dmx_port"] = str(dp)
@@ -542,6 +546,23 @@ def cmd_dmx_port(rig, port):
     save_user(rig.user_path, u)
     rig.dmx_port = port or None
     return port
+
+
+def cmd_laser_auto(rig, name, on):
+    """Haken 'Laser darf in AUTO' je Geraet (vom Nutzer freigegebene Ausnahme, 28.11.2026). Nur Geraete mit Laser-Kanaelen.
+    Wirkt sofort, steht in fixtures_user.json."""
+    fx = rig.by_name.get(str(name))
+    if fx is None or not fx.laser_params:
+        raise ValueError("Dieses Geraet hat keine Laser")
+    u = copy.deepcopy(rig.user)
+    names = [n for n in (u.get("laser_auto") or []) if n != fx.name]
+    if on:
+        names.append(fx.name)
+    u["laser_auto"] = names
+    rig.user = u
+    save_user(rig.user_path, u)
+    fx.extra["laser_auto"] = bool(on)
+    return bool(on)
 
 
 def artnet_info(rig):

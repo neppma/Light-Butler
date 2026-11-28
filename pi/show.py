@@ -765,6 +765,9 @@ class Show:
                 self._render_burst(strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"]), age=self.blitz_f,
                                    hz=self._blitz_rate(), own=True)
                 self.blitz_f += 1
+            if (c["laser_auto"] > 0.5 and self.override is None and not frozen and not building and not cfrozen and not sm_on
+                    and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")):
+                self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
         self._own_strobe_end()
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
             self.output.delay_frames = int(round(c["light_delay_ms"] / 25.0))   # Licht-Verzoegerung (25.11.2026)
@@ -2019,7 +2022,105 @@ class Show:
                 st = self.mv.setdefault(fx.name, {})
                 st["t1"] = slew(st.get("t1", 127.0), t1, rate, dt)
                 st["t2"] = slew(st.get("t2", 127.0), t2, rate, dt)
-                self._set_tilts(fx, st["t1"], st["t2"])
+                if not self._arm_pattern(fx, st, now, bpm, idle, tier, dt):
+                    self._set_tilts(fx, st["t1"], st["t2"])
+            for fx in fixtures:                                   # King Kong (28.11.2026): Kopf und Ring nach der gewaehlten Bewegung
+                if "axis_z" in fx.map or "axis_x" in fx.map:
+                    self._head_move(fx, now, bpm, idle, tier, sway, aim is not None)
+
+    def _head_move(self, fx, now, bpm, idle, tier, sway, aimed):
+        """Karussell des King Kong (Kanal 1 axis_x = Winkel 0 bis etwa 360 Grad, faehrt hin und zurueck, nie endlos; Kanal 2
+        axis_x_speed = Tempo, 0 schnell bis 255 Stillstand; am Geraet geprueft von Markus 28.11.2026) nach der Bewegung:
+        Kreis = langsam ganz hinauf und zurueck, Rechts-Links/Besen = hin und her, Zufall = neue Stelle alle 2 Takte,
+        Stop/Ziel/Ruhe = Mitte und still, sonst (nach der Musik, Ente, Schwimmer) leichter Schwenk mit den Spidern.
+        Dazu der Center-Beam: Helligkeit (Kanal 16) und Drehung (Kanal 3) nach Stufe, in Ruhe aus."""
+        stop = self.mo is not None and (self.mo.get("hold") or self.mo.get("stop"))
+        tier = max(0, min(3, tier))
+        drop = self.state == "drop"
+        # Center-Beam (am Geraet geprueft 28.11.2026): Kanal 16 Helligkeit, Kanal 3 Drehung (0 bis 10 steht, ab 11 dreht er)
+        if "center_beam" in fx.map:
+            lvl = 0 if (idle or stop) else (255 if drop else (0, 110, 180, 255)[tier])
+            fx.set("center_beam", int(lvl * self.master))
+        if "strip1" in fx.map:                                    # LED-Streifen (Kanal 22-25): Muster je 8 Takte, Tempo nach Stufe
+            k = (self.step // (8 * max(1, self.bar_len))) + getattr(self, "cue_seq", 0)
+            on = not (idle or stop) and tier >= 1
+            spd = min((60, 90, 140, 200)[tier] + (40 if drop else 0), 255 if self.strobe else 120)   # ohne Erlaubnis gemaessigt
+            for n, (p, ps) in enumerate((("strip1", "strip1_speed"), ("strip2", "strip2_speed"))):
+                if p in fx.map:
+                    fx.set(p, 10 + ((k + 7 * n) % 24) * 10 + 5 if on else 0)
+                    if ps in fx.map:
+                        fx.set(ps, spd if on else 0)
+        if "motif" in fx.map:                                     # Kanal 17: bewegte Punkte am Boden (Helligkeit), ab Groove
+            lvl = 0 if (idle or stop) else (255 if drop else (0, 80, 160, 255)[tier])
+            fx.set("motif", int(lvl * self.master))
+        if "axis_z" in fx.map:
+            fx.set("axis_z", 0 if (idle or stop or (self.sc.move if self.sc is not None else self.auto_move) == "home")
+                   else min(255, (25, 50, 90, 140)[tier] + (40 if drop else 0)))
+        if stop:
+            if "axis_x_speed" in fx.map:
+                fx.set("axis_x_speed", 255)
+            return
+        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        beats = now * bpm / 60.0
+        bl = max(1, self.bar_len)
+        x, xs = 128.0, 255
+        if idle or aimed or m in ("home", "vertical"):
+            pass                                                  # Mitte, Kanal 2 auf Stillstand
+        elif m == "circle":
+            ph = (beats / (bl * 8)) % 2.0                         # 8 Takte hinauf, 8 Takte zurueck
+            x = 255 * (ph if ph < 1.0 else 2.0 - ph)
+            xs = 150
+        elif m in ("horizontal", "sweep"):
+            per = bl * (4 if m == "horizontal" else 2)            # Rechts-Links ruhig ueber 4 Takte, Besen schneller
+            x = 128 + 120 * math.sin(2 * math.pi * beats / per)
+            xs = 60
+        elif m == "random":
+            k = int(beats // (2 * bl))                            # alle 2 Takte eine neue Stelle
+            x = 20 + (k * 2654435761 % 4294967296) % 216
+            xs = 30
+        else:
+            x = 128 + sway * 1.5
+            xs = 120
+        if "axis_x" in fx.map:
+            fx.set("axis_x", int(max(0, min(255, x))))
+        if "axis_x_speed" in fx.map:
+            fx.set("axis_x_speed", xs)
+
+    ARM_AMP = (25, 45, 70, 95)                                   # Ausschlag der Arme je Stufe (0 bis 255 = 0 bis 180 Grad)
+
+    def _arm_pattern(self, fx, st, now, bpm, idle, tier, dt):
+        """Eigene Muster je Arm fuer Geraete mit mehr als zwei Armen (King Kong, 28.11.2026, Wunsch von Markus), nach der Bewegung:
+        Kreis = Welle rundherum, Rechts-Links/Besen = versetzter Schwenk, Zufall = jeder Arm eigene Stelle, Rauf-Runter = alle
+        gemeinsam. Sonst False: dann wie die Spider (tilt1/tilt2 im Wechsel). Docooler (zwei Arme) aendern sich nie."""
+        if "tilt3" not in fx.map:
+            return False
+        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        if m not in ("circle", "horizontal", "sweep", "random", "vertical"):
+            return False
+        arms = []
+        i = 1
+        while f"tilt{i}" in fx.map:
+            arms.append(f"tilt{i}")
+            i += 1
+        n = len(arms)
+        beats = now * bpm / 60.0
+        bl = max(1, self.bar_len)
+        amp = 0.0 if idle else self.ARM_AMP[max(0, min(3, tier))]
+        for k, p in enumerate(arms):
+            if m == "circle":
+                v = 127 + amp * math.sin(2 * math.pi * (beats / (2 * bl) - k / n))       # Welle laeuft rundherum (2 Takte)
+            elif m in ("horizontal", "sweep"):
+                per = bl * (2 if m == "horizontal" else 1)
+                v = 127 + amp * math.sin(2 * math.pi * beats / per - k * math.pi / n)    # La-Ola: von Arm zu Arm versetzt
+            elif m == "random":
+                h = (int(beats // (2 * bl)) * 7919 + k * 104729) * 2654435761 % 4294967296
+                v = 127 + amp * ((h % 2001) / 1000.0 - 1.0)                              # alle 2 Takte eine eigene Stelle
+            else:                                                                         # Rauf-Runter: alle gemeinsam
+                v = 127 + amp * math.sin(2 * math.pi * beats / (2 * bl))
+            key = "a" + p
+            st[key] = slew(st.get(key, 127.0), max(0.0, min(255.0, v)), 200.0, dt)
+            fx.set(p, st[key])
+        return True
 
     @staticmethod
     def _set_tilts(fx, t1, t2):
@@ -2094,6 +2195,9 @@ class Show:
                 if not zs and "dimmer" in fx.map:
                     fx.set("dimmer", 0)
                 continue
+            for p in ("center_beam", "motif"):                    # King Kong: Center-Beam und Punkte blitzen im selben Takt mit
+                if p in fx.map:
+                    fx.set(p, 255 * self.master * level if on else 0)
             if zs:
                 for zi in range(len(zs)):
                     if on:
@@ -2292,7 +2396,7 @@ class Show:
                 self.glevel = {k: 1.0 for k, _ in GROUP_LABELS}
             if ("master" in d or "glevel" in d or "blitz_hz" in d or "beam" in d or d.get("glevel_reset")) and self.levels_dirty_t is None:
                 self.levels_dirty_t = time.monotonic()         # gespeichert wird gesammelt (Fader am APC mini senden viel)
-            if any(k in d for k in ("fx_save", "fx_delete", "fx_restore", "fx_desc", "type_save", "type_import", "type_delete", "fx_reset", "restart", "nano_host", "nano_token", "nano_pair", "artnet_target", "dmx_port")):
+            if any(k in d for k in ("fx_save", "fx_delete", "fx_restore", "fx_desc", "type_save", "type_import", "type_delete", "fx_reset", "restart", "nano_host", "nano_token", "nano_pair", "artnet_target", "dmx_port", "laser_auto_fx")):
                 self._fixture_cmd(d)
             if d.get("backup"):                                # Sicherung jetzt starten (laeuft im Hintergrund)
                 self._backup_now()
@@ -3294,6 +3398,10 @@ class Show:
             ip = fe.cmd_artnet_target(self.rig, d["artnet_target"])
             self._fx_check()
             self.note = f"Art-Net-Gateway {ip} gespeichert." + (" Es gilt nach dem Neustart." if self.fx_pending else "")
+        if "laser_auto_fx" in d:                           # Haken "Laser darf in AUTO" (Ausnahme, 28.11.2026)
+            x = d["laser_auto_fx"]
+            on = fe.cmd_laser_auto(self.rig, x.get("name"), bool(x.get("on")))
+            self.note = ("Laser darf in AUTO: an (wirkt nur mit der Einstellung 'Laser in AUTO')." if on else "Laser darf in AUTO: aus.")
         if "dmx_port" in d:                                # Anschluss des USB-DMX-Adapters, wirkt sofort
             port = fe.cmd_dmx_port(self.rig, d["dmx_port"])
             r = self._dmx_router()
@@ -3991,8 +4099,41 @@ class Show:
                 which = (st // (2 * bl)) % 3                         # rot / gruen / beide
                 fx.values["laser_red"] = lvl if gate and (which in (0, 2) or drop) else 0
                 fx.values["laser_green"] = lvl if gate and (which in (1, 2) or drop) else 0
-                fx.values["axis_z"] = 0 if brk else min(255, 30 + int(120 * a * mot))   # 0-10 steht, ab 11 dreht er
+                fx.values["axis_x"] = int(128 + 120 * math.sin(2 * math.pi * (st / max(1, 4 * bl))))   # Karussell schwenkt
+                fx.values["axis_x_speed"] = 200 if brk else 80
                 fx.values["mode"] = 0
+        self.laser_on = True
+
+    def _laser_auto(self, now):
+        """Laser in AUTO (vom Nutzer freigegebene Ausnahme zu Regel 2, 28.11.2026): nur Geraete mit dem Haken laser_auto, nur ab
+        Stufe Party (2 bzw. 4 von 8 Takten) und beim Drop, im Takt gepulst (_laser_gate). Die Freigabe gilt wie in der Szene
+        Laser nur fuer dieses Bild; der Aufrufer prueft BLACKOUT, Freeze, Stille, Sprache, Szene, Ziel und Showmanager.
+        Mit laser_auto_macro und Strobe-Erlaubnis beim Drop das eigene Zufallsprogramm des Geraets (auto_mode)."""
+        lasers = [fx for fx in self.lasers if fx.extra.get("laser_auto") and not fx.locked]
+        if not lasers:
+            return
+        tier, drop, bl = self.eff_tier(), self.state == "drop", max(1, self.bar_len)
+        if not drop and tier < 2:
+            return
+        if not drop and (self.step // bl) % 8 >= (2 if tier == 2 else 4):
+            return
+        gate = self._laser_gate(now, "mid")
+        macro = drop and self.cfg["laser_auto_macro"] > 0.5 and self.strobe
+        for fx in lasers:
+            fx.laser_unlock = True
+            if macro and fx.auto_mode is not None:
+                for p in fx.laser_params:
+                    fx.values[p] = 0
+                fx.values["mode"] = int(fx.auto_mode)             # das Geraet steuert sich selbst, nur in diesem Bild
+                fx.mode_unlock = True
+                continue
+            onoff = sorted(p for p in fx.laser_params if "motor" not in p and "effect" not in p and "speed" not in p)
+            which = (self.step // (2 * bl)) % (len(onoff) + 1)
+            for i, p in enumerate(onoff):
+                fx.values[p] = 255 if gate and (drop or which == len(onoff) or which == i) else 0
+            for p in fx.laser_params:
+                if p not in onoff:
+                    fx.values[p] = 0
         self.laser_on = True
 
     def _laser_gate(self, now, spd):
