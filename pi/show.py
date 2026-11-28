@@ -193,6 +193,7 @@ class Show:
         self.powering_off = False
         self._run_cmd = subprocess.run                      # fuer Tests austauschbar
         self.fx_pending = False                             # gespeicherte Fixture-Aenderungen, die einen Neustart brauchen
+        self._own_on = set()                                # Geraete, deren eigene Strobe-LED in diesem Bild laeuft (strobe_own)
         self._fx_check()
         self.backup_info = {"running": False, "last": "", "error": ""}     # Stand der Sicherung (Panel)
         self.glevel = {k: 1.0 for k, _ in GROUP_LABELS}     # Helligkeit je Lichtgruppe (Gruppen-Fader), 1.0 = voll
@@ -759,11 +760,12 @@ class Show:
                                   self.sc is None and self.override is None and not frozen and not building
                                   and not cfrozen and not self.blitz and not self.aim and not sm_on)
             if burst and not manual:
-                self._render_burst(burst_on, age=self.burst_f, hz=snap_blitz(self.strobe_hz))
+                self._render_burst(burst_on, age=self.burst_f, hz=snap_blitz(self.strobe_hz), own=True)
             if self.blitz and self.override != "blackout":     # Blitz: alles weiss im Takt des Reglers, nach Bildzaehler
                 self._render_burst(strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"]), age=self.blitz_f,
-                                   hz=self._blitz_rate())
+                                   hz=self._blitz_rate(), own=True)
                 self.blitz_f += 1
+        self._own_strobe_end()
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
             self.output.delay_frames = int(round(c["light_delay_ms"] / 25.0))   # Licht-Verzoegerung (25.11.2026)
             self.output.delay_now = self.override == "blackout"
@@ -2037,12 +2039,40 @@ class Show:
         lim = int(round(self.cfg[f"strobe_max_{k}"])) if k else len(BLITZ_RATES)
         return lim < len(BLITZ_RATES) and (lim == 0 or hz > BLITZ_RATES[lim - 1] + 0.01)
 
-    def _render_burst(self, on, level=1.0, age=99, steady=False, hz=None):
+    def _own_strobe(self, hz):
+        """Eigene Strobe-LED eines Geraets (Typ strobe_own, 28.11.2026: King Kong, Kanal 20/21) bei STROBE und Strobo-Burst.
+        Nur mit Strobe-Erlaubnis (Regel 4); Tempo aus den Blitzen/s linear zwischen lo und hi (1 bis 10 Hz)."""
+        if not self.strobe or hz is None:
+            return
+        f = max(0.0, min(1.0, (float(hz) - 1.0) / 9.0))
+        for fx in self.rig.fixtures:
+            so = fx.tdef.get("strobe_own")
+            if not so or fx.locked or id(fx) in set(id(a) for a in self.rgb_amb):
+                continue
+            v = int(round(so.get("lo", 40) + (so.get("hi", 230) - so.get("lo", 40)) * f))
+            for p in so.get("params", []):
+                if p in fx.map and p not in fx.locked_params:
+                    fx.set(p, v)
+            self._own_on.add(id(fx))
+
+    def _own_strobe_end(self):
+        """Am Ende jedes Bilds: eigene Strobe-LEDs, die in diesem Bild nicht laufen sollen, aus (0)."""
+        on, self._own_on = getattr(self, "_own_on", set()), set()
+        for fx in self.rig.fixtures:
+            so = fx.tdef.get("strobe_own")
+            if so and id(fx) not in on:
+                for p in so.get("params", []):
+                    if p in fx.map:
+                        fx.set(p, 0)
+
+    def _render_burst(self, on, level=1.0, age=99, steady=False, hz=None, own=False):
         """Strobe-Burst: ALLE Lichter gleichzeitig weiss (mit Helligkeit level), dazwischen alles dunkel.
         age: Bilder seit dem Start. Der Effektband bekommt in den ersten 4 Bildern (100 ms) nur das Preset (Solid weiss) und
         bleibt dunkel, damit WLED es laden kann, bevor er im Takt der anderen mitblitzt."""
         sync = self.cfg["blitz_band_sync"] > 0.5
         amb = set(id(f) for f in self.rgb_amb)
+        if own and not steady:
+            self._own_strobe(hz)
         for fx in self.rig.fixtures:
             if fx.locked:
                 continue
@@ -3904,7 +3934,7 @@ class Show:
         for fx in self.lasers:
             fx.laser_unlock = True
             target = fx.sound_mode if lm == 1 else fx.auto_mode if lm == 2 else None
-            if target is not None and fx.type in ("eyes_21", "derby_4in1_15ch"):
+            if target is not None and fx.type in ("eyes_21", "derby_4in1_15ch", "kingkong_6arm"):
                 for p in fx.laser_params:                      # internes Programm: der Laser steuert sich selbst
                     fx.values[p] = 0
                 fx.values["mode"] = int(target)
@@ -3954,6 +3984,14 @@ class Show:
                 fx.values["laser_red8"] = lvl if gate and ((a > 0.55 and not brk) or drop) else 0
                 fx.values["laser_motor"] = min(255, 192 + int(60 * a * mot)) if not brk else 192
                 fx.values["speed"] = min(255, int((60 + 150 * a) * mot))
+                fx.values["mode"] = 0
+            elif fx.type == "kingkong_6arm":
+                # Six-armed King Kong (28.11.2026): Laser Rot/Gruen im Wechsel wie beim Derby, der Kopf dreht sich langsam (Z-Motor),
+                # damit die Strahlen wandern; Arme in der Mitte, LEDs und Strobe bleiben aus (blackout oben)
+                which = (st // (2 * bl)) % 3                         # rot / gruen / beide
+                fx.values["laser_red"] = lvl if gate and (which in (0, 2) or drop) else 0
+                fx.values["laser_green"] = lvl if gate and (which in (1, 2) or drop) else 0
+                fx.values["axis_z"] = 0 if brk else min(255, 30 + int(120 * a * mot))   # 0-10 steht, ab 11 dreht er
                 fx.values["mode"] = 0
         self.laser_on = True
 
