@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import pfad as _pfad                                   # Datenordner (~/Light-Butler-Daten)
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 DATA_DIR = os.path.join(_pfad.daten(), "defekt")
 STATE_FILE = "stand.json"
@@ -49,10 +50,11 @@ def win_check(path, run=subprocess.run, which=None):
     return True, ffprobe_duration(ff, path, run)
 
 
-def afinfo(path, run=subprocess.run, platform=None):
-    """(ok, Laenge in s oder None) mit dem Abspielmodul von macOS. Windows: win_check (ok None = nicht pruefbar)."""
+def afinfo(path, run=subprocess.run, platform=None, ff=""):
+    """(ok, Laenge in s oder None) mit dem Abspielmodul von macOS. Windows: win_check (ok None = nicht pruefbar), ff = ffmpeg,
+    das der Musik-Teil schon gefunden hat (winget legt es nicht immer in den PATH dieses Prozesses)."""
     if (platform or PLATFORM) == "win32":
-        return win_check(path, run)
+        return win_check(path, run, which=(lambda _n: ff) if ff else None)
     try:
         r = run(["/usr/bin/afinfo", path], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -72,6 +74,12 @@ def ffprobe_duration(ffmpeg, path, run=subprocess.run):
         return float((r.stdout or "").strip().splitlines()[0])
     except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
         return None
+
+
+def autostart(platform=None):
+    """Von selbst im Hintergrund pruefen: am Mac (afinfo) und unter Windows (ffmpeg; 28.11.2026: startete dort nie, die Seite
+    blieb auf "Die Pruefung beginnt gleich")."""
+    return (platform or sys.platform) in ("darwin", "win32")
 
 
 class Damaged:
@@ -130,7 +138,7 @@ class Damaged:
         for i, (p, f, st) in enumerate(todo):
             if self.stop_ev.is_set() or stick_hold.held(f):
                 break
-            ok, _d = afinfo(f, self.run)
+            ok, _d = afinfo(f, self.run, ff=self.ffmpeg())
             if ok is None:                               # Windows ohne ffmpeg: nicht pruefbar, nichts als defekt merken
                 self.log("Beschaedigte Dateien: ohne ffmpeg nicht pruefbar")
                 break
@@ -174,7 +182,7 @@ class Damaged:
         d, n = self.progress
         busy = self.thread is not None and self.thread.is_alive() and d < n
         return {"state": "busy" if busy else ("ok" if self.scan_t else "wait"), "progress": [d, n], "items": items, "n": len(items),
-                "job": dict(self.job) if self.job else None, "ffmpeg": bool(self.ffmpeg())}
+                "job": dict(self.job) if self.job else None, "ffmpeg": bool(self.ffmpeg()), "os": sys.platform}
 
     # ---- Reparieren ----
     def repair_file(self, path):
@@ -187,7 +195,7 @@ class Damaged:
             return "nur MP3 (sonst → MP3 in der Musik-Datenbank)"
         ff = self.ffmpeg()
         if not ff:
-            return "ffmpeg fehlt (winget install Gyan.FFmpeg)" if sys.platform == "win32" else "ffmpeg fehlt (brew install ffmpeg)"
+            return ffmpeg_hint.missing()
         f = self.mapper(path)
         if not f or not os.path.isfile(f):
             return "Datei nicht da (Stick eingesteckt?)"

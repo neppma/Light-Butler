@@ -33,7 +33,7 @@
       a.songs.map(s => '<div class="song' + (s.exists ? ' ex' : '') + '"><input type="checkbox" data-f="' + esc(s.file) + '"' + (s.exists ? ' disabled title="Im Album-Ordner gibt es schon eine Datei mit diesem Namen"' : off.has(s.file) ? '' : ' checked') + '>' +
         '<button class="pb" data-play="' + esc(s.path) + '" data-name="' + esc(a.artist + ' - ' + s.title) + '">▶</button>' +
         '<img class="cvimg" alt="" loading="lazy" title="Antippen: Tag bearbeiten" data-tag="' + esc(s.path) + '" src="/api/sm/cover?p=' + encodeURIComponent(s.path) +
-        '" onerror="this.style.visibility=&quot;hidden&quot;"><div><div>' + (parseInt(s.track, 10) ? '<span class="no" title="Tracknummer aus dem Tag">' + parseInt(s.track, 10) + '</span>' : '') + esc(s.title || s.rel.split('/').pop()) + '</div><div class="f">' + esc(s.rel) + '</div>' +
+        '" onerror="this.style.visibility=&quot;hidden&quot;"><div><div>' + (parseInt(s.track, 10) ? '<span class="no" title="Tracknummer aus dem Tag">' + parseInt(s.track, 10) + '</span>' : '') + esc(s.title || s.rel.split(/[\\/]/).pop()) + '</div><div class="f">' + esc(s.rel) + '</div>' +
         (s.exists ? '<div class="warn">Im Album-Ordner liegt schon eine Datei mit diesem Namen: bleibt liegen</div>' : '') + '</div></div>').join('') + '</div>').join('');
     const pages = Math.ceil(n / PER);
     $('pg1').innerHTML = $('pg2').innerHTML = pages > 1 ? '<button data-pg="' + (page - 1) + '"' + (page ? '' : ' disabled') + '>‹ zurück</button><span>Seite <b>' + (page + 1) + '</b> von ' + pages +

@@ -59,7 +59,7 @@
         '<td><div class="cell1"><img class="cvimg" loading="lazy" alt="" src="' + music + '/cover?p=' + encodeURIComponent(s.path) + '&v=' + stamp + '" onerror="this.style.visibility=&quot;hidden&quot;"><span>' +
         '<button class="pb' + (playing === s.path ? ' on' : '') + '" data-p="' + si + '" title="Vorhören">' + (playing === s.path && !audio.paused ? '❚❚' : '▶') + '</button>' +
         '<button class="pb" data-t="' + si + '" title="Tag bearbeiten">Tag</button></span></div></td>' +
-        '<td>' + esc(s.rel.split('/').pop()) + '<div class="dim" style="font-size:11.5px">' + esc(s.rel.split('/').slice(0, -1).join('/')) + '</div></td>' +
+        '<td>' + esc(s.rel.split(/[\\/]/).pop()) + '<div class="dim" style="font-size:11.5px">' + esc(s.rel.split('/').slice(0, -1).join('/')) + '</div></td>' +
         '<td class="num">' + mmss(s.dur) + '</td><td>' + fieldTxt(s.cur, null) + '</td><td>' + (has ? fieldTxt(Object.assign({}, s.cur, s.change), s.change) : '<span class="dim">nichts zu tun</span>') + '</td></tr>';
     }).join('');
     $('list').innerHTML = pager() + '<div class="fold"><table><colgroup><col class="c-on"><col class="c-pl"><col class="c-file"><col class="c-len"><col><col></colgroup>' +
@@ -76,7 +76,7 @@
     if (playing === s.path && !audio.paused) { audio.pause(); draw(); return; }
     if (playing !== s.path) { playing = s.path; audio.src = music + '/audio?p=' + encodeURIComponent(s.path); }
     audio.play().catch(e => SM.toast('Abspielen ging nicht: ' + e.message, 4000));
-    pbar.show(s.rel.split('/').pop());
+    pbar.show(s.rel.split(/[\\/]/).pop());
     draw();
   }
   audio.addEventListener('pause', () => draw());

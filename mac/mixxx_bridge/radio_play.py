@@ -20,6 +20,7 @@ import subprocess
 import threading
 import time
 import urllib.request
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 import numpy as np
 
@@ -175,7 +176,7 @@ class RadioPlayer:
             self.state, self.err = "fehler", "Adresse ungueltig"
             return
         if self.ffmpeg is None:
-            self.state, self.err = "fehler", "ffmpeg fehlt (brew install ffmpeg)"
+            self.state, self.err = "fehler", ffmpeg_hint.missing()
             return
         if self.sd is None:
             try:

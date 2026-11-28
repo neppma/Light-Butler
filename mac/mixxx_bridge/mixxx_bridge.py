@@ -1428,9 +1428,13 @@ def background_analysis(todo, outdir, pause_ev, prog, pause_s=1.0):
             failed[key] = f"{rec.get('artist') or ''} - {rec.get('title') or ''}: {str(e)[:100]}"
             prog[1] += 1
             tmp = fpath + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(failed, f, ensure_ascii=False, indent=0)
-            os.replace(tmp, fpath)
+            try:
+                os.makedirs(os.path.dirname(fpath), exist_ok=True)   # 28.11.2026: neuer PC ohne Ordner analysis -> Absturz
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(failed, f, ensure_ascii=False, indent=0)
+                os.replace(tmp, fpath)
+            except OSError as e2:
+                print(f"[{time.strftime('%H:%M:%S')}] Hintergrund-Analyse: Liste der unlesbaren nicht gespeichert ({e2})", flush=True)
         time.sleep(pause_s)
     print(f"[{time.strftime('%H:%M:%S')}] Hintergrund-Analyse fertig: {prog[0]} analysiert, {prog[1]} nicht lesbar", flush=True)
 
@@ -1614,12 +1618,12 @@ def setup_library(fw, args, lib, pm):
             except Exception as e:                                 # noqa: BLE001
                 fw.log(f"Doppelte aus: {e}")
             try:                                                   # Beschaedigte Dateien finden (afinfo) und auf Klick reparieren (14.11.2026)
-                from damaged import Damaged
+                from damaged import Damaged, autostart as _dm_auto
                 from convert_mp3 import find_ffmpeg as _ff
                 from music_serve import to_trash as _tt
                 fw.damaged = Damaged(lambda: fw.lib, fw._map, log=fw.log, ffmpeg=_ff, trash=_tt)
                 ms.damaged = fw.damaged
-                if sys.platform == "darwin":
+                if _dm_auto():                                     # Mac und Windows (28.11.2026)
                     fw.damaged.start()
             except Exception as e:                                 # noqa: BLE001
                 fw.log(f"Beschaedigte Dateien aus: {e}")

@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -298,7 +299,7 @@ class AutoTagger:
                 "open": st.count("offen"), "done": st.count("erledigt"), "rejected": st.count("abgelehnt"),
                 "ti_queue": len(self.ti_queue), "ti": sum(1 for x in self.list() if x.get("why") == "ti"),
                 "good": lv.count("gut"), "unsure": lv.count("unsicher"), "none": lv.count("nichts"), "cover": lv.count("cover"),
-                "shazam": bool(self.pi_url and self.ffmpeg), "auto": self.auto, "auto_n": self.auto_n, "auto_err": self.auto_err,
+                "shazam": bool(self.pi_url and self.ffmpeg), "ffmpeg": bool(self.ffmpeg), "os": sys.platform, "auto": self.auto, "auto_n": self.auto_n, "auto_err": self.auto_err,
                 "auto_busy": bool(self.auto_thread is not None and self.auto_thread.is_alive())}
 
     def list(self, rej=False):

@@ -7,7 +7,7 @@
   let music = '', D = { items: [] }, timer = 0, playing = '';
   const audio = new Audio();
   const bar = SM.playBar(audio, { onclose: () => { audio.pause(); playing = ''; drawPlay(); } });
-  const name = p => String(p).split('/').pop();
+  const name = p => String(p).split(/[\\/]/).pop();
   const dir = p => String(p).split('/').slice(0, -1).join('/');
   const msg = (t, cls) => { $('msg').className = cls || ''; $('msg').textContent = t || ''; };
 
@@ -28,7 +28,8 @@
     const pr = D.progress || [0, 0];
     $('st').textContent = D.state === 'off' ? 'Am Musik-Rechner noch nicht eingerichtet (Helfer oder Mixxx-App neu installieren).'
       : (D.state === 'busy' ? 'Prüfe: ' + pr[0] + ' von ' + pr[1] + ' Dateien … ' : D.state === 'wait' ? 'Die Prüfung beginnt gleich … ' : 'Geprüft. ') +
-        items.length + (items.length === 1 ? ' beschädigte Datei' : ' beschädigte Dateien') + (D.ffmpeg === false ? ' · ffmpeg fehlt am Musik-Rechner (brew install ffmpeg)' : '');
+        items.length + (items.length === 1 ? ' beschädigte Datei' : ' beschädigte Dateien') + (D.ffmpeg === false ? ' · ffmpeg fehlt am Musik-Rechner (Anleitung darunter)' : '');
+    SM.ffmpegBox($('st'), D.os, D.ffmpeg === false);
     if (j && j.state === 'run') msg('Repariere: ' + j.done + ' von ' + j.total + ' …');
     else if (j && j.state === 'done' && !$('msg').dataset.shown) { $('msg').dataset.shown = '1'; msg(j.ok + ' repariert' + (j.done - j.ok ? ', ' + (j.done - j.ok) + ' nicht (' + j.err + ')' : '') + '.', j.done - j.ok ? 'bad' : 'ok'); }
     const fixable = items.filter(x => x.mp3 && !x.fix);

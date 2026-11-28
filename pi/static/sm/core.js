@@ -839,6 +839,38 @@
   SM.SPOTIFY_SEARCH = 'https://open.spotify.com/search/';
   SM.SPOTIFY_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:middle"><circle cx="12" cy="12" r="11" fill="#1ed760"/>' +
     '<path d="M6.5 9.3c3.8-1.1 8.1-.8 11.3 1.1M7.1 12.6c3.1-.9 6.6-.6 9.3 1M7.7 15.7c2.5-.7 5.1-.5 7.3.8" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  // ffmpeg fehlt am Musik-Rechner (28.11.2026, Wunsch von Markus nach dem Surface eines Freundes): Schritt fuer Schritt, je System.
+  // os = sys.platform des Musik-Rechners aus dessen Status ("win32", "darwin", "linux"); ohne Angabe wie am Mac.
+  SM.ffmpegHelp = (os) => {
+    const code = t => '<code style="background:#11141c;padding:2px 6px;border-radius:4px;user-select:all">' + t + '</code>';
+    let h = '<b>ffmpeg fehlt am Musik-Rechner.</b> Es ist ein eigenes Programm und kommt nicht mit dem Light-Butler mit. So installierst du es einmal:<ol style="margin:6px 0 0 18px;padding:0">';
+    if (os === 'win32') {
+      h += '<li>Mit der <b>rechten Maustaste</b> auf das Windows-Startsymbol klicken (am Tablet den Finger darauf halten) und <b>Terminal</b> wählen (älteres Windows: <b>Windows PowerShell</b>). Nicht über die Suche, die öffnet oft eine Webseite. Oder: Windows-Taste + R, ' + code('powershell') + ', Enter.</li>' +
+        '<li>Eingeben: ' + code('winget install --id Gyan.FFmpeg -e') + ' und Enter. Fragt winget nach den Bedingungen: ' + code('Y') + ' und Enter.</li>' +
+        '<li>Danach <b>ab- und wieder anmelden</b> (oder neu starten), erst dann findet der Light-Butler ffmpeg.</li>' +
+        '<li>Prüfen: in einem neuen Fenster ' + code('ffmpeg -version') + ' zeigt eine Versionsnummer.</li>';
+    } else if (os === 'linux') {
+      h += '<li>Ein Terminal öffnen.</li><li>Eingeben: ' + code('sudo apt install ffmpeg') + ' und Enter (fragt nach dem Passwort).</li><li>Danach den Light-Butler neu starten.</li>';
+    } else {
+      h += '<li><b>Terminal</b> öffnen (Programme → Dienstprogramme → Terminal, oder Cmd + Leertaste, „Terminal“).</li>' +
+        '<li>Eingeben: ' + code('brew install ffmpeg') + ' und Enter. Ohne Homebrew zuerst die Anleitung auf brew.sh befolgen.</li>' +
+        '<li>Danach den Light-Butler Helfer bzw. die Mixxx-App einmal beenden und neu starten.</li>';
+    }
+    return h + '</ol>';
+  };
+  // Kasten mit dieser Anleitung direkt hinter dem Element after; show false = weg.
+  SM.ffmpegBox = (after, os, show) => {
+    let d = document.getElementById('ffhelp');
+    if (!show || !after) { if (d) d.remove(); return; }
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'ffhelp';
+      d.style.cssText = 'margin:8px 0;padding:10px 12px;border:1px solid #6a5020;background:#2a2214;border-radius:8px;color:#ffd9a0;font-size:13px;line-height:1.5';
+      after.insertAdjacentElement('afterend', d);
+    }
+    const h = SM.ffmpegHelp(os);
+    if (d.dataset.h !== h) { d.dataset.h = h; d.innerHTML = h; }
+  };
   SM.spotifyLink = (q, label, title) => '<a class="spot" href="' + SM.SPOTIFY_SEARCH + encodeURIComponent(String(q || '').trim()) + '" target="lb_spotify" rel="noopener" title="' +
     SM.esc(title || 'Auf Spotify suchen: ' + q) + '" aria-label="Auf Spotify suchen">' + SM.SPOTIFY_SVG + (label ? ' ' + SM.esc(label) : '') + '</a>';
 
@@ -1013,7 +1045,7 @@
     if (!favMusic) { try { favMusic = (await SM.get('/api/musik/mac')).music || ''; } catch (e) { favMusic = ''; } }
     if (!favMusic) throw new Error('Musik-Rechner nicht erreichbar');
     const r = await fetch(favMusic + '/tags', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p: path, name: String(path).split('/').pop(), fields: {}, fav: !!on }) });
+      body: JSON.stringify({ p: path, name: String(path).split(/[\\/]/).pop(), fields: {}, fav: !!on }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) throw new Error(d.error || ('Fehler ' + r.status));
   };

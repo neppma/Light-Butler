@@ -373,6 +373,7 @@ The button **🧹 Library care** in the music library shows a recipe for tidying
 - **Enter energy:** writes the estimated energy level into MP3s without a level.
 - **Genres:** counts all genres, proposes merges and writes only the genre field. The light style comes along.
 - **Damaged files:** files that cannot be played. MP3s can often be **repaired**, the original goes to the recycle bin.
+  - If the program ffmpeg is missing on the music computer (needed on Windows for checking, repairing, converting and Shazam), the page shows step by step how to install it.
 - **Loose album songs:** songs of an album lying next to the album folder; the tool moves them into the folder if you like. Every step can be undone.
 
 ### Tools with a gear ⚙

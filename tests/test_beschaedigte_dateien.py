@@ -120,6 +120,14 @@ try:
     D3 = dm.Damaged(lambda: LIB, lambda p: p, run=wrun, base=os.path.join(tmp, "daten", "defekt3"), gap_s=0)
     D3.scan_once()
     check(D3.get()["n"] == 0, "Windows ohne ffmpeg: keine Datei als defekt gemerkt")
+    # 28.11.2026 (Surface): ffmpeg per winget, nur der Musik-Teil fand es (find_ffmpeg), shutil.which nicht -> dieses nehmen
+    seen.clear()
+    D4 = dm.Damaged(lambda: LIB, lambda p: p, run=wrun, ffmpeg=lambda: "C:/winget/ffmpeg.exe", base=os.path.join(tmp, "daten", "defekt4"), gap_s=0)
+    D4.scan_once()
+    check(seen and seen[0][0] == "C:/winget/ffmpeg.exe" and D4.get()["n"] >= 1, "Windows: prueft mit dem gefundenen ffmpeg, findet die kaputte")
 finally:
     dm.shutil.which, dm.PLATFORM = old_which, real_platform
+check(dm.autostart("win32") and dm.autostart("darwin") and not dm.autostart("linux"), "Pruefung startet von selbst am Mac und unter Windows")
+src = open(os.path.join(ROOT, "mac", "mixxx_bridge", "mixxx_bridge.py"), encoding="utf-8").read()
+check("if _dm_auto():" in src and 'if sys.platform == "darwin":\n                    fw.damaged.start()' not in src, "Bruecke/Helfer starten sie nach autostart()")
 finish("test_beschaedigte_dateien")

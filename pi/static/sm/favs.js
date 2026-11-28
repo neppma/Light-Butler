@@ -124,7 +124,7 @@
     for (const s of list) {
       if (!mp3Busy) break;
       b.textContent = 'Schreibe ' + (ok + bad + 1) + ' von ' + list.length + ' … (antippen = anhalten)';
-      try { await SM.favMp3(s.path, true); ok++; } catch (e) { bad++; $('msg').textContent = 'Nicht gegangen: ' + s.path.split('/').pop() + ': ' + e.message; }
+      try { await SM.favMp3(s.path, true); ok++; } catch (e) { bad++; $('msg').textContent = 'Nicht gegangen: ' + s.path.split(/[\\/]/).pop() + ': ' + e.message; }
     }
     mp3Busy = false;
     b.textContent = 'Herzen in die MP3s schreiben';

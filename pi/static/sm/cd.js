@@ -162,7 +162,7 @@
                                                  (b.length >= 4 && K.includes(b) && a.length >= 3 && KA.includes(a.slice(0, 6))));
       if (!same && !hit) continue;
       const rel = R && t.path.startsWith(R + '/') ? t.path.slice(R.length + 1) : t.path;
-      out.push({ path: t.path, rel, name: t.file || rel.split('/').pop(), dur: t.dur || 0, track: parseInt(t.track, 10) || 0, disc: 0,
+      out.push({ path: t.path, rel, name: t.file || rel.split(/[\\/]/).pop(), dur: t.dur || 0, track: parseInt(t.track, 10) || 0, disc: 0,
         title: t.name || '', artist: t.artist || '', album: t.album || '', mp3: /\.mp3$/i.test(t.path), local: same, elsewhere: true });
     }
     return out;
@@ -319,7 +319,7 @@
     if (playing === p && !audio.paused) { audio.pause(); draw(); return; }
     if (playing !== p) { playing = p; audio.src = music + '/audio?p=' + encodeURIComponent(p); }
     audio.play().catch(e => { $('cmsg').textContent = 'Abspielen ging nicht: ' + e.message; });
-    pbar.show(String(p).split('/').pop());
+    pbar.show(String(p).split(/[\\/]/).pop());
   }
   audio.addEventListener('play', draw); audio.addEventListener('pause', draw); audio.addEventListener('ended', draw);
   $('bload').onclick = loadFolder;

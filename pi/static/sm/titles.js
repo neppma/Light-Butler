@@ -145,7 +145,7 @@
     const f = fields(r.a, r.track, r.newt);
     if (!f.title) throw new Error('Titel leer');
     const res = await fetch(music + '/tags', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p: r.path, name: r.path.split('/').pop(), fields: f }) });
+      body: JSON.stringify({ p: r.path, name: r.path.split(/[\\/]/).pop(), fields: f }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.ok) throw new Error(j.error || ('Fehler ' + res.status));
     r.state = 'done'; r.ck = false; r.title = f.title; if (f.track) r.track = f.track;

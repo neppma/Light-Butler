@@ -22,7 +22,7 @@
     audio.src = music + '/audio?p=' + encodeURIComponent(p);
     audio.play().catch(err => { $('cmsg').textContent = 'Abspielen ging nicht: ' + err.message; });
     const it = st && st.namen.find(x => x.path === p);
-    $('pt').textContent = it ? it.name : p.split('/').pop();
+    $('pt').textContent = it ? it.name : p.split(/[\\/]/).pop();
     $('pbar').classList.add('on'); document.body.classList.add('bar');
     draw();
   }
@@ -132,7 +132,7 @@
         return '<div class="srow">' + pb + '<div><div class="d" style="margin:0">' + esc(full(f.rel)) + (f.size ? ' · ' + fmt(f.size) : '') +
           (f.twin ? ' · <span class="mx">gleich groß wie eine andere: vermutlich dasselbe Lied, besser unter „Doppelte entfernen“ löschen</span>' : '') + '</div>' +
           (f.keep ? '<div class="keepn">behält den Namen</div>'
-            : f.want ? '<div class="srn"><span class="oldn">' + esc(f.rel.split('/').pop()) + '</span><input class="cnew" data-snew="' + esc(f.file) + '" value="' + esc(f.want) + '">' +
+            : f.want ? '<div class="srn"><span class="oldn">' + esc(f.rel.split(/[\\/]/).pop()) + '</span><input class="cnew" data-snew="' + esc(f.file) + '" value="' + esc(f.want) + '">' +
               '<button data-sren="' + esc(f.file) + '"' + (busy.has(f.file) ? ' disabled' : '') + '>Umbenennen</button></div>' : '') +
           '</div></div>';
       }).join('') + '</div><div></div></div>';

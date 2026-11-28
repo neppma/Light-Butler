@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   const DUR_TOL = 3;
-  const numbered = p => /^\d{1,3}\s*[-._)]\s*/.test(String(p || '').split('/').pop());   // "11 - Lied.mp3", "03. Lied.mp3"
+  const numbered = p => /^\d{1,3}\s*[-._)]\s*/.test(String(p || '').split(/[\\/]/).pop());   // "11 - Lied.mp3", "03. Lied.mp3"
   const mmss = d => { d = Math.round(d || 0); return Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'); };
 
   // Punkte einer Datei: je mehr, desto eher behalten
@@ -87,7 +87,7 @@
       }
     }
     if (!kt.track && !take.track && numbered(a.path)) {      // Nummer nur im Dateinamen ("11 - ..."): als Track uebernehmen (Wunsch 07.11.2026)
-      const n = String(a.path).split('/').pop().match(/^(\d{1,3})/)[1];
+      const n = String(a.path).split(/[\\/]/).pop().match(/^(\d{1,3})/)[1];
       if (parseInt(n, 10) > 0) take.track = String(parseInt(n, 10));
     }
     return { take, diff };
@@ -177,7 +177,7 @@
     for (const f of todo) { const t = tagDiff(f, keep).take; for (const k of Object.keys(t)) if (!(k in put)) put[k] = t[k]; }
     if (!Object.keys(put).length) return;
     const r = await fetch(music + '/tags', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p: keep.path, name: keep.path.split('/').pop(), fields: put }) });
+      body: JSON.stringify({ p: keep.path, name: keep.path.split(/[\\/]/).pop(), fields: put }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error('Tags übernehmen ging nicht: ' + (j.error || r.status));
     Object.assign(keep.tv, put);
@@ -203,7 +203,7 @@
     if (!audio.paused && !shown.some(({ g }) => g.some(f => f.path === audio.dataset.p && !gone.has(f.path)))) audio.pause();   // Zeile weg: Ton aus
     $('list').innerHTML = shown.length ? pager(v.length) + shown.map(({ g, gi, pl }) => {
       const m = markedIn(g, pl).length;
-      return '<div class="grp" data-g="' + gi + '"><div class="ghead"><b>' + esc((g[pl.keep].artist ? g[pl.keep].artist + ' – ' : '') + (g[pl.keep].title || g[pl.keep].path.split('/').pop())) + '</b><span>' + g.length + ' Dateien</span>' +
+      return '<div class="grp" data-g="' + gi + '"><div class="ghead"><b>' + esc((g[pl.keep].artist ? g[pl.keep].artist + ' – ' : '') + (g[pl.keep].title || g[pl.keep].path.split(/[\\/]/).pop())) + '</b><span>' + g.length + ' Dateien</span>' +
         '<span class="gbtns"><button class="gdel"' + (m ? '' : ' disabled') + ' title="Nur in dieser Gruppe die angehakten Dateien in den Papierkorb, danach ist die Gruppe erledigt">' + (m ? m + ' markierte löschen' : 'nichts markiert') + '</button>' +
         '<button class="gkeep" title="Keine echten Doppelten oder bewusst alle behalten: die Gruppe kommt nicht wieder">Alle behalten</button></span></div>' +
         g.map((f, i) => gone.has(f.path) ? '' : fileRow(g, gi, f, i, pl)).join('') + '</div>';
@@ -271,7 +271,7 @@
       } else {
         const todo = markedIn(g, pl);
         if (todo.length) {                 // ohne Nachfrage-Fenster (Wunsch 08.11.2026), im Finder zuruecklegbar
-          SM.toast(todo.length + ' Datei' + (todo.length > 1 ? 'en' : '') + ' in den Papierkorb, behalten: ' + g[pl.keep].path.split('/').pop(), 3500);
+          SM.toast(todo.length + ' Datei' + (todo.length > 1 ? 'en' : '') + ' in den Papierkorb, behalten: ' + g[pl.keep].path.split(/[\\/]/).pop(), 3500);
           try { await transferTags(g, pl, todo); } catch (err) { $('dmsg').textContent = err.message + ' – nichts gelöscht.'; return; }
           const ok = await trashFiles(todo);
           if (ok === todo.length) done++;
@@ -301,7 +301,7 @@
     audio.dataset.p = f.path; audio.src = src;
     audio.currentTime = 0;
     audio.play().catch(err => { $('dmsg').textContent = 'Abspielen ging nicht: ' + err.message; });
-    pbar.show(f.name || String(f.path).split('/').pop());
+    pbar.show(f.name || String(f.path).split(/[\\/]/).pop());
   });
   $('bdel').onclick = async () => {
     if (busy) return;
@@ -325,13 +325,13 @@
     const errs = [];
     for (const f of todo) {
       try {
-        const r = await fetch(music + '/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: f.path, name: f.path.split('/').pop() }) });
+        const r = await fetch(music + '/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: f.path, name: f.path.split(/[\\/]/).pop() }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.error || ('Fehler ' + r.status));
         gone.add(f.path); ok++;
         if (window.SM && SM.goneMark) SM.goneMark(f.path);   // auch die Musik-Datenbank zeigt sie nicht mehr
       } catch (e) {
-        errs.push(f.path.split('/').pop() + ': ' + e.message);
+        errs.push(f.path.split(/[\\/]/).pop() + ': ' + e.message);
         if (/Finder|Apple/i.test(e.message)) break;
       }
     }

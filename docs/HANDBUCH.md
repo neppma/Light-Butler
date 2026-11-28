@@ -373,6 +373,7 @@ Der Knopf **🧹 Datenpflege** in der Musik-Datenbank zeigt ein Rezept zum Aufr�
 - **Energie eintragen:** schreibt die geschätzte Energiestufe in MP3s ohne Stufe.
 - **Genres:** zählt alle Genres, schlägt Zusammenlegungen vor und schreibt nur das Genre-Feld. Der Licht-Stil geht mit.
 - **Beschädigte Dateien:** Dateien, die sich nicht abspielen lassen. MP3s lassen sich oft **reparieren**, das Original kommt in den Papierkorb.
+  - Fehlt am Musik-Rechner das Programm ffmpeg (unter Windows nötig für Prüfen, Reparieren, Umwandeln und Shazam), zeigt die Seite Schritt für Schritt, wie man es nachinstalliert.
 - **Lose Album-Lieder:** Lieder eines Albums, die neben dem Album-Ordner liegen, verschiebt das Werkzeug auf Wunsch in den Ordner. Jeder Schritt lässt sich zurücknehmen.
 
 ### Werkzeuge mit Zahnrad ⚙

@@ -31,7 +31,7 @@
     playing = p;
     audio.src = music + '/audio?p=' + encodeURIComponent(p);
     audio.play().catch(err => { $('gmsg').textContent = 'Abspielen ging nicht: ' + err.message; });
-    $('pt').textContent = name || p.split('/').pop();
+    $('pt').textContent = name || p.split(/[\\/]/).pop();
     $('pbar').classList.add('on'); document.body.classList.add('pbon');
   }
   const pbtn = (p, name) => '<button class="pb' + (playing === p && !audio.paused ? ' on' : '') + '" data-play="' + esc(p) + '" data-name="' + esc(name) + '" title="Anhören">' + (playing === p && !audio.paused ? '❚❚' : '▶') + '</button>';
@@ -138,7 +138,7 @@
         '<button data-open="' + esc(g.g) + '" title="Lieder dieses Genres zeigen">' + (open === g.g ? 'zu' : 'Lieder') + '</button></div>';
       if (open !== g.g) return row;
       const s = songs[g.g];
-      return row + '<div class="songs">' + (!s ? 'Lade …' : s.songs.map(x => '<div>' + pbtn(x.path, x.artist + ' - ' + x.title) + '<button class="pb" data-tagp="' + esc(x.path) + '" title="Tag bearbeiten (auch das Genre nur dieses Liedes)">Tag</button>' + aiBtn(x, g.g) + ' ' + SM.favHtml('song', x.path, { cls: 'sm' }) + esc((x.artist || '?') + ' - ' + (x.title || x.path.split('/').pop())) + fileLine(x.path) + aiLine(x) + '</div>').join('') +
+      return row + '<div class="songs">' + (!s ? 'Lade …' : s.songs.map(x => '<div>' + pbtn(x.path, x.artist + ' - ' + x.title) + '<button class="pb" data-tagp="' + esc(x.path) + '" title="Tag bearbeiten (auch das Genre nur dieses Liedes)">Tag</button>' + aiBtn(x, g.g) + ' ' + SM.favHtml('song', x.path, { cls: 'sm' }) + esc((x.artist || '?') + ' - ' + (x.title || x.path.split(/[\\/]/).pop())) + fileLine(x.path) + aiLine(x) + '</div>').join('') +
         (s.n > s.songs.length ? '<div>… und ' + (s.n - s.songs.length) + ' weitere</div>' : '')) + '</div>';
     }).join('');
     const num = ov.num || [];               // Genre nur als Nummer in der Datei ("(148)" = Abstract), 09.11.2026
@@ -167,7 +167,7 @@
   // Vorschlag unter dem Lied, geschrieben erst mit "Eintragen". songAi[Pfad] = {busy | to, why | err}; songInfo fuer die Anfrage.
   const songAi = {}, songInfo = {};
   function aiBtn(x, g) {
-    songInfo[x.path] = { artist: x.artist || '', title: x.title || x.path.split('/').pop(), genre: g != null ? g : (x.now || x.genre || '') };
+    songInfo[x.path] = { artist: x.artist || '', title: x.title || x.path.split(/[\\/]/).pop(), genre: g != null ? g : (x.now || x.genre || '') };
     const a = songAi[x.path];
     return '<button class="pb" data-sai="' + esc(x.path) + '"' + (a && a.busy || !house.length ? ' disabled' : '') +
       ' title="' + (house.length ? 'Claude fragen, welches Genre aus deiner Hausliste zu diesem Lied passt (geschrieben wird erst mit Eintragen)' : 'Dafür braucht es eine Hausliste (Reiter Hausliste)') + '">🤖</button>';   // Beschriftung bleibt, damit nichts springt
@@ -221,7 +221,7 @@
       if (!d) { rows.push('<div class="why">Lade ' + esc(g) + ' …</div>'); continue; }
       for (const x of d.songs || []) rows.push('<div class="sugsong"><img loading="lazy" alt="" class="cvimg" src="' + music + '/cover?p=' + encodeURIComponent(x.path) + '" onerror="this.style.visibility=&quot;hidden&quot;">' +
         pbtn(x.path, (x.artist || '') + ' - ' + (x.title || '')) + '<button class="pb" data-tagp="' + esc(x.path) + '" title="Tag bearbeiten">Tag</button>' + aiBtn(x, g) +
-        '<span>' + esc((x.artist || '?') + ' - ' + (x.title || x.path.split('/').pop())) + (s.from.length > 1 ? ' <span class="chip">' + esc(g) + '</span>' : '') + fileLine(x.path) + aiLine(x) + '</span></div>');
+        '<span>' + esc((x.artist || '?') + ' - ' + (x.title || x.path.split(/[\\/]/).pop())) + (s.from.length > 1 ? ' <span class="chip">' + esc(g) + '</span>' : '') + fileLine(x.path) + aiLine(x) + '</span></div>');
       if (d.n > (d.songs || []).length) rows.push('<div class="why">… und ' + (d.n - d.songs.length) + ' weitere</div>');
     }
     return '<div class="sugsongs">' + rows.join('') + '</div>';
@@ -236,7 +236,7 @@
       for (const g of gs.slice(0, 80)) {
         if (!songs[g]) { try { songs[g] = await mac('?g=' + encodeURIComponent(g)); } catch (x) { songs[g] = { songs: [], n: 0 }; } }
         const s = songs[g];
-        items.push({ g, n: s.n || (s.songs || []).length, ex: (s.songs || []).slice(0, 5).map(x => [x.artist || '', x.title || x.path.split('/').pop()]) });
+        items.push({ g, n: s.n || (s.songs || []).length, ex: (s.songs || []).slice(0, 5).map(x => [x.artist || '', x.title || x.path.split(/[\\/]/).pop()]) });
       }
       const r = await fetch('/api/sm/cmd', { method: 'POST', body: JSON.stringify({ op: 'genre_ai', house, items }) });
       const d = await r.json();
@@ -324,7 +324,7 @@
       // Zeile (Wunsch 12.11.2026): Haken, ▶, Cover, Titel, jetzt, Vorschlag (Auswahl + 🤖 in einer Zelle, Grund und Claude darunter)
       return '<div class="frow"><input type="checkbox" data-fsel="' + esc(x.path) + '"' + (fsel.has(x.path) ? ' checked' : '') + '>' + pbtn(x.path, x.artist + ' - ' + x.title) +
         '<img class="fcv cvimg" loading="lazy" alt="" src="' + music + '/cover?p=' + encodeURIComponent(x.path) + '" onerror="this.style.visibility=&quot;hidden&quot;">' +
-        '<span class="t">' + esc((x.artist || '?') + ' - ' + (x.title || x.path.split('/').pop())) + fileLine(x.path) + '</span>' +
+        '<span class="t">' + esc((x.artist || '?') + ' - ' + (x.title || x.path.split(/[\\/]/).pop())) + fileLine(x.path) + '</span>' +
         '<span class="now">' + esc(x.now || 'leer') + '</span>' +
         '<span class="w"><span class="wsel">' + genreSel('data-fw="' + esc(x.path) + '"', x.want, null, null, house) + aiBtn(x, x.now || '') + '</span>' +
         ((s || x.house === false) ? '<span class="wtags">' + (s ? '<span class="tag ' + s[1] + '">' + s[0] + '</span>' : '') + (x.house === false ? '<span class="tag">nicht in der Hausliste</span>' : '') + '</span>' : '') +

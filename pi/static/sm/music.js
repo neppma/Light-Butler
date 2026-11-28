@@ -733,7 +733,7 @@
         if ('genre' in fields) r.genre = f.genre || '';
         if (d && 'cover' in d) { r.cv = d.cover ? 1 : 0; r.cvv = Date.now(); }   // Filter ohne Cover gleich richtig; neues Bild sofort (09.11.2026)
         redrawRow(r);
-        $('hint').textContent = 'Tags in ' + r.path.split('/').pop() + ' geschrieben. Mixxx zeigt sie erst, wenn es die Tags neu einliest (Rechtsklick → Metadaten aus Datei importieren).';
+        $('hint').textContent = 'Tags in ' + r.path.split(/[\\/]/).pop() + ' geschrieben. Mixxx zeigt sie erst, wenn es die Tags neu einliest (Rechtsklick → Metadaten aus Datei importieren).';
       });
     }
     else if (b.dataset.nx != null) playNext(all[+b.dataset.nx]);
@@ -777,7 +777,7 @@
   }
   async function convertRow(r) {
     if (!music || !r.path) return;
-    const name = r.path.split('/').pop();
+    const name = r.path.split(/[\\/]/).pop();
     try {
       const resp = await fetch(music + '/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: r.path, name }) });
       const j = await resp.json().catch(() => ({}));
@@ -802,17 +802,17 @@
   async function trashRow(r) {
     if (busy || !music || !r.path) return;
     // Wunsch 08.11.2026: ohne Nachfrage-Fenster, ein Klick legt in den Papierkorb (im Finder mit „Zurücklegen“ wieder da)
-    SM.toast('In den Papierkorb: ' + r.path.split('/').pop() + ' (im Finder mit „Zurücklegen“ wieder da)', 3500);
+    SM.toast('In den Papierkorb: ' + r.path.split(/[\\/]/).pop() + ' (im Finder mit „Zurücklegen“ wieder da)', 3500);
     if (cur && cur._i === r._i) closeBar();
     try {
       const resp = await fetch(music + '/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p: r.path, name: r.path.split('/').pop() }) });
+        body: JSON.stringify({ p: r.path, name: r.path.split(/[\\/]/).pop() }) });
       const j = await resp.json().catch(() => ({}));
       if (!resp.ok || !j.ok) throw new Error(j.error || ('Fehler ' + resp.status));
       r._gone = true;
       SM.goneMark(r.path);
       findDups(); apply(true);
-      $('hint').textContent = 'In den Papierkorb gelegt: ' + r.path.split('/').pop() + '. Mixxx zeigt das Lied noch, bis es die Bibliothek neu einliest.';
+      $('hint').textContent = 'In den Papierkorb gelegt: ' + r.path.split(/[\\/]/).pop() + '. Mixxx zeigt das Lied noch, bis es die Bibliothek neu einliest.';
     } catch (e) {
       SM.ask('Löschen ging nicht: ' + e.message + (/Finder|Apple/i.test(e.message) ? '\n\nBeim ersten Mal fragt macOS am Mac, ob die App den Finder steuern darf: dort erlauben.' : ''));
     }
@@ -1084,14 +1084,14 @@
     let ok = 0; const bad = [];
     for (let i = 0; i < todo.length; i++) {
       const r = todo[i];
-      $('hint').textContent = '🏷 Gruppe schreiben: ' + (i + 1) + ' von ' + todo.length + ' · ' + r.path.split('/').pop();
+      $('hint').textContent = '🏷 Gruppe schreiben: ' + (i + 1) + ' von ' + todo.length + ' · ' + r.path.split(/[\\/]/).pop();
       try {
         const resp = await fetch(music + '/tags', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ p: r.path, name: r.path.split('/').pop(), fields: { grouping: g } }) });
+          body: JSON.stringify({ p: r.path, name: r.path.split(/[\\/]/).pop(), fields: { grouping: g } }) });
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok || !j.ok) throw new Error(j.error || resp.status);
         r.grp = g; ok++;
-      } catch (e) { bad.push(r.path.split('/').pop() + ': ' + e.message); }
+      } catch (e) { bad.push(r.path.split(/[\\/]/).pop() + ': ' + e.message); }
     }
     $('bgrp').disabled = false;
     $('hint').textContent = '🏷 Gruppe ' + (g ? '„' + g + '“' : 'gelöscht') + ': ' + ok + ' MP3' + (ok === 1 ? '' : 's') + ' geschrieben' + (bad.length ? ', ' + bad.length + ' nicht: ' + bad.slice(0, 3).join('; ') : '') +

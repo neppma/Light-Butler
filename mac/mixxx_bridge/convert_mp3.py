@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import threading
 import time
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 SOURCE_EXT = (".mp4", ".m4a", ".wav", ".aif", ".aiff", ".flac", ".aac", ".ogg")
 BITRATE = "320k"
@@ -79,7 +80,7 @@ def convert(src, ffmpeg=None, run=subprocess.run):
     """Wandelt src in eine MP3 daneben um und gibt ihren Pfad zurueck. ConvertError mit Grund auf Deutsch."""
     ffmpeg = ffmpeg if ffmpeg is not None else find_ffmpeg()
     if not ffmpeg:
-        raise ConvertError("ffmpeg fehlt am Mac (Terminal: brew install ffmpeg)")
+        raise ConvertError(ffmpeg_hint.missing())
     if not can_convert(src):
         raise ConvertError("diese Dateiart wird nicht umgewandelt")
     if not os.path.isfile(src):

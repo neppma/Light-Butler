@@ -28,6 +28,7 @@ DATA_DIR = os.path.join(_pfad.daten(), "ordner")
 CACHE_FILE = "lieder.json"
 SEP_RE = r"[\\/]" if sys.platform == "win32" else "/"   # Windows: E:\musik\... und Mac-Pfade aus Mixxx (/Volumes/...) gleich
 RESCAN_S = 600.0                        # alle 10 Minuten neu durch den Ordner (neue Dateien)
+RETRY_S = 30.0                          # Musikordner nicht erreichbar (Netzlaufwerk beim Start noch nicht verbunden): bald nochmal
 CHANGED_MAX = 2000                                         # so viele geaenderte Dateien je Durchgang an den Pi melden
 MAX_FILES = 30000                       # Sicherung gegen einen falsch gesetzten Ordner (z. B. "/")
 # Kennzeichen aus energy_level.py und key_estimate.py (dort SRC_DESC): vom Light-Butler geschaetzt, nicht von Hand
@@ -232,8 +233,9 @@ class FolderLib:
     def _run(self, root, known):
         try:
             if not os.path.isdir(root):
-                self.log(f"Ordner-Liste: Musikordner nicht erreichbar: {root}")
-                return
+                self.log(f"Ordner-Liste: Musikordner nicht erreichbar: {root} (neuer Versuch in {int(RETRY_S)} s)")
+                self.t = time.time() - RESCAN_S + RETRY_S       # 28.11.2026: Netzlaufwerk G: am Surface kam erst nach dem Start,
+                return                                          # die Liste wartete 10 Minuten, Vorhoeren ging so lange nicht
             t0 = time.time()
             files = walk_mp3(root)
             songs, cache, opened, bad, ftags, changed = [], {}, 0, 0, {}, []
@@ -262,6 +264,9 @@ class FolderLib:
                         info = read_mp3(_pf.io(p))
                     except (OSError, ValueError, IndexError):
                         info = None
+                    except Exception as e:                    # noqa: BLE001  eine seltsame Datei haelt nie den Durchgang an
+                        info = None                           # (28.11.2026: am Surface brach die ganze Liste ab, Vorhoeren ging nicht)
+                        self.log(f"Ordner-Liste: {os.path.basename(p)} nicht lesbar ({type(e).__name__}: {str(e)[:80]})")
                     opened += 1
                 cache[p] = [int(st.st_mtime), st.st_size, info]
                 if in_mixxx:
@@ -281,7 +286,12 @@ class FolderLib:
                 if not info or not info.get("duration"):
                     bad += 1
                     continue
-                rec = song_record(p, info, self.kid_of)
+                try:
+                    rec = song_record(p, info, self.kid_of)
+                except Exception as e:                        # noqa: BLE001  ebenso: dieses Lied fehlt, alle anderen kommen
+                    bad += 1
+                    self.log(f"Ordner-Liste: {os.path.basename(p)} uebersprungen ({type(e).__name__}: {str(e)[:80]})")
+                    continue
                 rec["added"] = int(getattr(st, "st_birthtime", 0) or st.st_mtime)   # nur im Ordner: wann die Datei auf den Stick kam
                 songs.append(rec)
             self.cache = cache

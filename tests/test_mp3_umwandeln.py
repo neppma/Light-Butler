@@ -95,7 +95,8 @@ try:
     cm.convert(src3, ffmpeg="", run=Run())
     check(False, "ohne ffmpeg")
 except cm.ConvertError as e:
-    check("brew install ffmpeg" in str(e), "ohne ffmpeg: Hinweis, wie man es installiert")
+    import ffmpeg_hint
+    check(ffmpeg_hint.command() in str(e), "ohne ffmpeg: Hinweis, wie man es installiert (passend zum System)")
 
 # ---- echtes ffmpeg, wenn am Mac installiert ----
 ff = cm.find_ffmpeg()

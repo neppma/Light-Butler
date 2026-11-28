@@ -22,6 +22,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 import pfad as _pf
 import pfad as _pfad                                   # Datenordner (~/Light-Butler-Daten)
@@ -1042,7 +1043,7 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                 self._json(400, {"error": "diese Dateiart wird nicht umgewandelt"})
                 return
             if not cm.find_ffmpeg():
-                self._json(503, {"error": "ffmpeg fehlt am Mac (Terminal: brew install ffmpeg)"})
+                self._json(503, {"error": ffmpeg_hint.missing()})
                 return
             if os.path.exists(cm.target_for(f)) and jobs.status(p).get("state") != "ok":
                 self._json(409, {"error": "die MP3 gibt es schon: " + os.path.basename(cm.target_for(f))})

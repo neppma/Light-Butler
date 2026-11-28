@@ -163,7 +163,7 @@ finally:
 p = webpanel.make_page()
 js = p.split("<script>")[-1].split("</script>")[0]
 check("const PLAT=" + __import__("json").dumps(sys.platform) + ";" in js, "Panel kennt das Betriebssystem des Licht-Rechners")
-check("PLAT==='win32'?'Für MP3 fehlt am Licht-Rechner ffmpeg" in js and "winget install ffmpeg" in js and "brew install lame" in js,
+check("PLAT==='win32'?'Für MP3 fehlt am Licht-Rechner ffmpeg" in js and "winget install --id Gyan.FFmpeg -e" in js and "brew install lame" in js,
       "MP3-Hinweis: Windows und Mac ohne ssh/apt-get")
 for f, what in ((os.path.join(PI, "install_windows.ps1"), "pip install -q soundcard"),
                 (os.path.join(ROOT, ".github", "workflows", "windows-setup.yml"), "soundcard"),

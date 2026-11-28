@@ -140,7 +140,7 @@
     if (t.error) throw new Error(t.error);
     const peaks = await SM.peaksFor(music, q, 90);
     const f = t.fields || {};
-    return SM.makeCover({ title: f.title || path.split('/').pop().replace(/\.[^.]+$/, ''), artist: f.artist, bpm: f.bpm, key: f.key, energy: f.energy, peaks });
+    return SM.makeCover({ title: f.title || path.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''), artist: f.artist, bpm: f.bpm, key: f.key, energy: f.energy, peaks });
   };
 
   // preset (Seite Tag-Vorschlaege): {fields: {Feld: Wert}, cover: Adresse}, schon eingetragen, geschrieben wird erst mit dem Knopf
@@ -152,7 +152,7 @@
     const m = document.createElement('div');
     m.className = 'modal fademodal';
     m.style.zIndex = 70;
-    m.innerHTML = '<div class="box" style="width:min(820px,100%)"><h2>〰 Fade und Schnitt: ' + esc(name || path.split('/').pop()) + '</h2>' +
+    m.innerHTML = '<div class="box" style="width:min(820px,100%)"><h2>〰 Fade und Schnitt: ' + esc(name || path.split(/[\\/]/).pop()) + '</h2>' +
       '<p class="dim" style="margin:-4px 0 8px">Ins Bild tippen: links setzt das Ende des Fade-in (oder wie viel vorne wegkommt), rechts den Beginn des Fade-out (oder ab wo hinten weggeschnitten wird). Oder Sekunden eintippen. Probehören spielt mit Schnitt und Verlauf, geändert wird erst mit „In die MP3 rechnen“, alles in einem Durchgang.</p>' +
       '<div class="row" style="margin-bottom:4px"><span class="dim">Tippen setzt:</span><label><input type="radio" name="fmode" value="fade" checked> Fade</label><label><input type="radio" name="fmode" value="cut"> Schnitt</label></div>' +
       '<canvas id="fwave" width="780" height="140" style="width:100%;height:140px;background:#0d0f16;border-radius:8px;cursor:crosshair"></canvas>' +
@@ -212,7 +212,7 @@
         if (ac.state === 'suspended') ac.resume();
       } catch (e) { /* ohne WebAudio: ohne Verlauf */ }
       audio.currentTime = Math.max(t0(), from); gain && (gain.gain.value = level(audio.currentTime));
-      audio.play().then(() => { cancelAnimationFrame(raf); tick(); bar.show((name || path.split('/').pop()) + ' (mit Fade)'); }).catch(e => { q('#fmsg').textContent = 'Abspielen ging nicht: ' + e.message; });
+      audio.play().then(() => { cancelAnimationFrame(raf); tick(); bar.show((name || path.split(/[\\/]/).pop()) + ' (mit Fade)'); }).catch(e => { q('#fmsg').textContent = 'Abspielen ging nicht: ' + e.message; });
     }
     const close = () => { audio.pause(); bar.hide(); cancelAnimationFrame(raf); if (ac && ac.close) ac.close(); m.remove(); };
     q('#fclose').onclick = close;
@@ -234,7 +234,7 @@
       if (!fin() && !fout() && !ca() && !cb()) { q('#fmsg').textContent = 'Erst Fade oder Schnitt setzen.'; return; }
       if (dur && t1() - t0() < 5) { q('#fmsg').textContent = 'Nach dem Schnitt bliebe fast nichts übrig.'; return; }
       audio.pause();
-      SM.fadeDlg(music, [path], name || path.split('/').pop(), { fin: fin(), fout: fout(), ca: ca(), cb: cb(), autostart: true, done: () => { q('#fmsg').textContent = 'Fertig. Die MP3 ist neu gerechnet, das Original liegt im Papierkorb.'; } });
+      SM.fadeDlg(music, [path], name || path.split(/[\\/]/).pop(), { fin: fin(), fout: fout(), ca: ca(), cb: cb(), autostart: true, done: () => { q('#fmsg').textContent = 'Fertig. Die MP3 ist neu gerechnet, das Original liegt im Papierkorb.'; } });
     };
     audio.addEventListener('loadedmetadata', () => { dur = audio.duration || 0; showLen(); draw(); });
     q('#fmsg').textContent = 'Lade die Wellenform …';
@@ -247,7 +247,7 @@
     // Nur ein Fenster: ein zweiter Klick auf "Tag" oeffnete ein zweites, das nach dem Schreiben mit dunklem Hintergrund
     // liegen blieb und die Liste sperrte (Fehlerbericht 07.11.2026).
     if (document.querySelector('.modal.tagmodal')) return;
-    const name = r.path.split('/').pop();
+    const name = r.path.split(/[\\/]/).pop();
     const q = 'p=' + encodeURIComponent(r.path);
     const m = document.createElement('div');
     m.className = 'modal tagmodal';

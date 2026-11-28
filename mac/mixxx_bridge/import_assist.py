@@ -15,6 +15,7 @@ bleiben (sie sind die Vorlage fuer das naechste Mal).
 import os
 import re
 import unicodedata
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 import file_check as fc
 from pfad import under as _under, relpath as _relpath
@@ -561,7 +562,7 @@ def other_convert(root, names, jobs):
     if stick_hold.held():
         raise ValueError("Der Stick ist ausgeworfen")
     if not cm.find_ffmpeg():
-        raise ValueError("ffmpeg fehlt am Mac (Terminal: brew install ffmpeg)")
+        raise ValueError(ffmpeg_hint.missing())
     res = {}
     for n in list(names)[:200]:
         p = other_path(root, n)

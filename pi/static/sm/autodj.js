@@ -857,7 +857,7 @@
   let samples = [], pads = [];
   const padAudio = [];
   try { pads = JSON.parse(localStorage.getItem('autodj_pads') || '[]') || []; } catch (e) { pads = []; }   // je Browser gemerkt
-  const sname = p => String(p || '').split('/').pop().replace(/\.[^.]+$/, '');
+  const sname = p => String(p || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
   async function loadSamples() {
     try { samples = ((await fetch('/api/musik').then(r => r.json())).tracks || []).filter(t => t.path && /\/(TEST)?SAMPLES\//i.test(t.path)); } catch (e) { samples = []; }
     samples.sort((a, b) => sname(a.path).localeCompare(sname(b.path)));

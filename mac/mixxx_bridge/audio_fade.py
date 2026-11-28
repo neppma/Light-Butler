@@ -13,6 +13,7 @@ import os
 import subprocess
 import threading
 import time
+import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
 MAX_FADE_S = 60.0
 MAX_CUT_S = 600.0
@@ -151,7 +152,7 @@ class Jobs:
         """files: [(Pfad in der Bibliothek, Datei am Mac, Laenge in s)]; ca/cb: vorne/hinten abschneiden."""
         ff = self.ffmpeg_fn()
         if not ff:
-            raise ValueError("ffmpeg fehlt am Mac (Terminal: brew install ffmpeg)")
+            raise ValueError(ffmpeg_hint.missing())
         fin, fout, ca, cb = check_values(fin, fout, 0, ca, cb)
         with self.lock:
             if self.thread is not None and self.thread.is_alive():
