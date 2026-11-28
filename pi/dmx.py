@@ -297,6 +297,9 @@ def filter_external(fx, src, dst, strobe_ok):
         dst[idx] = v
 
 
+
+PKG_FIXTURES_HEAD = "# fixtures.yaml - neue Anlage aus dem Light-Butler-Paket"   # erste Zeile von pakete.neutral_fixtures
+
 class Rig:
     def __init__(self, path="fixtures.yaml"):
         with open(path, encoding="utf-8") as f:
@@ -383,9 +386,16 @@ class Rig:
             print(f"Hinweis: {Rig.BUILTIN_TYPES} nicht benutzt ({e})")
             return []
         types = cfg.setdefault("types", {})
+        # fixtures.yaml aus einem Paket (Kopfzeile von pakete.neutral_fixtures): ihre Typen sind nur eine alte Kopie der
+        # mitgelieferten, die neuen gehen vor (28.11.2026, beim Freund blieb die FM-1500 so gesperrt). Eigene Datei: eigene vor.
+        try:
+            with open(path, encoding="utf-8") as f:
+                pkg = f.readline().startswith(PKG_FIXTURES_HEAD)
+        except OSError:
+            pkg = False
         added = []
         for k, v in extra.items():
-            if k not in types and isinstance(v, dict) and isinstance(v.get("map"), dict) and v.get("channels"):
+            if (pkg or k not in types) and isinstance(v, dict) and isinstance(v.get("map"), dict) and v.get("channels"):
                 types[k] = v
                 added.append(k)
         return added

@@ -37,9 +37,18 @@ try:
     r1 = dmx.Rig(yml)
     names = {t["name"] for t in fe.type_summary(r1.base_cfg)}
     check({"kingkong_6arm", "eurolite_smd48", "fog_fm1500"} <= names, "nach dem Update: neue Typen im Fixture-Editor waehlbar")
-    check(r1.cfg["types"]["hazer"]["burst"]["pump"] == 99, "eigene Typen in fixtures.yaml gehen vor")
+    check(r1.cfg["types"]["hazer"]["burst"]["pump"] == 99, "eigene fixtures.yaml (ohne Paket-Kopfzeile): eigene Typen gehen vor")
     check([f.name for f in r1.fixtures] == ["par1"] and r1.check() == [], "eigene Geraete bleiben, Pruefung in Ordnung")
     check(open(yml, encoding="utf-8").read() == yaml.safe_dump(old, allow_unicode=True), "fixtures.yaml wird nie geaendert")
+    # fixtures.yaml aus einem Paket (28.11.2026, Freund: alte gesperrte FM-1500 aus der gemailten Datei): neue Typen gehen vor
+    pk = yaml.safe_load(pakete.neutral_fixtures(src))
+    pk["types"]["fog_fm1500"]["locked"] = True
+    pk["fixtures"] = old["fixtures"]
+    with open(yml, "w", encoding="utf-8") as f:
+        f.write(pakete.neutral_fixtures(src).split("\n", 1)[0] + "\n" + yaml.safe_dump(pk, allow_unicode=True))
+    r2 = dmx.Rig(yml)
+    check(not r2.cfg["types"]["fog_fm1500"].get("locked") and r2.cfg["types"]["fog_fm1500"] == allt["fog_fm1500"],
+          "fixtures.yaml aus dem Paket: alte Kopie eines Typs wird durch den mitgelieferten ersetzt")
     with open(os.path.join(tmp, "geraetetypen.yaml"), "w", encoding="utf-8") as f:
         f.write("types: [kaputt")
     check(dmx.Rig(yml).fixtures[0].name == "par1", "defekte geraetetypen.yaml verhindert den Start nicht")
