@@ -17,7 +17,8 @@ clk = Clock(sh)
 clk.run(3)
 vega = rig["vega"]
 V = vega.values
-check(sh.snapshot()["beam"] == {"auto": True, "vals": {"gobo": 0, "zoom": 100.0, "roll": 50.0, "prism": 0.0}}, "Start: Auto")
+check(sh.snapshot()["beam"] == {"auto": True, "vals": {"gobo": 0, "zoom": 100.0, "roll": 50.0, "prism": 0.0},
+                                 "has": {"gobo": True, "zoom": True, "roll": True, "prism": True}}, "Start: Auto (Vega kann alles)")
 check(V["zoom"] == 255 and V["prism"] == 0, "Auto: Zoom und Prisma wie bisher")
 
 sh.command({"beam": {"gobo": 2}})

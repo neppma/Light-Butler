@@ -335,6 +335,9 @@ types:
     strobe_own: {params: [strobe_a, strobe_b], lo: 40, hi: 230}
     hw_strobe: {param: strobe, lo: 60, hi: 220}            # Einzel-Strobe im AUTO-Modus (Kanal 11, nur mit Strobe-Erlaubnis)
     lively: 1                    # Temperament: verhaelt sich eine Stufe wilder als die Show, nach der Musik wechselnde Muster
+    # Teile fuer den Licht-Mix, wenn hoechstens 2 Geraete mitmachen (von innen nach aussen): Center-Beam, LED-Ring Mitte,
+    # aeusserer LED-Ring, aeussere Lichter (Farbe), Punkte am Boden. Laser und Strobe-LEDs nie.
+    parts: [center_beam, strip1, strip2, color, motif]
     locked_channels: [laser_red, laser_green]
     laser_channels: [laser_red, laser_green]   # nur in der Szene Laser freigegeben
     sound_mode: 151        # Sprachaktiviert, selbstfahrend (eigenes Mikrofon)

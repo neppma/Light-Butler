@@ -196,7 +196,7 @@ details.sg{background:#181a22;border-radius:10px;margin:6px 0;overflow:hidden}de
 .sceditor label{display:block;font-size:13px;color:#aab;margin:8px 0 0}.sceditor label b{color:#eee;float:right}
 .sceditor input[type=text],.sceditor select{width:100%;box-sizing:border-box;margin-top:3px;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px}
 .sceditor input[type=range]{width:100%;margin-top:4px}.sceditor .chk{display:flex;align-items:center;gap:8px;color:#dde}.sceditor .chk input{width:auto;margin:0}
-.sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}
+.sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}.kinds .kmem{font-size:11px;color:#889;display:block;margin-left:24px}
 .ebtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ebtn button{flex:1 1 30%;min-height:44px;padding:8px}.ebtn .ok{background:#1c7a3a}.ebtn .del{background:#8a2a2a}
 #audiobody select{width:100%;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px;margin:4px 0 8px}
 .meter{display:flex;gap:2px;height:26px;padding:3px;background:#11131c;border-radius:6px;margin:6px 0 2px}   /* LED-Kette wie am Mischpult (Wunsch 12.11.2026) */
@@ -446,13 +446,14 @@ body.vfx>*:not(#fxsec):not(#toast):not(script){display:none!important}
 <div class="schead"><h2 data-tx="h_aim" style="margin:0">Target for all movements</h2><button class="sedit" id="aim_edit" data-tx="edit" onclick="AIMEDIT=!AIMEDIT;AIMSIG='';draw()">✎ Edit</button></div>
 <div class="grid" id="aim"></div><div id="aimed"></div>
 <div id="aimset" style="display:none"><h2><span data-tx="aim_title">Position einstellen:</span> <span id="aimname"></span></h2>
-<div><span data-tx="aim_vu">Moving Head links ↔ rechts</span> <span id="v_u"></span></div><input type="range" id="s_u" min="0" max="100" oninput="aimsend()">
-<div><span data-tx="aim_vv">Moving Head oben ↔ unten</span> <span id="v_v"></span></div><input type="range" id="s_v" min="0" max="100" oninput="aimsend()">
+<div id="aimvega"><div><span data-tx="aim_vu">Moving Head links ↔ rechts</span> <span id="v_u"></span></div><input type="range" id="s_u" min="0" max="100" oninput="aimsend()">
+<div><span data-tx="aim_vv">Moving Head oben ↔ unten</span> <span id="v_v"></span></div><input type="range" id="s_v" min="0" max="100" oninput="aimsend()"></div>
 <div><span data-tx="aim_bar">Spider wählen:</span> <span id="barsel"></span></div>
-<div><span data-tx="aim_t1">Spider Tilt 1</span> <span id="v_t1"></span></div><input type="range" id="s_t1" min="10" max="220" oninput="aimsend()">
-<div><span data-tx="aim_t2">Spider Tilt 2</span> <span id="v_t2"></span></div><input type="range" id="s_t2" min="10" max="220" oninput="aimsend()">
+<div id="aimt12"><div><span data-tx="aim_t1">Spider Tilt 1</span> <span id="v_t1"></span></div><input type="range" id="s_t1" min="10" max="220" oninput="aimsend()">
+<div><span data-tx="aim_t2">Spider Tilt 2</span> <span id="v_t2"></span></div><input type="range" id="s_t2" min="10" max="220" oninput="aimsend()"></div>
+<div id="aimarms"></div>
 <div class="grid" style="margin-top:8px"><button class="big auto" onclick="c({aim_save:true})" data-tx="save">Speichern</button></div></div>
-<h2 data-tx="h_beam">Beam</h2><div class="grid" id="beam"></div></div>
+<h2 data-tx="h_beam" id="beamh">Beam</h2><div class="grid" id="beam"></div></div>
 <div class="pbox lk" id="pagesbox"><div id="pages"></div></div>
 <div class="pbox lk"><h2 data-tx="h_eb">Effektband</h2><div class="grid" id="ebgrid"></div>
 <small data-tx="eb_hint" style="color:#889;display:block;margin-top:6px"></small></div>
@@ -1173,7 +1174,20 @@ function tapTempo(e){e.preventDefault();const now=performance.now(),b=document.g
 let aimTimer=null, barSel='all';
 function aimsend(){const g=id=>document.getElementById(id);
  g('v_u').textContent=g('s_u').value+' %';g('v_v').textContent=g('s_v').value+' %';g('v_t1').textContent=g('s_t1').value;g('v_t2').textContent=g('s_t2').value;
- clearTimeout(aimTimer);aimTimer=setTimeout(()=>c({aim_set:{vega_u:g('s_u').value/100,vega_v:g('s_v').value/100,bar:barSel,bar_t1:+g('s_t1').value,bar_t2:+g('s_t2').value}}),120)}
+ const A=(S.aim_vals&&S.aim_vals.arms)||{},o={vega_u:g('s_u').value/100,vega_v:g('s_v').value/100};
+ if(!A[barSel]){o.bar=barSel;o.bar_t1=+g('s_t1').value;o.bar_t2=+g('s_t2').value}   // Geraet mit Armen einzeln: die Arme bleiben
+ clearTimeout(aimTimer);aimTimer=setTimeout(()=>c({aim_set:o}),120)}
+const armTimers={};
+function aimArm(k,v){const e=document.getElementById(k==='head'?'v_head':'v_arm'+k);if(e)e.textContent=v;clearTimeout(armTimers[k]);   // ein Arm oder das Karussell
+ armTimers[k]=setTimeout(()=>c({aim_set:k==='head'?{bar:barSel,head_v:+v}:{bar:barSel,arm:k,arm_v:+v}}),120)}
+function drawArms(a){const g=id=>document.getElementById(id),ar=(a.arms||{})[barSel],am=g('aimarms'),hd=(a.heads||{})[barSel];
+ g('aimt12').style.display=ar?'none':'';if(!ar){am.innerHTML='';am.dataset.sig='';return}
+ const sig=barSel+'|'+ar.length+'|'+(hd!==undefined);
+ if(am.dataset.sig!==sig){am.dataset.sig=sig;let h='';
+  ar.forEach((v,i)=>{h+='<div><span>'+tr('aim_arm')+' '+(i+1)+'</span> <span id="v_arm'+(i+1)+'"></span></div><input type="range" id="s_arm'+(i+1)+'" min="0" max="255" oninput="aimArm('+(i+1)+',this.value)">'});
+  if(hd!==undefined)h+='<div><span>'+tr('aim_head')+'</span> <span id="v_head"></span></div><input type="range" id="s_head" min="0" max="255" oninput="aimArm(&quot;head&quot;,this.value)">';
+  am.innerHTML=h}
+ ar.forEach((v,i)=>{g('s_arm'+(i+1)).value=v;g('v_arm'+(i+1)).textContent=v});if(hd!==undefined){g('s_head').value=hd;g('v_head').textContent=hd}}
 const BZ=[1,2,4,5,6.7,10];
 function bzi(hz){let b=0;BZ.forEach((v,i)=>{if(Math.abs(v-hz)<Math.abs(BZ[b]-hz))b=i});return b}
 (()=>{const b=document.getElementById('blitzhz');BZ.forEach((v,i)=>{const e=document.createElement('button');e.textContent=String(v).replace('.',',');
@@ -1278,6 +1292,10 @@ function drawBeam(){const B=S.beam,box=document.getElementById('beam');if(!B||!b
   box.querySelectorAll('.bcell[data-bk]').forEach(d=>{const k=d.dataset.bk,sl=d.querySelector('input'),v=d.querySelector('b');
    sl.oninput=()=>{v.textContent=sl.value+' %'};sl.onchange=()=>c({beam:{[k]:+sl.value}});
    sl.ondblclick=()=>{sl.value=BEAMS[k];v.textContent=BEAMS[k]+' %';c({beam:{[k]:BEAMS[k]}})}})}
+ const H=B.has||{gobo:1,zoom:1,roll:1,prism:1},any=H.gobo;   // Regler ohne passendes Geraet ausblenden (verwirrt sonst)
+ box.style.display=any?'':'none';const bh=document.getElementById('beamh');if(bh)bh.style.display=any?'':'none';
+ box.querySelector('.bcell:not([data-bk])').style.display=H.gobo?'':'none';
+ box.querySelectorAll('.bcell[data-bk]').forEach(d=>{d.style.display=H[d.dataset.bk]?'':'none'});
  box.querySelector('button').classList.toggle('on',!B.auto);box.classList.toggle('bauto',!!B.auto);
  const sel=box.querySelector('select');if(document.activeElement!==sel)sel.value=String(B.vals.gobo);
  box.querySelectorAll('.bcell[data-bk]').forEach(d=>{const k=d.dataset.bk,sl=d.querySelector('input');
@@ -1491,8 +1509,8 @@ function editorFor(s){
   h+='<label class="mo mo_random">Zufall: Lichtpunkte pro Sekunde und Zone <b id="e_ratev">'+s.rate+'</b><input id="e_rate" type="range" min="0.05" max="6" step="0.05" value="'+Math.min(6,s.rate)+'"></label>';
   h+='<label class="mo mo_random">Zufall: Abklingzeit (s) <b id="e_decayv">'+s.decay+'</b><input id="e_decay" type="range" min="0.05" max="3" step="0.05" value="'+s.decay+'"></label>';
   h+='<label class="mo mo_sweep chk"><input id="e_narrow" type="checkbox"'+(s.narrow?' checked':'')+'> schmaler Lichtstreifen</label>';
-  const kinds=s.kinds&&s.kinds.length?s.kinds:SCO.kinds.map(k=>k[0]);
-  h+='<div class="kinds"><div class="klabel">Welche Lichter machen mit</div>'+SCO.kinds.map(([k,l])=>'<label class="chk"><input type="checkbox" class="e_kind" value="'+k+'"'+(kinds.indexOf(k)>=0?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div>';
+  const kinds=s.kinds&&s.kinds.length?s.kinds:SCO.kinds.map(k=>k[0]);   // nur Gruppen dieser Anlage, dahinter ihre Geraete
+  h+='<div class="kinds"><div class="klabel">Welche Lichter machen mit</div>'+SCO.kinds.map(([k,l,m])=>'<label class="chk"><input type="checkbox" class="e_kind" value="'+k+'"'+(kinds.indexOf(k)>=0?' checked':'')+'> '+esc(l)+(m?' <span class="kmem">'+esc(m)+'</span>':'')+'</label>').join('')+'</div>';
   h+='<label>Effektband-Preset'+sel('e_preset',SCO.presets,s.preset)+'</label>';
  }
  h+='<div class="ebtn"><button id="e_save" class="ok">Speichern</button><button id="e_test">Testen</button>'+(sp?'':'<button id="e_dup">Kopie</button>')+'<button id="e_prev">\u25C0 nach vorn</button><button id="e_next">nach hinten \u25B6</button><button id="e_del" class="del">L\u00F6schen</button><button id="e_close">Schlie\u00DFen</button></div>';
@@ -1664,7 +1682,8 @@ function draw(){drawHlBtn();drawSafety();pwDraw();
   g('v_u').textContent=g('s_u').value+' %';g('v_v').textContent=g('s_v').value+' %';g('v_t1').textContent=bp[0];g('v_t2').textContent=bp[1];
   const bs=document.getElementById('barsel');if(bs.dataset.n!==Object.keys(a.bars).join()){bs.dataset.n=Object.keys(a.bars).join();bs.innerHTML='';
    Object.keys(a.bars).forEach(k=>{const b=document.createElement('button');b.innerHTML=k==='all'?tr('aim_all'):esc(k.replace('docooler_','D'));b.dataset.bar=k;b.style.cssText='margin:2px;padding:8px 12px;min-height:0';b.onclick=()=>{barSel=k;draw()};bs.appendChild(b)})}
-  bs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bar===barSel))}
+  bs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bar===barSel));drawArms(a);
+  g('aimvega').style.display=a.spot===false?'none':''}
  mark('#mix button','v',S.mixbtn||'');mark('#speed button','v',S.speed);mark('#style button','v',S.style_man||'auto');document.querySelectorAll('#style button').forEach(b=>b.classList.toggle('eff',S.style_man==='auto'&&b.dataset.v===S.style_eff));mark('#move button','v',S.move);document.querySelectorAll('#color button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.color||(S.colors||[]).includes(b.dataset.v)));
  markScenes();drawGL();
  if(S.scene_rev!==undefined&&S.scene_rev!==SCREV&&!document.getElementById('sceditor'))loadScenes();

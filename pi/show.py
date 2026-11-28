@@ -249,6 +249,7 @@ class Show:
         self.uv = rig.group("uv")
         self.nano = [(f, 0) for f in rig.group("nano")]        # Nanoleaf-Panels (leer ohne nanoleaf.json)
         self.scenes = None
+        self.scene_parts = set()                 # Geraete, deren Teile (Center-Beam, Punkte, Ringe) gerade die Szene setzt
         self.zone_fx = [f for f in rig.fixtures if not f.locked and f.zones() and f.type != "wled_drgb"]
         # Moving Heads: der Vega und jedes Geraet in der Gruppe spot (zum Beispiel aus der Open Fixture Library)
         self.spot = [f for f in rig.fixtures if f.type == "vega_spot_60" or (f.group == "spot" and not f.locked)]
@@ -330,6 +331,8 @@ class Show:
         self.fog_ack = False                   # Warnleiste "Rauchmelder deaktiviert?" weggetippt
         self.fog_remind = False                # Erinnerung "Rauchmelder wieder aktivieren" nach dem Ausschalten
         self.held = {}                         # gehaltene Taster (Panel/APC): Name -> letztes Lebenszeichen
+        self.hold_t0 = {}                      # Beginn des Haltens je Taster
+        self.bo_latched = self.bo_unlatch = False   # BLACKOUT eingerastet (5 s gehalten) / naechstes Loslassen hebt es auf
         self._full = False                     # True = Master ignorieren (Sonnenbrille)
         self.lasers = [f for f in rig.fixtures if f.laser_params]   # 21 Eyes und Derby (KTV-Laser bleibt gesperrt)
         self.laser_on = False
@@ -687,6 +690,8 @@ class Show:
                 if fx.sound_mode is not None:
                     fx.values["mode"] = 0                      # Sound-Modus nie "haengen lassen"
             self.laser_on = False
+            if not cfrozen:
+                self.scene_parts = set()                       # Teile im Licht-Mix der Szene (setzt scenes.render je Bild)
             t_state = now - self.state_t
             sm_draw = False
             beam_on = (self.beam_man and self.override is None and not frozen and not building and not cfrozen and not sm_on
@@ -1731,6 +1736,12 @@ class Show:
                 if k in fx.map:
                     fx.set(k, vals[k])
 
+    def _beam_has(self):
+        """Welche Beam-Regler wirken in dieser Anlage (28.11.2026: Regler ohne passendes Geraet blendet das Panel aus)."""
+        fxs = [fx for fx in self.spot if "gobo" in fx.map]
+        return {"gobo": bool(fxs), "zoom": any("zoom" in fx.map for fx in fxs),
+                "roll": any("gobo_rot" in fx.map for fx in fxs), "prism": any("prism" in fx.map for fx in fxs)}
+
     def _render_spot(self, now, flash=0.0):
         for fx in self.spot:
             tier = self.eff_tier()
@@ -2003,7 +2014,14 @@ class Show:
                     st = self.mv.setdefault(fx.name, {})
                     st["t1"] = slew(st.get("t1", 127.0), pair[0], 60.0, dt)
                     st["t2"] = slew(st.get("t2", 127.0), pair[1], 60.0, dt)
-                    self._set_tilts(fx, st["t1"], st["t2"])
+                    if len(pair) > 2:                             # jeder Arm einzeln (King Kong, 28.11.2026)
+                        arms = st.setdefault("arms", {})
+                        for k, v in enumerate(pair):
+                            if f"tilt{k + 1}" in fx.map:
+                                arms[k] = slew(arms.get(k, 127.0), v, 60.0, dt)
+                                fx.set(f"tilt{k + 1}", arms[k])
+                    else:
+                        self._set_tilts(fx, st["t1"], st["t2"])
                     continue
                 if self.mo is not None:
                     if self.mo.get("hold") or self.mo.get("stop"):
@@ -2040,10 +2058,11 @@ class Show:
         tier = self._fx_tier(fx, tier)                            # Temperament: lively hebt die Stufe fuer dieses Geraet
         drop = self.state == "drop"
         # Center-Beam (am Geraet geprueft 28.11.2026): Kanal 16 Helligkeit, Kanal 3 Drehung (0 bis 10 steht, ab 11 dreht er)
-        if "center_beam" in fx.map:
+        parts = fx.name in self.scene_parts                       # Licht-Mix ueber die Teile (scenes.py): die Szene setzt sie
+        if "center_beam" in fx.map and not parts:
             lvl = 0 if (idle or stop) else (255 if drop else (90, 150, 210, 255)[tier])
             fx.set("center_beam", int(lvl * self.master))
-        if "strip1" in fx.map:                                    # LED-Ringe (Kanal 22-25): Muster je 8 Takte, Tempo nach Stufe
+        if "strip1" in fx.map and not parts:                      # LED-Ringe (Kanal 22-25): Muster je 8 Takte, Tempo nach Stufe
             k = (self.step // (8 * max(1, self.bar_len))) + getattr(self, "cue_seq", 0)
             on = not (idle or stop)
             spd = min((70, 110, 160, 220)[tier] + (35 if drop else 0), 255 if self.strobe else 120)   # ohne Erlaubnis gemaessigt
@@ -2052,7 +2071,7 @@ class Show:
                     fx.set(p, 10 + ((k + 7 * n) % 24) * 10 + 5 if on else 0)
                     if ps in fx.map:
                         fx.set(ps, spd if on else 0)
-        if "motif" in fx.map:                                     # Kanal 17: bewegte Punkte am Boden (Helligkeit), ab Groove
+        if "motif" in fx.map and not parts:                       # Kanal 17: bewegte Punkte am Boden (Helligkeit), ab Groove
             lvl = 0 if (idle or stop) else (255 if drop else (60, 120, 190, 255)[tier])
             fx.set("motif", int(lvl * self.master))
         self._fx_strobe_accent(fx, idle or stop, tier, drop)
@@ -2067,7 +2086,10 @@ class Show:
         beats = now * bpm / 60.0
         bl = max(1, self.bar_len)
         x, xs = 128.0, 255
-        if idle or aimed or m in ("home", "vertical"):
+        head = self._aim_head(fx) if aimed else None
+        if head is not None:
+            x, xs = float(head), 120                              # Ziel mit eigenem Winkel des Karussells
+        elif idle or aimed or m in ("home", "vertical"):
             pass                                                  # Mitte, Kanal 2 auf Stillstand
         elif m == "circle":
             ph = (beats / (bl * 8)) % 2.0                         # 8 Takte hinauf, 8 Takte zurueck
@@ -2077,6 +2099,9 @@ class Show:
             per = bl * (4 if m == "horizontal" else 2)            # Rechts-Links ruhig ueber 4 Takte, Besen schneller
             x = 128 + 120 * math.sin(2 * math.pi * beats / per)
             xs = 60
+        elif m == "calm":                                         # Ruhig (28.11.2026): langsam hin und her ueber 16 Takte
+            x = 128 + 100 * math.sin(2 * math.pi * beats / (bl * 16))
+            xs = 200
         elif m == "random":
             k = int(beats // (2 * bl))                            # alle 2 Takte eine neue Stelle
             x = 20 + (k * 2654435761 % 4294967296) % 216
@@ -2125,11 +2150,11 @@ class Show:
     def _arm_pattern(self, fx, st, now, bpm, idle, tier, dt):
         """Eigene Muster je Arm fuer Geraete mit mehr als zwei Armen (King Kong, 28.11.2026, Wunsch von Markus), nach der Bewegung:
         Kreis = Welle rundherum, Rechts-Links/Besen = versetzter Schwenk, Zufall = jeder Arm eigene Stelle, Rauf-Runter = alle
-        gemeinsam. Sonst False: dann wie die Spider (tilt1/tilt2 im Wechsel). Docooler (zwei Arme) aendern sich nie."""
+        gemeinsam, Ruhig = langsame weiche Welle. Sonst False: dann wie die Spider (tilt1/tilt2 im Wechsel). Docooler (zwei Arme) aendern sich nie."""
         if "tilt3" not in fx.map:
             return False
         m = self._fx_move(fx)
-        if m not in ("circle", "horizontal", "sweep", "random", "vertical"):
+        if m not in ("circle", "horizontal", "sweep", "random", "vertical", "calm"):
             return False
         arms = []
         i = 1
@@ -2147,6 +2172,8 @@ class Show:
             elif m in ("horizontal", "sweep"):
                 per = bl * (2 if m == "horizontal" else 1)
                 v = 127 + amp * math.sin(2 * math.pi * beats / per - k * math.pi / n)    # La-Ola: von Arm zu Arm versetzt
+            elif m == "calm":                                                             # Ruhig: langsame weiche Welle (8 Takte)
+                v = 127 + 0.6 * amp * math.sin(2 * math.pi * (beats / (8 * bl) - k / n))
             elif m == "random":
                 h = (int(beats // (2 * bl)) * 7919 + k * 104729) * 2654435761 % 4294967296
                 ra = 127 if fx.tdef.get("lively") and not idle else amp                  # lebhaft: Zufall ueber den ganzen Weg
@@ -2762,13 +2789,17 @@ class Show:
 
     HOLD_KEYS = ("blitz", "blackout", "allbright", "freeze", "fog")
     HOLD_TIMEOUT = 1.5                                          # so lange ohne Lebenszeichen: Taster gilt als losgelassen
+    BLACKOUT_LATCH_S = 5.0                                      # BLACKOUT so lange gehalten: bleibt nach dem Loslassen an
 
     def _hold(self, name, on):
         """Taster: wirkt nur, solange gedrueckt. Panel und APC melden alle 0,4 s, dass er noch gehalten wird."""
         if name not in self.HOLD_KEYS:
             raise ValueError("Unbekannter Taster")
+        now = time.time()
         if on:
-            self.held[name] = time.time()
+            if name not in self.held:
+                self.hold_t0[name] = now
+            self.held[name] = now
         else:
             self.held.pop(name, None)
         if name == "blitz":
@@ -2776,7 +2807,23 @@ class Show:
                 self.blitz_t0 = self.last_t if self.last_t is not None else time.time()
                 self.blitz_f = 0
             self.blitz = on
-        elif name in ("blackout", "allbright"):
+        elif name == "blackout":                               # 28.11.2026: 5 s gehalten = bleibt, nochmal tippen = aus
+            if on:
+                self.bo_unlatch = self.bo_latched and self.override == "blackout"
+                self.override = name
+            elif self.override == name:
+                t0 = self.hold_t0.pop(name, now)
+                if self.bo_unlatch:
+                    self.bo_latched = self.bo_unlatch = False
+                    self.override = None
+                    self.note = "BLACKOUT aus"
+                elif now - t0 >= self.BLACKOUT_LATCH_S:
+                    self.bo_latched = True
+                    self.note = "BLACKOUT bleibt an. Nochmal tippen = aus"
+                else:
+                    self.bo_latched = False
+                    self.override = None
+        elif name == "allbright":
             if on:
                 self.override = name
             elif self.override == name:
@@ -2796,7 +2843,8 @@ class Show:
         """Ziele aus fixtures.yaml (fest) plus aim.json: geaenderte Positionen, eigene Namen (label) und im Panel
         angelegte Ziele (user). Feste Ziele lassen sich umbenennen, aber nicht loeschen (Szenen und APC mini nutzen sie)."""
         targets = {k: {"vega": list(v.get("vega", [0.5, 0.5])), "bars": list(v.get("bars", [127, 127])),
-                       "bars_per": {n: list(p) for n, p in v.get("bars_per", {}).items()}}
+                       "bars_per": {n: list(p) for n, p in v.get("bars_per", {}).items()},
+                       "heads": dict(v.get("heads", {}))}
                    for k, v in (rig.cfg.get("aim_targets") or {}).items()}
         try:
             with open(self.aim_file, encoding="utf-8") as fh:
@@ -2806,8 +2854,8 @@ class Show:
                     if k not in targets:
                         if not (v.get("user") and AIM_KEY_RE.match(str(k))):
                             continue
-                        targets[k] = {"vega": [0.5, 0.5], "bars": [127, 127], "bars_per": {}, "user": True}
-                    targets[k].update({kk: vv for kk, vv in v.items() if kk in ("vega", "bars", "bars_per")})
+                        targets[k] = {"vega": [0.5, 0.5], "bars": [127, 127], "bars_per": {}, "heads": {}, "user": True}
+                    targets[k].update({kk: vv for kk, vv in v.items() if kk in ("vega", "bars", "bars_per", "heads")})
                     if isinstance(v.get("label"), str) and v["label"].strip():
                         targets[k]["label"] = v["label"].strip()[:AIM_LABEL_MAX]
         except (OSError, ValueError):
@@ -2832,7 +2880,7 @@ class Show:
         key, n = base, 2
         while key in self.aim_targets:
             key, n = f"{base}_{n}", n + 1
-        self.aim_targets[key] = {"vega": [0.5, 0.5], "bars": [127, 127], "bars_per": {}, "user": True, "label": label}
+        self.aim_targets[key] = {"vega": [0.5, 0.5], "bars": [127, 127], "bars_per": {}, "heads": {}, "user": True, "label": label}
         self.aim = key
         self._save_aim()
         self.note = f"Ziel {label} angelegt. Position mit den Reglern einstellen und Speichern."
@@ -2877,6 +2925,37 @@ class Show:
                 t["bars"], t["bars_per"] = pair, {}
             else:
                 t["bars_per"][name] = pair
+        fx = self.rig.by_name.get(str(vals.get("bar", "")))
+        if fx is not None and fx.group == "bars":
+            if "arm" in vals and "arm_v" in vals:                 # ein Arm einzeln (Geraete mit mehr als 2 Armen)
+                arms = self._aim_arms(t, fx)
+                k = int(vals["arm"]) - 1
+                if 0 <= k < len(arms):
+                    arms[k] = max(0.0, min(255.0, float(vals["arm_v"])))
+                    t["bars_per"][fx.name] = arms
+            if "head_v" in vals and "axis_x" in fx.map:          # Winkel des Karussells
+                t.setdefault("heads", {})[fx.name] = max(0.0, min(255.0, float(vals["head_v"])))
+
+    @staticmethod
+    def arm_count(fx):
+        n = 0
+        while f"tilt{n + 1}" in fx.map:
+            n += 1
+        return n
+
+    def _aim_arms(self, t, fx):
+        """Arme eines Geraets im Ziel einzeln (gespeichert sind vielleicht nur 2 Werte: ungerade wie Tilt 1, gerade wie Tilt 2)."""
+        p = list(t["bars_per"].get(fx.name) or t["bars"])
+        n = self.arm_count(fx)
+        if len(p) >= n:
+            return p[:n]
+        return [p[0] if k % 2 == 0 else p[1] for k in range(n)]
+
+    def _aim_head(self, fx):
+        t = self.aim_targets.get(self.aim) if self.aim else None
+        if not t:
+            return None
+        return t.get("heads", {}).get(fx.name)
 
     def _save_aim(self):
         try:
@@ -3001,6 +3080,9 @@ class Show:
             self.sc, self.override = sc.copy(), None
             self.color_freeze = False
             self.scenes.beatpos = 0.0
+            if self.aim and not sc.special and sc.move != "home" and not sc.vega_pos:
+                self.aim = None                               # Szene mit Bewegung (28.11.2026): ein Ziel hielte sonst alle Arme fest
+                self.note = "Ziel freigegeben: die Szene bewegt die Lichter"
             if sc.special == "laser":
                 self.note = ("LASER AN (" + self._laser_mode_text() + ") - nicht auf Personen oder in Augenhoehe richten. "
                              "Nochmal tippen = aus")
@@ -3081,7 +3163,26 @@ class Show:
         presets = [[0, "automatisch (nach Tempo)"]] + [[int(k), f"{k}: {v}"] for k, v in sorted(names.items(), key=lambda kv: int(kv[0]))]
         return {"rev": self.scene_rev, "scenes": [scene_to_dict(s) for s in self.scene_defs],
                 "options": {"mixes": MIX_LABELS, "speeds": SPEEDS, "colors": COLOR_LABELS, "moves": MOVE_LABELS,
-                            "kinds": KIND_LABELS, "presets": presets}}
+                            "kinds": self._scene_kinds(), "presets": presets}}
+
+    def _scene_kinds(self):
+        """Gruppen fuer den Szenen-Editor: nur die, die es in dieser Anlage gibt, mit den Namen ihrer Geraete."""
+        members = {}
+        for z in self.scenes.zones:
+            members.setdefault(z.kind, []).append(z.fx)
+        members.setdefault("spot", []).extend(self.spot)
+        members.setdefault("preset", []).extend(self.presets)
+        out = []
+        for k, label in KIND_LABELS:
+            seen, names = set(), {}
+            for fx in members.get(k, []):
+                if fx.name not in seen:
+                    seen.add(fx.name)
+                    n = fx.extra.get("label") or fx.name
+                    names[n] = names.get(n, 0) + 1
+            if names:
+                out.append([k, label, ", ".join(f"{c}× {n}" if c > 1 else n for n, c in names.items())])
+        return out
 
     def _pilot_on(self):
         """Autopilot an: alle Vorgaben von Hand weg, das Licht laeuft wieder ganz nach der Musik."""
@@ -3245,7 +3346,7 @@ class Show:
                 "meter_conf": round(getattr(self.f, "meter_conf", 0.0), 2) if self.f is not None else 0.0,
                 "key_sure": bool(self.f is not None and self.f.key_conf >= self.cfg["key_conf_min"]),
                 "aim": self.aim or "", "aim_vals": self._aim_vals(), "aims": self.aims_info(),
-                "beam": {"auto": not self.beam_man, "vals": self.beam},
+                "beam": {"auto": not self.beam_man, "vals": self.beam, "has": self._beam_has()},
                 "autoscene": self.sa["name"] if self.sa is not None else "",
                 "eb": {"cur": int(self.presets[0].values.get("preset", 0)) if self.presets else 0,
                        "on": bool(self.presets and self.presets[0].values.get("dimmer", 0) > 0),
@@ -4032,11 +4133,17 @@ class Show:
         if not t:
             return {}
         bars = {"all": [round(t["bars"][0]), round(t["bars"][1])]}
+        arms, heads = {}, {}
         for f in self.rig.group("bars"):
             if "tilt1" in f.map:
                 p = t["bars_per"].get(f.name) or t["bars"]
                 bars[f.name] = [round(p[0]), round(p[1])]
-        return {"vega_u": round(t["vega"][0], 3), "vega_v": round(t["vega"][1], 3), "bars": bars}
+                if self.arm_count(f) > 2 or "axis_x" in f.map:     # King Kong: jeder Arm und das Karussell
+                    arms[f.name] = [round(v) for v in self._aim_arms(t, f)]
+                    if "axis_x" in f.map:
+                        heads[f.name] = round(t.get("heads", {}).get(f.name, 128))
+        return {"vega_u": round(t["vega"][0], 3), "vega_v": round(t["vega"][1], 3), "bars": bars, "arms": arms, "heads": heads,
+                "spot": bool(self.spot)}
 
     def _render_blackout(self):
         for fx in self.rig.fixtures:

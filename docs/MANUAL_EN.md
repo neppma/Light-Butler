@@ -101,7 +101,7 @@ The Light-Butler starts by itself when the lighting computer is switched on. All
 2. Open the panel. At the top left the **beat lamp** blinks on the beat as soon as music plays.
 3. **AUTO** is the normal case: the light follows the music by itself.
 4. Set the overall brightness with the **General Dimmer**.
-5. Holding **BLACKOUT** switches everything off while you hold it.
+5. Holding **BLACKOUT** switches everything off while you hold it. Hold it for at least 5 seconds and it stays on after you let go; tap again to switch it off.
 6. The **notice line** at the bottom of the status area warns you when a device is missing.
 7. The small **?** at the top right opens this manual. On a phone you find it in the menu **☰**.
 
@@ -177,7 +177,9 @@ All except AUTO are **push buttons**: they only act while you hold them.
 - **Movement** for moving head and spiders: **Float**, **Center**, **Random**, **Sweep**, **Circle**, **Tilt**, **Pan**, **Swim**. Tap again releases it. Fine sliders below Movement and Light Mix set fan, speed, shift and size.
 - **Targets** point the moving head and the spiders at a fixed spot, for example **Couch**, **Table**, **Door**, **Bar**. Only these devices then light up white. Tap again (or **Free**) ends this.
   - Your own target: **✎ Edit**, then **+ Target**, enter a name, aim with the sliders, **Save**.
-- **Beam** controls the beam of a moving head (gobo, zoom, roll, prism). **Auto** = the show does it, otherwise your setting applies until you switch off **manual**.
+  - Devices with more than two arms (for example the King Kong): choose the device in the target, then every arm has its own slider, plus the angle of the carousel.
+  - Choosing a scene with movement releases the target.
+- **Beam** controls the beam of a moving head (gobo, zoom, roll, prism). **Auto** = the show does it, otherwise your setting applies until you switch off **manual**. Sliders that no device of your rig supports are hidden (without a moving head the whole Beam and the moving head sliders of a target).
 
 ### Scenes and effect strip
 
@@ -206,6 +208,8 @@ There are 40 standard scenes, plus special scenes such as **All off**, **RESET**
 
 1. Tap **✎ Edit** above the scenes.
 2. Tap a scene. You can set name, light mix, tempo, colour, movement, brightness, which lights take part and a preset.
+   - "Which lights take part" lists only the groups of your rig, with your devices in small print below.
+   - With only a few devices (up to three) the light mix runs inside a device across its parts, on the King Kong for example center beam, LED rings, outer lights and floor dots.
 3. **+** creates a new scene. Copying, moving and deleting work the same way.
 4. **Reset scenes to default** brings back the original scenes.
 

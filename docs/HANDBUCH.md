@@ -101,7 +101,7 @@ Der Light-Butler startet beim Einschalten des Licht-Rechners von selbst. Du brau
 2. Panel öffnen. Oben links blinkt das **Beat-Lamperl** im Takt, sobald Musik läuft.
 3. **AUTO** ist der Normalfall: Das Licht folgt der Musik von allein.
 4. Mit dem **General Dimmer** die Gesamthelligkeit einstellen.
-5. **BLACKOUT** gedrückt halten schaltet alles aus, solange du drückst.
+5. **BLACKOUT** gedrückt halten schaltet alles aus, solange du drückst. Hältst du ihn mindestens 5 Sekunden, bleibt er nach dem Loslassen an; nochmal tippen schaltet ihn aus.
 6. Die **Hinweiszeile** unten im Statusbereich warnt, wenn ein Gerät fehlt.
 7. Der kleine **?** oben rechts öffnet dieses Handbuch. Am Handy findest du es im Menü **☰**.
 
@@ -177,7 +177,9 @@ Alle außer AUTO sind **Taster**: Sie wirken nur, solange du drückst.
 - **Bewegung** für Moving Head und Spider: **Float**, **Center**, **Random**, **Sweep**, **Circle**, **Tilt**, **Pan**, **Swim**. Nochmal antippen gibt frei. Feinregler unter Bewegung und Licht-Mix stellen Fächer, Tempo, Versatz und Größe ein.
 - **Ziele** richten Moving Head und Spider auf einen festen Platz, zum Beispiel **Couch**, **Table**, **Door**, **Bar**. Nur diese Geräte leuchten dann weiß. Nochmal antippen (oder **Free**) beendet das.
   - Eigenes Ziel: **✎ Bearbeiten**, dann **+ Target**, Name eingeben, mit den Reglern ausrichten, **Speichern**.
-- **Beam** steuert den Strahl eines Moving Heads (Gobo, Zoom, Roll, Prisma). **Auto** = die Show macht das selbst, sonst gilt deine Einstellung, bis du **Von Hand** ausschaltest.
+  - Geräte mit mehr als zwei Armen (zum Beispiel der King Kong): beim Ziel das Gerät wählen, dann hat jeder Arm einen eigenen Regler, dazu der Winkel des Karussells.
+  - Wählst du eine Szene mit Bewegung, ist das Ziel wieder frei.
+- **Beam** steuert den Strahl eines Moving Heads (Gobo, Zoom, Roll, Prisma). **Auto** = die Show macht das selbst, sonst gilt deine Einstellung, bis du **Von Hand** ausschaltest. Regler, die kein Gerät deiner Anlage kann, sind ausgeblendet (ohne Moving Head der ganze Beam und die Moving-Head-Regler beim Ziel).
 
 ### Szenen und Effektband
 
@@ -206,6 +208,8 @@ Es gibt 40 Standardszenen, dazu Spezialszenen wie **All off**, **RESET**, **Lase
 
 1. Über den Szenen **✎ Bearbeiten** antippen.
 2. Eine Szene antippen. Einstellbar sind Name, Licht-Mix, Tempo, Farbe, Bewegung, Helligkeit, welche Lichter mitmachen und ein Preset.
+   - Bei „Welche Lichter machen mit“ stehen nur die Gruppen deiner Anlage, darunter klein deine Geräte darin.
+   - Hast du nur wenige Geräte (bis drei), wandert der Licht-Mix innerhalb eines Geräts über seine Teile, beim King Kong zum Beispiel Center-Beam, LED-Ringe, äußere Lichter und Bodenpunkte.
 3. Mit **+** legst du eine neue Szene an. Kopieren, verschieben und löschen gehen ebenso.
 4. **Szenen auf Standard zurücksetzen** holt die ursprünglichen Szenen zurück.
 

@@ -125,9 +125,20 @@ COLOR_LABELS = [("auto", "Auto (nach Stimmung)"), ("white", "Weiss"), ("warm", "
 MOVE_LABELS = [("auto", "Musik (wie im Auto-Modus)"), ("home", "Stop (Mitte)"), ("horizontal", "Rechts-Links"),
                ("vertical", "Rauf-Runter"), ("circle", "Kreis"), ("random", "Zufall"), ("sweep", "Besen"),
                ("fan", "Schwimmer (Arme auseinander)"), ("duck", "Ente (Arme parallel)"), ("calm", "Ruhig")]
-KIND_LABELS = [("bar", "Docooler"), ("wash", "Washes (4in1)"), ("barlight", "PAR Barlicht"),
-               ("fx", "Effektgeraete (Eyes, Derby)"), ("uv", "UV-Leiste"), ("amb", "Ambiente (Theke, Couchtisch)"),
-               ("spot", "Vega"), ("preset", "Effektband"), ("nano", "Nanoleaf Panels")]
+# Licht-Mix ueber die Teile eines Geraets (28.11.2026): sind hoechstens so viele Geraete im Lauflicht, wandert er ueber ihre Teile.
+# Teile stehen beim Typ unter parts (Reihenfolge = Lauf von innen nach aussen), "color" = Farbzone des Geraets.
+# Dimmbare Teile folgen der Helligkeit, LED-Ringe (Muster, nicht dimmbar) gehen ab halber Helligkeit an.
+# Laser, Strobe-LEDs und Makros sind nie Teile.
+PARTS_MAX_DEVICES = 3
+PART_DIM = ("center_beam", "motif")
+PART_PATTERN = {"strip1": "strip1_speed", "strip2": "strip2_speed"}
+PART_PARAMS = PART_DIM + tuple(PART_PATTERN)
+
+# Gruppen der Szenen (28.11.2026 allgemein benannt, nicht nach den Geraeten einer Anlage; welche Geraete dazugehoeren,
+# zeigt der Editor nach der eigenen Anlage, siehe Show.scenes_info)
+KIND_LABELS = [("bar", "Spider / bewegte Arme"), ("wash", "Wash"), ("barlight", "Barlicht"),
+               ("fx", "Effekt"), ("uv", "UV"), ("amb", "Ambiente"),
+               ("spot", "Moving Head (Spot)"), ("preset", "Effektband"), ("nano", "Nanoleaf")]
 
 
 def default_scenes():
@@ -252,11 +263,13 @@ def fine_speed(pct):
 
 
 class Z:
-    __slots__ = ("fx", "zi", "kind", "x", "idx", "key")
+    __slots__ = ("fx", "zi", "kind", "x", "idx", "key", "part", "sk")
 
-    def __init__(self, fx, zi, kind, x, idx):
+    def __init__(self, fx, zi, kind, x, idx, part=None):
         self.fx, self.zi, self.kind, self.x, self.idx = fx, zi, kind, x, idx
-        self.key = f"sc_{fx.name}_{zi}"
+        self.part = part                      # Teil eines Geraets (Typ-Schluessel parts), None = ganzes Geraet/Farbzone
+        self.sk = fx.name if part in (None, "color") else f"{fx.name}#{part}"     # Platz im Lauflicht (Scanner, Chase)
+        self.key = f"sc_{fx.name}_{zi}" if part in (None, "color") else f"sc_{self.sk}"
 
 
 class SceneEngine:
@@ -292,8 +305,27 @@ class SceneEngine:
         for fx in show.spot:
             devs[fx.name] = fx
         order = sorted(devs.values(), key=lambda f: f.address)
-        self.scan_idx = {f.name: i for i, f in enumerate(order)}
-        self.scan_n = max(2, len(order))
+        slots = [f.name for f in order]
+        self.part_fx = set()
+        if len(order) <= PARTS_MAX_DEVICES:   # wenige Geraete (28.11.2026, Freund mit nur dem King Kong): der Licht-Mix
+            slots = []                        # wandert ueber die Teile eines Geraets (Typ-Schluessel parts) statt von Geraet zu Geraet
+            for f in order:
+                parts = [p for p in (f.tdef.get("parts") or []) if p == "color" or (p in f.map and p in PART_PARAMS)]
+                if len(parts) < 2 or "color" not in parts or not f.zones():
+                    slots.append(f.name)
+                    continue
+                own = [z for z in self.zones if z.fx is f]
+                kind = own[0].kind if own else "bar"
+                self.zones = [z for z in self.zones if z.fx is not f]
+                for i, p in enumerate(parts):
+                    x = i / (len(parts) - 1)
+                    self.zones.append(Z(f, 0, kind, x, 0, part=p))
+                    slots.append(f.name if p == "color" else f"{f.name}#{p}")
+                self.part_fx.add(f.name)
+            for i, z in enumerate(self.zones):
+                z.idx = i
+        self.scan_idx = {k: i for i, k in enumerate(slots)}
+        self.scan_n = max(2, len(slots))
         self.scan_pos, self.scan_rel = 0, 0.2
         self.chase_ring = 0                   # Chase-Out/-In: welches Paar gerade leuchtet (0 = Mitte)
         self.zone_n = max(1, len(self.zones))
@@ -311,7 +343,7 @@ class SceneEngine:
     # ---- Muster ----------------------------------------------------------------------
     def _xf(self, z):
         """Position des Geraets im Gesamtaufbau (0..1, nach DMX-Adresse, wie bei Scanner)."""
-        i = self.scan_idx.get(z.fx.name)
+        i = self.scan_idx.get(z.sk)
         return i / (self.scan_n - 1) if i is not None else z.x
 
     def rainbow_hue(self, name, fallback=0.5):
@@ -340,7 +372,7 @@ class SceneEngine:
         if m == "scanner":                       # immer nur ein Geraet an, das vorherige dimmt gerade herunter
             if z.kind == "nano":              # Panels: Lichtpunkt wandert mit, nach der Lage der Panels
                 return gauss(z.x - self.scan_pos / max(1, self.scan_n - 1), 0.14 * sz)
-            k = self.scan_idx.get(z.fx.name)
+            k = self.scan_idx.get(z.sk)
             return 1.0 if (k is not None and k == self.scan_pos and z.kind not in ("amb", "uv")) else 0.0
         if m == "rainbow":                    # alle an, jedes Geraet in einer anderen Farbe (siehe color())
             return 1.0
@@ -350,7 +382,7 @@ class SceneEngine:
             rings = (self.scan_n + 1) // 2    # (bzw. von aussen zur Mitte); immer nur ein Paar an
             if z.kind == "nano":              # Panels: Lichtpunkt wandert mit, nach der Lage der Panels
                 return gauss(abs(z.x - 0.5) - (self.chase_ring + 0.5) / rings * 0.5, 0.1 * sz)
-            k = self.scan_idx.get(z.fx.name)
+            k = self.scan_idx.get(z.sk)
             return 1.0 if (k is not None and z.kind not in ("amb", "uv")
                            and int(abs(k - (self.scan_n - 1) / 2.0)) == self.chase_ring) else 0.0
         if m in ("disco", "stars"):           # Zufallspunkte: Disco = kurz und schnell, Sterne = selten und weich
@@ -474,10 +506,14 @@ class SceneEngine:
             if self.mxf is not None:
                 step_t /= self.mxf[0]
             self.scan_rel = max(0.06, min(0.45, 0.9 * step_t))
+        show.scene_parts = self.part_fx       # diese Teile setzt die Szene, nicht die Bewegung (show._head_move)
         for z in self.zones:
             fx = z.fx
+            sub = z.part not in (None, "color")
             if not self.allowed(sc, z):
-                if z.kind == "amb":
+                if sub:
+                    self._part(show, z, 0.0)
+                elif z.kind == "amb":
                     fx.set_color(0, 0, 0)
                 else:
                     self._off(fx, z.zi)
@@ -490,6 +526,9 @@ class SceneEngine:
                 attack, release = attack * fade, release * fade
             i = show.smooth(z.key, raw, dt, release=release, attack=attack)
             total, count = total + i, count + 1
+            if sub:
+                self._part(show, z, 0.0 if sc.color == "uv" else i)
+                continue
             r, g, b, w, uvf = self.color(show, sc, z)
             if z.kind == "amb":
                 fx.set_color(*[255 * clamp01(c * i) * show.master for c in (r, g, b)])
@@ -555,6 +594,21 @@ class SceneEngine:
             fx.set("preset", pid)
             fx.set("dimmer", 255 * show.master * max(0.35, min(1.0, 0.35 + mean_i)))
         self.motion(show, now, sc)
+
+    @staticmethod
+    def _part(show, z, i):
+        """Ein Teil eines Geraets (Center-Beam, Bodenpunkte, LED-Ring) mit Helligkeit i 0..1."""
+        from show import clamp01
+        fx, p = z.fx, z.part
+        if p in PART_PATTERN:                 # LED-Ring: Muster (10 Werte je Muster), wechselt alle 8 Takte, Tempo gemaessigt
+            on = i >= 0.5 and show.master > 0.02
+            k = show.step // (8 * max(1, getattr(show, "bar_len", 4))) + (7 if p == "strip2" else 0)
+            fx.set(p, 10 + (k % 24) * 10 + 5 if on else 0)
+            sp = PART_PATTERN[p]
+            if sp in fx.map:
+                fx.set(sp, (160 if show.strobe else 120) if on else 0)
+        else:
+            fx.set(p, 255 * clamp01(i) * show.master)
 
     def _off(self, fx, zi):
         z = fx.zones()

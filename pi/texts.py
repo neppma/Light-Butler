@@ -279,6 +279,7 @@ PAGE = {"connecting": ("Verbinde ...", "Connecting ..."), "edit": ("✎ Bearbeit
         "aim_title": ("Position einstellen:", "Set position:"), "aim_vu": ("Moving Head links ↔ rechts", "Moving head left ↔ right"),
         "aim_vv": ("Moving Head oben ↔ unten", "Moving head up ↔ down"), "aim_bar": ("Spider wählen:", "Select spider:"),
         "aim_t1": ("Spider Tilt 1", "Spider tilt 1"), "aim_t2": ("Spider Tilt 2", "Spider tilt 2"),
+        "aim_arm": ("Arm", "Arm"), "aim_head": ("Karussell (Winkel)", "Carousel (angle)"),
         "tempo_auto": ("Automatisch:", "Automatic:"), "tempo_manual": ("Manuell:", "Manual:"),
         "tempo_detected": ("erkannt", "detected"), "tempo_fixed": ("BPM fest", "BPM fixed"),
         "tempo_hint": ("Von Hand gestelltes Tempo wirkt auf Szenen und WOW!, nicht auf AUTO. TAP: 4- bis 8-mal im Takt tippen. Außerhalb tippen schließt.",
