@@ -42,6 +42,30 @@ on = [x for x in o if x[1] or x[2]]
 check(on, "Einstellung und Haken: Laser in AUTO")
 check(all(x[4] not in ("idle", "gap") for x in on), "nur mit Musik (King Kong lebhaft: ab Chillen eine Stufe hoeher)")
 check(all(x[3] <= 50 for x in o), "ohne laser_auto_macro: Kanal 26 bleibt auf DMX")
+fr = rig.render_all()[rig.target]
+dark_ok = True
+rig2_, sh2_, clk2_, g2_, _o = run(secs=1)
+lit, cbm = [], []
+
+
+def w2(t):
+    frm = rig2_.render_all()[rig2_.target]
+    k = rig2_["kk"]
+    las = frm[k.address - 1 + k.map["laser_red"] - 1] or frm[k.address - 1 + k.map["laser_green"] - 1]
+    others = max([frm[f.address - 1 + f.map[p] - 1] for f in rig2_.fixtures if not f.locked and f is not k
+                  and (f.target or rig2_.target) == rig2_.target
+                  for p in ([q for z in f.zones() for q in z.values()] or (["dimmer"] if "dimmer" in f.map else []))] or [0])
+    own = max(frm[k.address - 1 + k.map[p] - 1] for p in ("r", "g", "b", "w"))
+    if las:
+        cbm.append(max(frm[k.address - 1 + k.map[p] - 1] for p in ("center_beam", "motif", "strip1", "strip2")))
+    if las:
+        lit.append((others, own))
+
+
+clk2_.run(100, w2)
+check(cbm and max(cbm) == 0, "Laser an: Center-Beam, Bodenpunkte und LED-Ringe aus")
+check(lit and all(o == 0 for o, w in lit), "Laser an: alle anderen Geraete dunkel")
+check(any(w == 0 for o, w in lit) and any(w > 0 for o, w in lit), "gemischt: mal ganz dunkel, mal mit den aeusseren Lichtern des King Kong")
 sh.command({"blackout": True})
 clk.run(0.1)
 check(g("laser_red") == 0 and g("laser_green") == 0, "BLACKOUT: Laser sofort aus")

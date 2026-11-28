@@ -4166,7 +4166,8 @@ class Show:
             return
         if not drop and tier < 3 and (self.step // bl) % 8 >= (2 if tier == 1 else 4):
             return                                                # Groove 2 von 8 Takten, Party 4 von 8, Vollgas immer
-        self._laser_dark(lasers)                                  # Laser-Abschnitt: alle anderen Lichter dunkel (Wunsch 28.11.2026)
+        mixed = drop or (self.step // (2 * bl)) % 2 == 1          # abwechselnd ganz dunkel und gemischt, beim Drop gemischt
+        self._laser_dark(lasers, mixed)                           # Laser-Abschnitt: die anderen Lichter dunkel (Wunsch 28.11.2026)
         gate = raw and (prev_on or not prev_gate)                 # nur am Anfang eines Pulses an (hoechstens 2/s ohne Erlaubnis)
         if gate and not prev_on:
             if not self.strobe and now - getattr(self, "_la_t", -9.0) < 0.5:
@@ -4192,11 +4193,18 @@ class Show:
                     fx.values[p] = 0
         self.laser_on = True
 
-    def _laser_dark(self, lasers):
-        """Waehrend eines Laser-Abschnitts in AUTO alle anderen Lichter dunkel wie in der Szene Laser, damit die Laser zur
-        Geltung kommen; die Laser-Geraete selbst ohne ihre LEDs, Strobe-Akzente und Center-Beam, ihre Bewegung laeuft weiter."""
+    def _laser_dark(self, lasers, mixed=False):
+        """Waehrend eines Laser-Abschnitts in AUTO die anderen Lichter dunkel wie in der Szene Laser, damit die Laser zur Geltung
+        kommen; die Bewegung laeuft weiter. mixed (jeder zweite Abschnitt und der Drop, Wunsch 28.11.2026 "mische es"): die
+        Laser-Geraete behalten ihre aeusseren Lichter und Strobe-Akzente, nur Center-Beam, Bodenpunkte und LED-Ringe gehen aus."""
+        keep = {id(fx) for fx in lasers} if mixed else set()
         for fx in self.rig.fixtures:
             if fx.locked:
+                continue
+            if id(fx) in keep:
+                for p in ("center_beam", "motif", "strip1", "strip2"):
+                    if p in fx.map:
+                        fx.set(p, 0)
                 continue
             fx.blackout()                                         # setzt auch laser_unlock zurueck (danach neu gesetzt)
             self._own_on.discard(id(fx))
