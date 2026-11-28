@@ -250,6 +250,7 @@ class Show:
         self.nano = [(f, 0) for f in rig.group("nano")]        # Nanoleaf-Panels (leer ohne nanoleaf.json)
         self.scenes = None
         self.scene_parts = set()                 # Geraete, deren Teile (Center-Beam, Punkte, Ringe) gerade die Szene setzt
+        self._ls_on, self._ls_gate, self._ls_t = False, False, -9.0   # Laser in eigenen Szenen: Puls (wie Laser in AUTO)
         self.zone_fx = [f for f in rig.fixtures if not f.locked and f.zones() and f.type != "wled_drgb"]
         # Moving Heads: der Vega und jedes Geraet in der Gruppe spot (zum Beispiel aus der Open Fixture Library)
         self.spot = [f for f in rig.fixtures if f.type == "vega_spot_60" or (f.group == "spot" and not f.locked)]
@@ -760,6 +761,10 @@ class Show:
                 self._aim_isolate()                           # Ziel: alle anderen Geraete dunkel
             if not frozen and not sm_draw:
                 self._render_motion(now, dt)
+            scene_live = (self.sc is not None and not self.sc.special and self.override is None and not frozen and not building
+                          and not cfrozen and not sm_on and not self.aim)
+            if scene_live and self.sc.fx:
+                self._scene_fx_apply()                        # feste Kanalwerte je Geraet (29.11.2026)
             if self.override != "blackout":
                 self._solo_update(now, new_steps, bl, burst,
                                   self.sc is None and self.override is None and not frozen and not building
@@ -775,6 +780,11 @@ class Show:
                 self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
             else:
                 self._la_on, self._la_gate = False, self._laser_gate(now, "mid")
+            if (scene_live and self.sc.fx and c["laser_scene"] > 0.5 and not self.talk
+                    and self.state not in ("idle", "gap")):
+                self._scene_laser(now)                        # Ausnahme Laser in eigenen Szenen (vom Nutzer freigegeben 29.11.2026)
+            else:
+                self._ls_on, self._ls_gate = False, self._laser_gate(now, "mid")
         self._own_strobe_end()
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
             self.output.delay_frames = int(round(c["light_delay_ms"] / 25.0))   # Licht-Verzoegerung (25.11.2026)
@@ -2076,14 +2086,14 @@ class Show:
             fx.set("motif", int(lvl * self.master))
         self._fx_strobe_accent(fx, idle or stop, tier, drop)
         if "axis_z" in fx.map:
-            fx.set("axis_z", 0 if (idle or stop or (self.sc.move if self.sc is not None else self.auto_move) == "home")
+            fx.set("axis_z", 0 if (idle or stop or self._fx_move(fx) == "home")
                    else min(255, (25, 50, 90, 140)[tier] + (40 if drop else 0)))
         if stop:
             if "axis_x_speed" in fx.map and not (self.sc is not None and self.sc.special == "laser"):
                 fx.set("axis_x_speed", 255)                       # Szene Laser bewegt das Karussell selbst (_render_laser)
             return
         m = self._fx_move(fx)
-        beats = now * bpm / 60.0
+        beats = now * bpm / 60.0 * self._fx_mspeed(fx)
         bl = max(1, self.bar_len)
         x, xs = 128.0, 255
         head = self._aim_head(fx) if aimed else None
@@ -2123,10 +2133,20 @@ class Show:
     def _fx_move(self, fx):
         """Bewegung fuer ein Geraet: die gewaehlte; nach der Musik bei lebhaften Geraeten je 8 Takte ein anderes Muster."""
         m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        if self.sc is not None and (self.sc.fx.get(fx.name) or {}).get("move"):
+            m = self.sc.fx[fx.name]["move"]                       # eigene Bewegung dieses Geraets in der Szene (29.11.2026)
         if m in ("auto", "duck", "fan") and fx.tdef.get("lively"):
             k = (self.step // (8 * max(1, self.bar_len))) + getattr(self, "cue_seq", 0)
             m = self.LIVELY_MOVES[k % len(self.LIVELY_MOVES)]
         return m
+
+    def _fx_mspeed(self, fx):
+        """Bewegungstempo eines Geraets mit eigenen Mustern (King Kong) in einer Szene: Tempo der Szene oder des Geraets (29.11.2026).
+        Ohne Szene 1 (wie bisher)."""
+        if self.sc is None:
+            return 1.0
+        sp = (self.sc.fx.get(fx.name) or {}).get("mspeed") or self.sc.mspeed
+        return {"slow": 0.5, "mid": 1.0, "fast": 2.0}.get(sp, 1.0)
 
     def _fx_strobe_accent(self, fx, off, tier, drop):
         """Stroboskop-Akzente eines Geraets mit strobe_own (King Kong Kanal 20/21), nur mit Strobe-Erlaubnis (Regel 4): beim Drop
@@ -2162,7 +2182,7 @@ class Show:
             arms.append(f"tilt{i}")
             i += 1
         n = len(arms)
-        beats = now * bpm / 60.0
+        beats = now * bpm / 60.0 * self._fx_mspeed(fx)            # Tempo je Szene/Geraet (ohne Szene wie bisher)
         bl = max(1, self.bar_len)
         amps = self.ARM_AMP_LIVELY if fx.tdef.get("lively") else self.ARM_AMP
         amp = 0.0 if idle else amps[self._fx_tier(fx, tier)]
@@ -3101,6 +3121,8 @@ class Show:
         if base.special:                                   # Spezialszenen: nur Name aenderbar
             d = {"name": d["name"]} if "name" in d else {}
         new = scene_from_dict(d, base)
+        if new.fx:
+            new = new.copy(fx=self._scene_fx_clean(new.fx))  # je Geraet: nur, was dieses Geraet darf (Sperren, Strobe, Nebel)
         taken = self._scene_names(skip=orig)
         if new.name in taken:                              # Namen muessen eindeutig sein
             n = 2
@@ -3163,7 +3185,119 @@ class Show:
         presets = [[0, "automatisch (nach Tempo)"]] + [[int(k), f"{k}: {v}"] for k, v in sorted(names.items(), key=lambda kv: int(kv[0]))]
         return {"rev": self.scene_rev, "scenes": [scene_to_dict(s) for s in self.scene_defs],
                 "options": {"mixes": MIX_LABELS, "speeds": SPEEDS, "colors": COLOR_LABELS, "moves": MOVE_LABELS,
+                            "devices": self.scene_devices(), "laser_scene": self.cfg["laser_scene"] > 0.5,
                             "kinds": self._scene_kinds(), "presets": presets}}
+
+    # ---- Szenen je Geraet (29.11.2026, Wunsch von Markus fuer den King Kong eines Freundes) ----------------------------------
+    @staticmethod
+    def _strobe_param(fx, p):
+        """Strobe-Kanal? Dann wirkt ein fester Wert in einer Szene nur mit Strobe-Erlaubnis (Regel 4)."""
+        hw = (fx.tdef.get("hw_strobe") or {}).get("param")
+        own = (fx.tdef.get("strobe_own") or {}).get("params") or []
+        return p == hw or p in own or "strobe" in p or p == "shutter"
+
+    def _scene_chans(self, fx):
+        """Kanaele, die eine Szene fest setzen darf: alle ausser gesperrten (Laser, Nebel), Laser kommen getrennt (laser)."""
+        if fx.locked:
+            return []                                             # Hazer und KTV-Laser: ganz gesperrt
+        desc = fx.tdef.get("desc") or {}
+        out = []
+        for p, ch in sorted(fx.map.items(), key=lambda kv: kv[1]):
+            if p in fx.locked_params or p in fx.laser_params:
+                continue
+            out.append({"p": p, "ch": ch, "desc": str(desc.get(p) or ""), "strobe": self._strobe_param(fx, p)})
+        return out
+
+    def _scene_laser_ok_fx(self, fx):
+        return bool(fx.laser_params) and not fx.locked and bool(fx.extra.get("laser_auto"))
+
+    def scene_devices(self):
+        """Geraete fuer den Szenen-Editor: Name, Anzeige, Gruppe, Kanaele, Laser (nur mit Haken), eigene Bewegung."""
+        nano = {f.name for f, _zi in self.nano}
+        kind_of = {}
+        for z in self.scenes.zones:
+            kind_of.setdefault(z.fx.name, z.kind)
+        for f in self.spot:
+            kind_of.setdefault(f.name, "spot")
+        for f in self.presets:
+            kind_of.setdefault(f.name, "preset")
+        out = []
+        for fx in sorted(self.rig.fixtures, key=lambda f: f.address):
+            if fx.name in nano or fx.name not in kind_of:
+                continue
+            arms = self.arm_count(fx)
+            out.append({"name": fx.name, "label": fx.extra.get("label") or fx.name, "kind": kind_of[fx.name],
+                        "chans": self._scene_chans(fx), "color": bool(fx.zones()) or fx in self.spot,
+                        "moves": arms > 2 or "axis_x" in fx.map,
+                        "laser": [{"p": p, "desc": str((fx.tdef.get("desc") or {}).get(p) or p)} for p in sorted(fx.laser_params)]
+                        if self._scene_laser_ok_fx(fx) else [],
+                        "laser_hint": bool(fx.laser_params) and not fx.locked and not fx.extra.get("laser_auto")})
+        return out
+
+    def _scene_fx_clean(self, fxd):
+        """Einstellungen je Geraet gegen das Geraet pruefen: nur bekannte Geraete, nur erlaubte Kanaele, Laser nur mit Haken."""
+        out = {}
+        for name, e in (fxd or {}).items():
+            fx = self.rig.by_name.get(name)
+            if fx is None or fx.locked:
+                continue
+            e = dict(e)
+            ok = {c["p"] for c in self._scene_chans(fx)}
+            if "ch" in e:
+                e["ch"] = {p: v for p, v in e["ch"].items() if p in ok}
+                if not e["ch"]:
+                    del e["ch"]
+            if "laser" in e:
+                e["laser"] = {p: v for p, v in e["laser"].items() if p in fx.laser_params and v > 0} if self._scene_laser_ok_fx(fx) else {}
+                if not e["laser"]:
+                    del e["laser"]
+            if e:
+                out[name] = e
+        return out
+
+    def _scene_fx_apply(self):
+        """Feste Kanalwerte je Geraet der laufenden Szene, nach Licht und Bewegung: Licht-Kanaele mal General Dimmer, Strobe-Kanaele
+        nur mit Strobe-Erlaubnis; Grenzen (safe_limits) und Sperren gelten beim Schreiben wie immer."""
+        sc = self.sc
+        on = getattr(self.scenes, "on_fx", set())
+        for name, e in sc.fx.items():
+            ch = e.get("ch")
+            fx = self.rig.by_name.get(name)
+            if not ch or fx is None or fx.locked or name not in on:
+                continue
+            for p, v in ch.items():
+                if p not in fx.map or p in fx.locked_params or p in fx.laser_params:
+                    continue
+                if self._strobe_param(fx, p) and not self.strobe:
+                    continue                                      # ohne Erlaubnis bleibt Strobe aus (Regel 4)
+                fx.set(p, v * self.master if p in fx.light_params or p == "dimmer" else v)
+
+    def _scene_laser(self, now):
+        """Laser in eigenen Szenen (vom Nutzer freigegebene Ausnahme zu Regel 2, 29.11.2026): Einstellung laser_scene, nur Geraete mit
+        dem Haken laser_auto, nur die in der Szene gesetzten Laser mit ihrer Staerke, im Takt gepulst und nur am Anfang eines
+        Pulses an (ohne Strobe-Erlaubnis Abstand mindestens 0,5 s). Der Aufrufer prueft BLACKOUT, Freeze, Stille, Sprache, Ziel,
+        Showmanager; die Freigabe gilt nur fuer dieses Bild, eine andere Szene hat keine Laser = sofort aus."""
+        sc = self.sc
+        on = getattr(self.scenes, "on_fx", set())
+        want = [(self.rig.by_name.get(n), e["laser"]) for n, e in sc.fx.items() if e.get("laser") and n in on]
+        want = [(fx, lv) for fx, lv in want if fx is not None and self._scene_laser_ok_fx(fx) and fx in self.lasers]
+        prev_on, prev_gate = self._ls_on, self._ls_gate
+        raw = self._laser_gate(now, "mid")
+        self._ls_on, self._ls_gate = False, raw
+        if not want:
+            return
+        gate = raw and (prev_on or not prev_gate)
+        if gate and not prev_on:
+            if not self.strobe and now - self._ls_t < 0.5:
+                gate = False
+            else:
+                self._ls_t = now
+        self._ls_on = gate
+        for fx, lv in want:
+            fx.laser_unlock = True
+            for p in fx.laser_params:
+                fx.values[p] = int(round(255 * lv.get(p, 0) / 100.0)) if gate else 0
+        self.laser_on = True
 
     def _scene_kinds(self):
         """Gruppen fuer den Szenen-Editor: nur die, die es in dieser Anlage gibt, mit den Namen ihrer Geraete."""

@@ -1,0 +1,139 @@
+"""Szenen je Geraet (29.11.2026, Wunsch von Markus fuer den King Kong eines Freundes): im Szenen-Editor einzelne Geraete waehlen
+und je Geraet Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Kanalwerte und Laser
+einstellen. Sicherheit: Strobe-Kanaele nur mit Strobe-Erlaubnis, Nebel und gesperrte Kanaele nie, Laser nur mit der
+Einstellung laser_scene (vom Nutzer freigegebene Ausnahme), dem Haken "Laser darf in AUTO", laufender Musik, im Takt gepulst
+(ohne Erlaubnis hoechstens 2 Pulse/s) und sofort aus bei BLACKOUT, Freeze, Stille, Ziel und Szenenwechsel."""
+import os
+import tempfile
+
+import yaml
+
+from _common import PI, Clock, build, check, finish
+
+import dmx
+import scenes
+import show as sw
+from audio import Simulator
+
+cfg = yaml.safe_load(open(os.path.join(PI, "fixtures.yaml"), encoding="utf-8"))
+cfg["nanoleaf_file"] = ""
+cfg["fixtures"] = [{"name": "king_kong", "nr": 1, "label": "King Kong", "type": "kingkong_6arm", "address": 1, "group": "bars"},
+                   {"name": "mini_strobe", "nr": 3, "label": "Strobe", "type": "eurolite_smd48", "address": 41, "group": "fx"},
+                   {"name": "nebel", "nr": 4, "label": "FM", "type": "fog_fm1500", "address": 51, "group": "fx"}]
+path = os.path.join(tempfile.mkdtemp(prefix="s2l_sjg_"), "fixtures.yaml")
+with open(path, "w", encoding="utf-8") as f:
+    yaml.safe_dump(cfg, f, allow_unicode=True)
+rig = dmx.Rig(path)
+sh = sw.Show(rig, Simulator(), aim_file=os.devnull, strobe=False, settings_file=None, scenes_file=None, mixxx=None,
+             texts_file=None, genre_file=None)
+sh._rng.seed(5)
+sh.pilot = False
+kk, smd, fm = rig["king_kong"], rig["mini_strobe"], rig["nebel"]
+clk = Clock(sh)
+clk.run(6)
+
+
+def g(fx, p):
+    return rig.render_all()[rig.target][fx.address - 1 + fx.map[p] - 1]
+
+
+# ---- Daten: Pruefung ----
+s = scenes.scene_from_dict({"name": "x", "fx": {"king_kong": {"color": "lila?", "level": 3, "ch": {"axis_z": 999}, "move": "circle"}}})
+check(s.fx == {"king_kong": {"move": "circle", "ch": {"axis_z": 255}}}, "unbekannte Farbe weg, Helligkeit 100 % = Standard, Werte begrenzt")
+check("fx" not in scenes.scene_to_dict(scenes.Scene()), "Szenen ohne Einstellungen je Geraet: scenes.json wie bisher")
+clean = sh._scene_fx_clean({"king_kong": {"ch": {"laser_red": 255, "axis_z": 50}, "laser": {"laser_red": 80}},
+                            "nebel": {"ch": {"pump": 255, "r": 10}}, "gibtsnicht": {"level": 0.5}})
+check(clean == {"king_kong": {"ch": {"axis_z": 50}}, "nebel": {"ch": {"r": 10}}},
+      "Laser nie als Kanal, Laser ohne Haken weg, Nebel-Pumpe nie, unbekannte Geraete weg")
+devs = {d["name"]: d for d in sh.scene_devices()}
+check(set(devs) == {"king_kong", "mini_strobe", "nebel"} and devs["king_kong"]["moves"] and devs["king_kong"]["laser_hint"],
+      "Editor: Geraete der Anlage, King Kong mit eigener Bewegung, Laser-Hinweis ohne Haken")
+chs = {c["p"]: c for c in devs["king_kong"]["chans"]}
+check("laser_red" not in chs and chs["strobe"]["strobe"] and chs["strobe_a"]["strobe"] and not chs["axis_z"]["strobe"] and chs["axis_x"]["desc"],
+      "Kanaele mit Beschreibung, Strobe-Kanaele gekennzeichnet, Laser nicht dabei")
+check("pump" not in {c["p"] for c in devs["nebel"]["chans"]}, "Nebel-Pumpe nicht einstellbar")
+
+# ---- Farbe, Helligkeit, feste Kanaele je Geraet ----
+sh.command({"scene_save": {"orig": None, "scene": {"name": "T", "mix": "static", "color": "blau", "move": "home",
+                                                  "fx": {"king_kong": {"color": "rot", "ch": {"axis_z": 200, "strobe": 150, "dimmer": 255}},
+                                                         "mini_strobe": {"level": 0.5}}}}})
+sh.command({"scene": "T"})
+clk.run(1.5)
+check((g(kk, "r"), g(kk, "g"), g(kk, "b")) == (255, 0, 0), "King Kong rot, obwohl die Szene blau ist")
+check(g(kk, "axis_z") == 200, "fester Kanalwert (Drehung Center-Beam)")
+check(g(kk, "strobe") == 0, "Strobe-Kanal ohne Strobe-Erlaubnis: aus")
+check(g(fm, "pump") == 0, "Nebel nie")
+sh.master = 0.5
+clk.run(0.3)
+check(g(kk, "dimmer") in (127, 128), "Licht-Kanal fest: General Dimmer wirkt weiter")
+sh.master = 1.0
+sh.strobe = True
+clk.run(0.3)
+check(g(kk, "strobe") == 150, "mit Strobe-Erlaubnis: fester Strobe-Wert")
+sh.strobe = False
+sh.command({"blackout": True})
+clk.run(0.2)
+check(g(kk, "axis_z") == 0 and g(kk, "r") == 0, "BLACKOUT geht vor")
+sh.command({"blackout": False})
+
+# ---- Bewegung und Tempo je Geraet ----
+sh.command({"scene_save": {"orig": "T", "scene": {"fx": {"king_kong": {"move": "circle", "mspeed": "fast"}}}}})
+r = []
+clk.run(8, lambda t: r.append(g(kk, "tilt1")))
+check(max(r) - min(r) > 60, "Szene Mitte, King Kong mit eigener Bewegung Kreis: die Arme bewegen sich")
+check(sh._fx_mspeed(kk) == 2.0 and sh._fx_mspeed(smd) == 1.0, "Tempo je Geraet (schnell), sonst das der Szene")
+
+# ---- Laser in eigenen Szenen ----
+sh.command({"scene_save": {"orig": "T", "scene": {"fx": {"king_kong": {"laser": {"laser_green": 60}}}}}})
+check(sh.scene_defs[[x.name for x in sh.scene_defs].index("T")].fx == {}, "Laser ohne Haken wird nicht gespeichert")
+kk.extra["laser_auto"] = True
+sh.command({"scene_save": {"orig": "T", "scene": {"fx": {"king_kong": {"laser": {"laser_green": 60}}}}}})
+lz = []
+clk.run(3, lambda t: lz.append(g(kk, "laser_green")))
+check(max(lz) == 0, "Einstellung laser_scene aus: Laser bleiben 0")
+sh.cfg.set("laser_scene", 1)
+lz, starts = [], [0]
+
+
+def watch(t):
+    v = g(kk, "laser_green")
+    if v and (not lz or not lz[-1]):
+        starts[0] += 1
+    lz.append(v)
+
+
+clk.run(10, watch)
+check(max(lz) == 153 and g(kk, "laser_red") == 0, "an: nur der gewaehlte gruene Laser mit 60 %")
+check(0 < starts[0] <= 21, f"im Takt gepulst, ohne Strobe-Erlaubnis hoechstens 2 Pulse/s ({starts[0]} in 10 s)")
+for what, on, off in (("BLACKOUT", {"blackout": True}, {"blackout": False}), ("FREEZE", {"hold": {"name": "freeze", "on": True}},
+                                                                            {"hold": {"name": "freeze", "on": False}})):
+    sh.command(on)
+    lz = []
+    clk.run(1.5, lambda t: lz.append(g(kk, "laser_green")))
+    check(max(lz) == 0, what + ": Laser sofort aus")
+    sh.command(off)
+sh.command({"aim": "tisch"})
+lz = []
+clk.run(1.5, lambda t: lz.append(g(kk, "laser_green")))
+check(max(lz) == 0, "Ziel aktiv: Laser aus")
+sh.command({"aim": "tisch"})
+sh.command({"scene": "Back And Forth Slow"})
+lz = []
+clk.run(2, lambda t: lz.append(g(kk, "laser_green")))
+check(max(lz) == 0, "andere Szene: Laser sofort aus")
+sh.command({"scene": "T"})
+sh.state = "idle"
+sh.update(clk.t)
+check(g(kk, "laser_green") == 0, "Stille: Laser aus")
+kk.extra["laser_auto"] = False
+clk.run(2)
+lz = []
+clk.run(1.5, lambda t: lz.append(g(kk, "laser_green")))
+check(max(lz) == 0, "Haken wieder weg: Laser aus, auch wenn die Szene sie noch hat")
+
+# ---- eigene Anlage: Szenen ohne Einstellungen je Geraet wie bisher ----
+rig2, sh2 = build()
+check(all(not x.fx for x in sh2.scene_defs), "mitgelieferte Szenen ohne Einstellungen je Geraet")
+check(any(d["name"] == "vega" and d["kind"] == "spot" for d in sh2.scene_devices()), "Moving Head in der Geraeteliste")
+
+finish("test_szenen_je_geraet")

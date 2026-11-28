@@ -197,6 +197,11 @@ details.sg{background:#181a22;border-radius:10px;margin:6px 0;overflow:hidden}de
 .sceditor input[type=text],.sceditor select{width:100%;box-sizing:border-box;margin-top:3px;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px}
 .sceditor input[type=range]{width:100%;margin-top:4px}.sceditor .chk{display:flex;align-items:center;gap:8px;color:#dde}.sceditor .chk input{width:auto;margin:0}
 .sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}.kinds .kmem{font-size:11px;color:#889;display:block;margin-left:24px}
+.devs .dgrp{margin:10px 0 2px;font-size:13px;color:#cfd3e6}.devs .drow{display:flex;align-items:center;gap:8px;margin:2px 0 2px 18px}
+.devs .drow label{margin:0;flex:1}.devs .dset{min-height:30px;padding:2px 10px;font-size:13px}.devs .dset.on{border-color:#f0a030}
+.fxset{margin:4px 0 10px 18px;padding:8px 10px;border-left:2px solid #3a3f58;background:#1c1f2a;border-radius:0 8px 8px 0}
+.fxset .chr{display:grid;grid-template-columns:auto 1fr 3em;gap:6px;align-items:center;font-size:12.5px;color:#aab;margin:4px 0}
+.fxset .chr small{grid-column:2/4;color:#778;margin-top:-4px}.fxset .chr b{color:#eee;text-align:right}.fxset .warn{color:#ffb86b;font-size:12px;margin:4px 0}
 .ebtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ebtn button{flex:1 1 30%;min-height:44px;padding:8px}.ebtn .ok{background:#1c7a3a}.ebtn .del{background:#8a2a2a}
 #audiobody select{width:100%;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px;margin:4px 0 8px}
 .meter{display:flex;gap:2px;height:26px;padding:3px;background:#11131c;border-radius:6px;margin:6px 0 2px}   /* LED-Kette wie am Mischpult (Wunsch 12.11.2026) */
@@ -862,7 +867,7 @@ function renderGenres(D){const box=document.getElementById('gsed');if(!box||box.
   c({genre_style:{genre:r.genre,style:sel.value}}).then(loadGenres)})}
 // Einstellungsseite in Bereichen (27.11.2026): Gruppe aus settings.py -> Bereich, einzelne Schluessel koennen abweichen, sonst 'licht'
 const SETCAT_G={'Ausgabe':'dev','Pixel-Matrix':'dev','Eingang und Stille':'ton','Titelerkennung':'ton','Mixxx-Vorhersage':'ton','Laser':'sicher','Nebel':'sicher','Haus':'haus','Panel':'bed'};
-const SET_CONFIRM={laser_auto:'laser_auto_q',laser_auto_macro:'laser_macro_q'};   // Rueckfrage beim Einschalten (Sicherheit)
+const SET_CONFIRM={laser_auto:'laser_auto_q',laser_scene:'laser_auto_q',laser_auto_macro:'laser_macro_q'};   // Rueckfrage beim Einschalten (Sicherheit)
 const SETCAT_T={'Ausgabe|ton':'set_g_show','Ausgabe|sicher':'set_g_safe'};   // eigener Titel fuer abgespaltene Teile einer Gruppe
 const SETCAT_K={sm_laser:'sicher',sm_fog:'sicher',light_delay_ms:'sicher',sm_stems_max_min:'ton',sm_mixxx_auto:'ton'};
 const CATS=[['dev','💡'],['ton','🎵'],['licht','✨'],['sicher','🛡️'],['haus','🏠'],['bed','🎛️'],['sys','🖥️']];
@@ -1494,6 +1499,43 @@ function markScenes(){document.querySelectorAll('#scenegrid button[data-scene]')
  if(sp.indexOf('aim:')===0)on=(S.aim===sp.slice(4));else if(sp==='blackout')on=(S.mode==='blackout');else on=(S.mode==='scene'&&S.scene===b.dataset.scene);
  b.classList.toggle('on',on);b.classList.toggle('sauto',!!S.autoscene&&S.autoscene===b.dataset.scene)})}
 function addScene(){c({scene_save:{orig:null,scene:{name:'Neue Szene'}}}).then(()=>{EDIT=true;SEL=S.scene_last||null;loadScenes()})}
+// ---- Szenen je Geraet (29.11.2026): Geraete waehlen, je Geraet Farbe, Helligkeit, Bewegung, feste Kanaele, Laser ----
+function devOn(s,dv){if(!(s.names||[]).length&&!(s.kinds||[]).length)return true;return (s.names||[]).indexOf(dv.name)>=0||(s.kinds||[]).indexOf(dv.kind)>=0}
+function devEditor(s){const D=SCO.devices||[],F=s.fx||{},opt=(list,val,first)=>'<option value="">'+first+'</option>'+list.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(l)+'</option>').join('');
+ let h='<div class="devs"><div class="klabel">Welche Lichter machen mit (⚙ = dieses Gerät einzeln einstellen)</div>';
+ SCO.kinds.forEach(([k,l])=>{const L=D.filter(x=>x.kind===k);
+  if(!L.length){if(k==='nano')h+='<div class="dgrp"><label class="chk"><input type="checkbox" class="e_dk" value="nano"'+((!(s.names||[]).length&&!(s.kinds||[]).length)||(s.kinds||[]).indexOf('nano')>=0?' checked':'')+'> '+esc(l)+'</label></div>';return}
+  h+='<div class="dgrp"><label class="chk"><input type="checkbox" class="e_dg" data-k="'+k+'"> <b>'+esc(l)+'</b></label></div>';
+  L.forEach(dv=>{const e=F[dv.name]||{},set=Object.keys(e).length>0,i=D.indexOf(dv);
+   h+='<div class="drow"><label class="chk"><input type="checkbox" class="e_dv" data-k="'+k+'" value="'+esc(dv.name)+'"'+(devOn(s,dv)?' checked':'')+'> '+esc(dv.label)+'</label><button class="dset'+(set?' on':'')+'" data-i="'+i+'">⚙'+(set?' eigene':'')+'</button></div>';
+   h+='<div class="fxset" data-i="'+i+'" style="display:none">';
+   if(dv.color)h+='<label>Farbe<select class="f_col">'+opt(SCO.colors,e.color||'','wie die Szene')+'</select></label>';
+   const lv=Math.round((e.level||1)*100);h+='<label>Helligkeit <b class="f_lvv">'+lv+' %</b><input class="f_lv" type="range" min="5" max="100" step="5" value="'+lv+'"></label>';
+   if(dv.moves)h+='<label>Bewegung<select class="f_mv">'+opt(SCO.moves,e.move||'','wie die Szene')+'</select></label><label>Bewegungstempo<select class="f_ms">'+opt(SCO.speeds,e.mspeed||'','wie die Szene')+'</select></label>';
+   if(dv.chans.length){h+='<div class="klabel">Kanäle fest einstellen (Haken = fester Wert, sonst macht es die Szene)</div>';
+    dv.chans.forEach(ch=>{const has=(e.ch||{})[ch.p]!==undefined,v=has?e.ch[ch.p]:0;
+     h+='<div class="chr"><input type="checkbox" class="f_chk" data-p="'+esc(ch.p)+'"'+(has?' checked':'')+'><input class="f_ch" data-p="'+esc(ch.p)+'" type="range" min="0" max="255" value="'+v+'"><b>'+v+'</b><small>'+ch.ch+' '+esc(ch.p)+(ch.desc?': '+esc(ch.desc):'')+(ch.strobe?' · nur mit Strobe-Erlaubnis':'')+'</small></div>'})}
+   if(dv.laser.length){h+='<div class="klabel">Laser (0 = aus)</div>'+(SCO.laser_scene?'':'<div class="warn">Wirkt erst mit Einstellungen → Sicherheit → Laser → „Laser in eigenen Szenen“.</div>');
+    dv.laser.forEach(L2=>{const v=(e.laser||{})[L2.p]||0;h+='<div class="chr"><span>🔴</span><input class="f_la" data-p="'+esc(L2.p)+'" type="range" min="0" max="100" step="5" value="'+v+'"><b>'+v+' %</b><small>'+esc(L2.desc)+'</small></div>'})}
+   else if(dv.laser_hint)h+='<div class="warn">Laser: erst in den Fixtures bei diesem Gerät „Laser darf in AUTO“ anhaken.</div>';
+   h+='</div>'})});
+ return h+'</div>'}
+function devWire(d){const sync=()=>d.querySelectorAll('.e_dg').forEach(g=>{const L=[...d.querySelectorAll('.e_dv[data-k="'+g.dataset.k+'"]')];g.checked=L.every(x=>x.checked);g.indeterminate=!g.checked&&L.some(x=>x.checked)});
+ d.querySelectorAll('.e_dg').forEach(g=>g.onchange=()=>{d.querySelectorAll('.e_dv[data-k="'+g.dataset.k+'"]').forEach(x=>x.checked=g.checked);sync()});
+ d.querySelectorAll('.e_dv').forEach(x=>x.onchange=sync);sync();
+ d.querySelectorAll('.dset').forEach(b=>b.onclick=()=>{const p=d.querySelector('.fxset[data-i="'+b.dataset.i+'"]');p.style.display=p.style.display==='none'?'':'none'});
+ d.querySelectorAll('.fxset').forEach(p=>{const lv=p.querySelector('.f_lv');lv.oninput=()=>{p.querySelector('.f_lvv').textContent=lv.value+' %'};
+  p.querySelectorAll('.f_ch').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value;p.querySelector('.f_chk[data-p="'+r.dataset.p+'"]').checked=true});
+  p.querySelectorAll('.f_la').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value+' %'})})}
+function devCollect(d){const D=SCO.devices||[],all=[...d.querySelectorAll('.e_dv,.e_dk')],on=all.filter(x=>x.checked),fx={};
+ d.querySelectorAll('.fxset').forEach(p=>{const dv=D[+p.dataset.i],e={},g=c2=>p.querySelector(c2);if(!dv)return;
+  if(g('.f_col')&&g('.f_col').value)e.color=g('.f_col').value;if(+g('.f_lv').value<100)e.level=+g('.f_lv').value/100;
+  if(g('.f_mv')&&g('.f_mv').value)e.move=g('.f_mv').value;if(g('.f_ms')&&g('.f_ms').value)e.mspeed=g('.f_ms').value;
+  const ch={};p.querySelectorAll('.f_chk:checked').forEach(x=>{ch[x.dataset.p]=+p.querySelector('.f_ch[data-p="'+x.dataset.p+'"]').value});if(Object.keys(ch).length)e.ch=ch;
+  const la={};p.querySelectorAll('.f_la').forEach(x=>{if(+x.value>0)la[x.dataset.p]=+x.value});if(Object.keys(la).length)e.laser=la;
+  if(Object.keys(e).length)fx[dv.name]=e});
+ if(on.length===all.length||!on.length)return {names:[],kinds:[],fx};   // alle (oder keine gewaehlt) = alle Lichter
+ return {names:on.filter(x=>x.classList.contains('e_dv')).map(x=>x.value),kinds:on.filter(x=>x.classList.contains('e_dk')).map(x=>x.value),fx}}
 function editorFor(s){
  const d=document.createElement('div');d.className='sceditor';d.id='sceditor';
  const sp=!!s.special,dis=sp?' disabled':'';
@@ -1509,23 +1551,22 @@ function editorFor(s){
   h+='<label class="mo mo_random">Zufall: Lichtpunkte pro Sekunde und Zone <b id="e_ratev">'+s.rate+'</b><input id="e_rate" type="range" min="0.05" max="6" step="0.05" value="'+Math.min(6,s.rate)+'"></label>';
   h+='<label class="mo mo_random">Zufall: Abklingzeit (s) <b id="e_decayv">'+s.decay+'</b><input id="e_decay" type="range" min="0.05" max="3" step="0.05" value="'+s.decay+'"></label>';
   h+='<label class="mo mo_sweep chk"><input id="e_narrow" type="checkbox"'+(s.narrow?' checked':'')+'> schmaler Lichtstreifen</label>';
-  const kinds=s.kinds&&s.kinds.length?s.kinds:SCO.kinds.map(k=>k[0]);   // nur Gruppen dieser Anlage, dahinter ihre Geraete
-  h+='<div class="kinds"><div class="klabel">Welche Lichter machen mit</div>'+SCO.kinds.map(([k,l,m])=>'<label class="chk"><input type="checkbox" class="e_kind" value="'+k+'"'+(kinds.indexOf(k)>=0?' checked':'')+'> '+esc(l)+(m?' <span class="kmem">'+esc(m)+'</span>':'')+'</label>').join('')+'</div>';
+  h+=devEditor(s);   // Welche Geraete machen mit, je Geraet einstellbar (29.11.2026)
   h+='<label>Effektband-Preset'+sel('e_preset',SCO.presets,s.preset)+'</label>';
  }
  h+='<div class="ebtn"><button id="e_save" class="ok">Speichern</button><button id="e_test">Testen</button>'+(sp?'':'<button id="e_dup">Kopie</button>')+'<button id="e_prev">\u25C0 nach vorn</button><button id="e_next">nach hinten \u25B6</button><button id="e_del" class="del">L\u00F6schen</button><button id="e_close">Schlie\u00DFen</button></div>';
  d.innerHTML=h;
  const q=id=>d.querySelector('#'+id);
  const vis=()=>{if(sp)return;const m=q('e_mix').value;d.querySelectorAll('.mo').forEach(e=>e.style.display=e.className.indexOf('mo_'+(m==='strobe'||m==='lightning'?'strobe':m==='random'?'random':m==='sweep'?'sweep':'x'))>=0?'':'none')};
- if(!sp){q('e_mix').onchange=vis;vis();
+ if(!sp){q('e_mix').onchange=vis;vis();devWire(d);
   [['e_level','e_levv',v=>Math.round(v)+' %'],['e_hz','e_hzv',v=>v],['e_rate','e_ratev',v=>v],['e_decay','e_decayv',v=>v]].forEach(([i,o,f])=>{q(i).oninput=()=>{q(o).textContent=f(+q(i).value)}})}
  const collect=()=>{const v={name:q('e_name').value};
   if(!sp){v.mix=q('e_mix').value;v.speed=q('e_speed').value;v.color=q('e_color').value;v.move=q('e_move').value;v.mspeed=q('e_mspeed').value;
    v.level=+q('e_level').value/100;v.hz=+q('e_hz').value;v.rate=+q('e_rate').value;v.decay=+q('e_decay').value;v.narrow=q('e_narrow').checked;
-   v.kinds=[...d.querySelectorAll('.e_kind:checked')].map(x=>x.value);v.preset=+q('e_preset').value}
+   Object.assign(v,devCollect(d));v.preset=+q('e_preset').value}
   return v};
  q('e_save').onclick=()=>c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;loadScenes()});
- q('e_test').onclick=()=>c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;return c({scene:SEL})}).then(loadScenes);
+ q('e_test').onclick=()=>c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;return (S.mode==='scene'&&S.scene===SEL)?null:c({scene:SEL})}).then(loadScenes);   // Testen schaltet nie aus
  if(!sp)q('e_dup').onclick=()=>{const v=collect();v.name=v.name+' Kopie';c({scene_save:{orig:null,after:s.name,scene:v}}).then(()=>{SEL=S.scene_last;loadScenes()})};
  q('e_prev').onclick=()=>c({scene_move:{name:s.name,delta:-1}}).then(loadScenes);
  q('e_next').onclick=()=>c({scene_move:{name:s.name,delta:1}}).then(loadScenes);

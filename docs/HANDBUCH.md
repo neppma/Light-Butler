@@ -208,7 +208,10 @@ Es gibt 40 Standardszenen, dazu Spezialszenen wie **All off**, **RESET**, **Lase
 
 1. Über den Szenen **✎ Bearbeiten** antippen.
 2. Eine Szene antippen. Einstellbar sind Name, Licht-Mix, Tempo, Farbe, Bewegung, Helligkeit, welche Lichter mitmachen und ein Preset.
-   - Bei „Welche Lichter machen mit“ stehen nur die Gruppen deiner Anlage, darunter klein deine Geräte darin.
+   - Bei „Welche Lichter machen mit“ stehen die Gruppen deiner Anlage und darunter jedes Gerät zum Anhaken.
+   - **⚙** neben einem Gerät stellt es in dieser Szene einzeln ein: Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Werte für einzelne Kanäle (zum Beispiel wie schnell sich etwas dreht oder wie stark ein Strobe blitzt) und, wo erlaubt, Laser.
+   - Strobe-Kanäle wirken nur mit Strobe-Erlaubnis. Laser in Szenen brauchen die Einstellung **Laser in eigenen Szenen** (Sicherheit → Laser, Standard aus) und beim Gerät den Haken **Laser darf in AUTO**.
+   - **Testen** schaltet die Szene immer ein, nie aus.
    - Hast du nur wenige Geräte (bis drei), wandert der Licht-Mix innerhalb eines Geräts über seine Teile, beim King Kong zum Beispiel Center-Beam, LED-Ringe, äußere Lichter und Bodenpunkte.
 3. Mit **+** legst du eine neue Szene an. Kopieren, verschieben und löschen gehen ebenso.
 4. **Szenen auf Standard zurücksetzen** holt die ursprünglichen Szenen zurück.

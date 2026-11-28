@@ -19,7 +19,7 @@ import json
 import math
 import os
 import random
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 CYCLE_BEATS = {"slow": 8.0, "mid": 4.0, "fast": 2.0}      # Licht-Mix: Beats pro Zyklus
 MOVE_BEATS = {"slow": 16.0, "mid": 8.0, "fast": 4.0}      # Bewegung: Beats pro Zyklus
@@ -56,8 +56,10 @@ class Scene:
     vega_pos: tuple = ()          # feste Vega-Position (u, v) im erlaubten Bereich
     special: str = ""             # blackout | auto | laser | aim:<ziel>
     mixbtn: str = ""              # zuletzt gedruckter Licht-Mix-Knopf (bleibt im Panel markiert)
+    fx: dict = field(default_factory=dict)   # je Geraet (29.11.2026): {Name: {color, level, move, mspeed, ch, laser}}, siehe FX_KEYS
 
     def copy(self, **kw):
+        kw.setdefault("fx", {n: {k: (dict(v) if isinstance(v, dict) else v) for k, v in e.items()} for n, e in self.fx.items()})
         return replace(self, **kw)
 
 
@@ -109,7 +111,7 @@ SCENES = {s.name: s for page in PAGES.values() for s in page}
 
 # ---- Eigene Szenenliste (Reihenfolge, Namen, Eigenschaften) -------------------------------------------
 SCENE_FIELDS = ("name", "mix", "speed", "color", "move", "mspeed", "level", "hz", "narrow", "rate", "decay",
-                "names", "kinds", "preset", "vega_pos", "special")
+                "names", "kinds", "preset", "vega_pos", "special", "fx")
 SPEEDS = [("slow", "Langsam"), ("mid", "Mittel"), ("fast", "Schnell")]
 MIX_LABELS = [("static", "Statisch (dauerhaft an)"), ("pulse", "Pulsieren"), ("grow", "Wachsen (von der Mitte)"),
               ("shrink", "Wachsen und Schrumpfen"), ("backforth", "Hin und Her"), ("scanner", "Scanner (ein Geraet nach dem anderen)"),
@@ -118,7 +120,7 @@ MIX_LABELS = [("static", "Statisch (dauerhaft an)"), ("pulse", "Pulsieren"), ("g
               ("sweep", "Sweep (Lauflicht im Kreis)"), ("switch", "Switch (Bloecke wechseln)"),
               ("random", "Zufall (Blitze)"), ("onoff", "An/Aus"), ("strobe", "Strobo"), ("lightning", "Gewitter"),
               ("in", "Einwaerts (klassisch)"), ("out", "Auswaerts (klassisch)"), ("carousel", "Karussell (klassisch)")]
-COLOR_LABELS = [("auto", "Auto (nach Stimmung)"), ("white", "Weiss"), ("warm", "Warmweiss"), ("uv", "UV"), ("multi", "Bunt"),
+COLOR_LABELS = [("auto", "Wie im Panel (sonst nach Stimmung)"), ("white", "Weiss"), ("warm", "Warmweiss"), ("uv", "UV"), ("multi", "Bunt"),
                 ("rainbow", "Regenbogen"), ("duo", "Duo (zwei Farben)"), ("austria", "Austria (rot-weiss)"), ("rot", "Rot"),
                 ("orange", "Orange"), ("gelb", "Gelb"), ("gruen", "Gruen"), ("tuerkis", "Tuerkis"), ("cyan", "Cyan"),
                 ("blau", "Blau"), ("violett", "Violett"), ("magenta", "Magenta"), ("pink", "Pink")]
@@ -149,7 +151,57 @@ def scene_to_dict(s):
     d = {k: getattr(s, k) for k in SCENE_FIELDS}
     for k in ("names", "kinds", "vega_pos"):
         d[k] = list(d[k])
+    d["fx"] = {n: {k: (dict(v) if isinstance(v, dict) else v) for k, v in e.items()} for n, e in s.fx.items()}
+    if not d["fx"]:
+        del d["fx"]                       # Szenen ohne Einstellungen je Geraet bleiben in scenes.json wie bisher
     return d
+
+
+# Einstellungen je Geraet in einer Szene (29.11.2026, Wunsch von Markus fuer den King Kong eines Freundes): leer = wie die Szene.
+#   color  "" wie die Szene, "auto" wie im Panel (sonst nach Stimmung), sonst eine feste Farbe aus COLOR_LABELS
+#   level  Helligkeit 0,05..1 (mal der Szene)
+#   move, mspeed  eigene Bewegung (Geraete mit eigenen Mustern: King Kong Arme und Karussell)
+#   ch     feste Kanalwerte 0..255 {Kanal: Wert}; Show._scene_fx_clean prueft gegen das Geraet (Sperren, Strobe, Nebel)
+#   laser  {Laser-Kanal: 0..100 %}, nur mit Einstellung laser_scene und Haken "Laser darf in AUTO" (Show._scene_laser)
+FX_KEYS = ("color", "level", "move", "mspeed", "ch", "laser")
+
+
+def fx_from_dict(raw):
+    """Grobe Pruefung der Einstellungen je Geraet (Typen und Bereiche); das Geraet selbst prueft Show._scene_fx_clean."""
+    out = {}
+    if not isinstance(raw, dict):
+        return out
+    colors, moves, speeds = [k for k, _ in COLOR_LABELS], [k for k, _ in MOVE_LABELS], [k for k, _ in SPEEDS]
+    for name, e in list(raw.items())[:64]:
+        if not isinstance(e, dict):
+            continue
+        o = {}
+        if e.get("color") in colors:
+            o["color"] = e["color"]
+        if "level" in e:
+            try:
+                lv = max(0.05, min(1.0, float(e["level"])))
+            except (TypeError, ValueError):
+                lv = 1.0
+            if lv < 0.999:
+                o["level"] = round(lv, 3)
+        if e.get("move") in moves:
+            o["move"] = e["move"]
+        if e.get("mspeed") in speeds:
+            o["mspeed"] = e["mspeed"]
+        for key, hi in (("ch", 255), ("laser", 100)):
+            if isinstance(e.get(key), dict):
+                vals = {}
+                for k, v in list(e[key].items())[:64]:
+                    try:
+                        vals[str(k)[:32]] = max(0, min(hi, int(round(float(v)))))
+                    except (TypeError, ValueError):
+                        continue
+                if vals:
+                    o[key] = vals
+        if o:
+            out[str(name)[:64]] = o
+    return out
 
 
 OLD_NAMES = {"KITT": "Scanner", "kitt": "scanner"}       # bis 15.11.2026 hiess der Scanner so (gespeicherte Dateien)
@@ -199,6 +251,8 @@ def scene_from_dict(d, base=None):
         s.vega_pos = vp if len(vp) == 2 else ()
     if "special" in d:
         s.special = str(d["special"])
+    if "fx" in d:
+        s.fx = fx_from_dict(d["fx"])
     return s
 
 
@@ -307,6 +361,7 @@ class SceneEngine:
         order = sorted(devs.values(), key=lambda f: f.address)
         slots = [f.name for f in order]
         self.part_fx = set()
+        self.on_fx = set()                    # Geraete, die in der laufenden Szene mitmachen (render)
         if len(order) <= PARTS_MAX_DEVICES:   # wenige Geraete (28.11.2026, Freund mit nur dem King Kong): der Licht-Mix
             slots = []                        # wandert ueber die Teile eines Geraets (Typ-Schluessel parts) statt von Geraet zu Geraet
             for f in order:
@@ -438,11 +493,16 @@ class SceneEngine:
         zs = z.fx.zones()
         return bool(zs) and z.zi < len(zs) and "w" in zs[z.zi]
 
+    @staticmethod
+    def fx_color(sc, fx):
+        """Farbe eines Geraets in der Szene: eigene (Einstellung je Geraet) oder die der Szene."""
+        return (sc.fx.get(fx.name) or {}).get("color") or sc.color
+
     def color(self, show, sc, z):
         from show import hsv
         if sc.mix == "rainbow":
             return (*hsv(self.rainbow_hue(z.fx.name, z.x), 1.0, 1.0), 0.0, 0.5)
-        c = sc.color
+        c = self.fx_color(sc, z.fx)
         if c in ("auto", "room"):
             return (*hsv(show.hue, 1.0, 1.0), 0.0, 0.5)
         if c == "white":                    # Geraete mit echten Weiss-LEDs (Docooler): nur Weiss, kein RGB
@@ -507,9 +567,11 @@ class SceneEngine:
                 step_t /= self.mxf[0]
             self.scan_rel = max(0.06, min(0.45, 0.9 * step_t))
         show.scene_parts = self.part_fx       # diese Teile setzt die Szene, nicht die Bewegung (show._head_move)
+        self.on_fx = set()                    # Geraete, die in dieser Szene mitmachen (Einstellungen je Geraet, show._scene_fx_apply)
         for z in self.zones:
             fx = z.fx
             sub = z.part not in (None, "color")
+            col = self.fx_color(sc, fx) if sc.fx else sc.color
             if not self.allowed(sc, z):
                 if sub:
                     self._part(show, z, 0.0)
@@ -518,7 +580,10 @@ class SceneEngine:
                 else:
                     self._off(fx, z.zi)
                 continue
+            self.on_fx.add(fx.name)
             raw = self.mix_value(sc, z, ph, now, dt, on_strobe, lt) * sc.level
+            if sc.fx and fx.name in sc.fx:
+                raw *= sc.fx[fx.name].get("level", 1.0)   # Helligkeit je Geraet
             fast = hard or sc.mix in ("random", "disco")
             attack = 0.005 if fast else 0.03 if sc.mix in STEP_MIXES else 0.3 if sc.mix == "stars" else 0.02
             release = 0.03 if sc.mix in ("strobe", "lightning") else (0.08 if hard else self.scan_rel if sc.mix in STEP_MIXES else 0.1)
@@ -527,7 +592,7 @@ class SceneEngine:
             i = show.smooth(z.key, raw, dt, release=release, attack=attack)
             total, count = total + i, count + 1
             if sub:
-                self._part(show, z, 0.0 if sc.color == "uv" else i)
+                self._part(show, z, 0.0 if col == "uv" else i)
                 continue
             r, g, b, w, uvf = self.color(show, sc, z)
             if z.kind == "amb":
@@ -535,12 +600,12 @@ class SceneEngine:
                 fx.set("dimmer", 255)
                 continue
             if z.kind == "uv":
-                uvv = i * (1.0 if sc.color in ("uv", "multi", "rainbow") else 0.5 if sc.color in ("auto", "room", "duo") or sc.mix == "rainbow" else 0.0)
+                uvv = i * (1.0 if col in ("uv", "multi", "rainbow") else 0.5 if col in ("auto", "room", "duo") or sc.mix == "rainbow" else 0.0)
                 show.paint(fx, z.zi, 0, 0, 0, uv=uvv)
-            elif z.kind == "nano" and sc.color == "uv":          # UV-Szene: Panels dunkel, sonst stoert ihr Blau das UV-Licht
+            elif z.kind == "nano" and col == "uv":          # UV-Szene: Panels dunkel, sonst stoert ihr Blau das UV-Licht
                 show.paint(fx, z.zi, 0, 0, 0)
             else:
-                uvq = i * (1.0 if sc.color == "uv" else 0.0)
+                uvq = i * (1.0 if col == "uv" else 0.0)
                 show.paint(fx, z.zi, r * i, g * i, b * i, w=w * i, uv=uvq)
             if "strobe" in fx.map:
                 fx.set("strobe", 0)
@@ -548,26 +613,32 @@ class SceneEngine:
         # Vega
         for fx in self.spot:
             on = (not sc.names and not sc.kinds) or fx.name in sc.names or "spot" in sc.kinds or bool(sc.vega_pos)
-            if not on or sc.color == "uv":
+            col = self.fx_color(sc, fx) if sc.fx else sc.color
+            if on:
+                self.on_fx.add(fx.name)
+            if not on or col == "uv":
                 fx.set("dimmer", 0)
             else:
                 v = show.smooth("sc_vega", (self.mix_value(sc, Z(fx, 0, "spot", 0.5, 99), ph, now, dt, on_strobe, lt)
-                                           * sc.level), dt, release=(self.scan_rel if sc.mix in STEP_MIXES else 0.1) * fade, attack=0.01 * fade)
+                                           * sc.level * ((sc.fx.get(fx.name) or {}).get("level", 1.0) if sc.fx else 1.0)), dt,
+                                release=(self.scan_rel if sc.mix in STEP_MIXES else 0.1) * fade, attack=0.01 * fade)
                 fx.set("dimmer", 255 * (clamp01(v) ** show.gamma) * show.master)
                 fx.set("shutter", 255)
                 if sc.mix == "rainbow":
                     wheel = show.wheel_name(self.rainbow_hue(fx.name))
-                elif sc.color in ("white", "warm"):
+                elif col in ("white", "warm"):
                     wheel = "white"
                 else:
-                    wheel = show.wheel_name(show.hue if sc.color in ("auto", "room", "duo", "rainbow", "multi")
-                                            else COLORS.get(sc.color, show.hue))
+                    wheel = show.wheel_name(show.hue if col in ("auto", "room", "duo", "rainbow", "multi")
+                                            else COLORS.get(col, show.hue))
                 fx.preset("colorwheel", wheel)
                 fx.preset("gobo", "open")
                 fx.set("gobo_rot", 0)
         # Effektband
         for fx in self.presets:
             on = (not sc.names and not sc.kinds) or fx.name in sc.names or "preset" in sc.kinds
+            if on:
+                self.on_fx.add(fx.name)
             if not on or sc.color == "uv" or sc.mix in ("outwards", "inwards"):   # Chase-Out/-In: Effektband aus
                 fx.set("dimmer", 0)
                 continue

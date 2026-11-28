@@ -208,7 +208,10 @@ There are 40 standard scenes, plus special scenes such as **All off**, **RESET**
 
 1. Tap **✎ Edit** above the scenes.
 2. Tap a scene. You can set name, light mix, tempo, colour, movement, brightness, which lights take part and a preset.
-   - "Which lights take part" lists only the groups of your rig, with your devices in small print below.
+   - "Which lights take part" lists the groups of your rig and below them every device to tick.
+   - **⚙** next to a device sets it individually in this scene: colour (like the scene, like the panel or fixed), brightness, movement and tempo, fixed values for single channels (for example how fast something rotates or how hard a strobe flashes) and, where allowed, lasers.
+   - Strobe channels only work with strobe permission. Lasers in scenes need the setting **Lasers in own scenes** (Safety → Laser, default off) and the tick **Laser allowed in AUTO** at the device.
+   - **Test** always switches the scene on, never off.
    - With only a few devices (up to three) the light mix runs inside a device across its parts, on the King Kong for example center beam, LED rings, outer lights and floor dots.
 3. **+** creates a new scene. Copying, moving and deleting work the same way.
 4. **Reset scenes to default** brings back the original scenes.
