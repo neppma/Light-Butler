@@ -1994,13 +1994,35 @@ def handle_post(h, mgr):
     return True
 
 
+LOOPBACK_MUSIC = ("http://127.0.0.1:", "http://localhost:")
+
+
+def browser_music(h, data):
+    """Laeuft der Musik-Teil am selben Rechner wie der Light-Butler (Windows-PC, Mac), merkt der Light-Butler ihn als 127.0.0.1.
+    Fuer einen Browser auf einem anderen Geraet waere das er selbst (28.11.2026: "Musikquelle nicht erreichbar" beim Vorhoeren).
+    Darum fuer den Browser die Adresse, unter der er das Panel geoeffnet hat. Nur das Feld music, nur in der Antwort."""
+    if not isinstance(data, dict):
+        return data
+    m = data.get("music")
+    if not isinstance(m, str) or not m.startswith(LOOPBACK_MUSIC):
+        return data
+    host = str(getattr(h, "headers", {}).get("Host", "") or "")
+    name = host[1:host.index("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    if not name or name in ("127.0.0.1", "localhost") or not all(c.isalnum() or c in ".-:" for c in name):
+        return data
+    port = m.rsplit(":", 1)[1]
+    return dict(data, music=f"http://{'[' + name + ']' if ':' in name else name}:{port}")
+
+
 def _json(h, data, code=200):
+    data = browser_music(h, data)
     h._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
 
 
 def _json_list(h, data, key):
     """Wie _json, die lange Liste data[key] aber Eintrag fuer Eintrag: json.dumps ueber 9000 Lieder auf einmal haelt die
     Show-Schleife am Pi rund eine Drittelsekunde an (Aussetzer, Fehlerbericht 06.11.2026)."""
+    data = browser_music(h, data)
     rest = {k: v for k, v in data.items() if k != key}
     parts = [json.dumps(x, ensure_ascii=False) for x in data.get(key) or []]
     head = json.dumps(rest, ensure_ascii=False)

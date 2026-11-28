@@ -1587,6 +1587,9 @@ def setup_library(fw, args, lib, pm):
             tries = 1
         if ms.start(tries=tries, retry_bg=True):
             fw.music = ms
+            # Lieder, die schon vor dem Server da waren (Ordner-Liste aus dem Zwischenspeicher, ohne Mixxx alle), auch erlauben
+            # (28.11.2026, Windows beim Freund: 177 Lieder in der Liste, Vorhoeren lieferte keine, "n": 0)
+            ms.loc.paths |= {r.get("path") for r in (getattr(fw, "lib", None) or []) if r.get("path")}
             # Musikordner aus dem Panel gleich holen (28.11.2026, Windows beim Freund: ein Fehler in einem der Werkzeuge unten
             # liess den Abgleich nie starten, der Ordner aus den Einstellungen kam nie an)
             ms.sync(f"http://{args.send}:{getattr(args, 'pi_web', 8080)}/api/musik/conf")
