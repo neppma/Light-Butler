@@ -83,4 +83,12 @@ sh.command({"blackout": False})
 sh.command({"scene": "Laser"})
 clk.run(2)
 check(g("center_beam") == 0, "Szene Laser: Center-Beam aus")
+# lebhaft: die Arme nutzen fast ihren ganzen Weg (28.11.2026, "schauen immer runter, pendeln nur ein bisschen")
+from _common import zurueck  # noqa: E402
+zurueck(sh)                                                          # Szene Laser von oben beenden
+sh.command({"move": "sweep"})
+clk.run(5)
+span = []
+clk.run(30, lambda t: span.append(g("tilt1")))
+check(max(span) - min(span) > 180, f"Besen: Arm 1 schwenkt ueber fast den ganzen Weg ({min(span)} bis {max(span)})")
 finish("test_kingkong_bewegung")

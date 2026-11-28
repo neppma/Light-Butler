@@ -2060,8 +2060,8 @@ class Show:
             fx.set("axis_z", 0 if (idle or stop or (self.sc.move if self.sc is not None else self.auto_move) == "home")
                    else min(255, (25, 50, 90, 140)[tier] + (40 if drop else 0)))
         if stop:
-            if "axis_x_speed" in fx.map:
-                fx.set("axis_x_speed", 255)
+            if "axis_x_speed" in fx.map and not (self.sc is not None and self.sc.special == "laser"):
+                fx.set("axis_x_speed", 255)                       # Szene Laser bewegt das Karussell selbst (_render_laser)
             return
         m = self._fx_move(fx)
         beats = now * bpm / 60.0
@@ -2120,6 +2120,7 @@ class Show:
         self._own_on.add(id(fx))
 
     ARM_AMP = (25, 45, 70, 95)                                   # Ausschlag der Arme je Stufe (0 bis 255 = 0 bis 180 Grad)
+    ARM_AMP_LIVELY = (75, 100, 118, 127)                         # lebhafte Geraete (King Kong, 28.11.2026): fast der ganze Weg
 
     def _arm_pattern(self, fx, st, now, bpm, idle, tier, dt):
         """Eigene Muster je Arm fuer Geraete mit mehr als zwei Armen (King Kong, 28.11.2026, Wunsch von Markus), nach der Bewegung:
@@ -2138,7 +2139,8 @@ class Show:
         n = len(arms)
         beats = now * bpm / 60.0
         bl = max(1, self.bar_len)
-        amp = 0.0 if idle else self.ARM_AMP[self._fx_tier(fx, tier)]
+        amps = self.ARM_AMP_LIVELY if fx.tdef.get("lively") else self.ARM_AMP
+        amp = 0.0 if idle else amps[self._fx_tier(fx, tier)]
         for k, p in enumerate(arms):
             if m == "circle":
                 v = 127 + amp * math.sin(2 * math.pi * (beats / (2 * bl) - k / n))       # Welle laeuft rundherum (2 Takte)
@@ -2147,7 +2149,8 @@ class Show:
                 v = 127 + amp * math.sin(2 * math.pi * beats / per - k * math.pi / n)    # La-Ola: von Arm zu Arm versetzt
             elif m == "random":
                 h = (int(beats // (2 * bl)) * 7919 + k * 104729) * 2654435761 % 4294967296
-                v = 127 + amp * ((h % 2001) / 1000.0 - 1.0)                              # alle 2 Takte eine eigene Stelle
+                ra = 127 if fx.tdef.get("lively") and not idle else amp                  # lebhaft: Zufall ueber den ganzen Weg
+                v = 127 + ra * ((h % 2001) / 1000.0 - 1.0)                               # alle 2 Takte eine eigene Stelle
             else:                                                                         # Rauf-Runter: alle gemeinsam
                 v = 127 + amp * math.sin(2 * math.pi * beats / (2 * bl))
             key = "a" + p
@@ -4127,13 +4130,21 @@ class Show:
                 fx.values["speed"] = min(255, int((60 + 150 * a) * mot))
                 fx.values["mode"] = 0
             elif fx.type == "kingkong_6arm":
-                # Six-armed King Kong (28.11.2026): Laser Rot/Gruen im Wechsel wie beim Derby, der Kopf dreht sich langsam (Z-Motor),
-                # damit die Strahlen wandern; Arme in der Mitte, LEDs und Strobe bleiben aus (blackout oben)
+                # Six-armed King Kong (28.11.2026, Wunsch: richtige Lasershow statt statischer Strahlen): Laser Rot/Gruen/beide im
+                # Wechsel, im Takt gepulst; das Karussell schwenkt ueber den ganzen Weg, die Arme laufen als Welle rundherum,
+                # schneller mit der Stimmung. LEDs, Center-Beam und Strobe bleiben aus (blackout oben)
                 which = (st // (2 * bl)) % 3                         # rot / gruen / beide
                 fx.values["laser_red"] = lvl if gate and (which in (0, 2) or drop) else 0
                 fx.values["laser_green"] = lvl if gate and (which in (1, 2) or drop) else 0
-                fx.values["axis_x"] = int(128 + 120 * math.sin(2 * math.pi * (st / max(1, 4 * bl))))   # Karussell schwenkt
-                fx.values["axis_x_speed"] = 200 if brk else 80
+                beats = now * (self.bpm if self.bpm > 0 else 120.0) / 60.0
+                per_c = bl * (2 if (a > 0.6 or drop) else 4) * (2 if brk else 1)
+                fx.values["axis_x"] = int(128 + 125 * math.sin(2 * math.pi * beats / per_c))   # Karussell hin und her
+                fx.values["axis_x_speed"] = 160 if brk else (25 if (a > 0.6 or drop) else 60)
+                arms = [p for p in ("tilt1", "tilt2", "tilt3", "tilt4", "tilt5", "tilt6") if p in fx.map]
+                wave = bl * (1 if (a > 0.6 or drop) else 2) * (2 if brk else 1)
+                for k, p in enumerate(arms):                         # Welle rundherum, fast der ganze Weg
+                    fx.values[p] = int(127 + 110 * math.sin(2 * math.pi * (beats / wave - k / max(1, len(arms)))))
+                fx.values["axis_z"] = 0
                 fx.values["mode"] = 0
         self.laser_on = True
 
@@ -4155,6 +4166,7 @@ class Show:
             return
         if not drop and tier < 3 and (self.step // bl) % 8 >= (2 if tier == 1 else 4):
             return                                                # Groove 2 von 8 Takten, Party 4 von 8, Vollgas immer
+        self._laser_dark(lasers)                                  # Laser-Abschnitt: alle anderen Lichter dunkel (Wunsch 28.11.2026)
         gate = raw and (prev_on or not prev_gate)                 # nur am Anfang eines Pulses an (hoechstens 2/s ohne Erlaubnis)
         if gate and not prev_on:
             if not self.strobe and now - getattr(self, "_la_t", -9.0) < 0.5:
@@ -4179,6 +4191,19 @@ class Show:
                 if p not in onoff:
                     fx.values[p] = 0
         self.laser_on = True
+
+    def _laser_dark(self, lasers):
+        """Waehrend eines Laser-Abschnitts in AUTO alle anderen Lichter dunkel wie in der Szene Laser, damit die Laser zur
+        Geltung kommen; die Laser-Geraete selbst ohne ihre LEDs, Strobe-Akzente und Center-Beam, ihre Bewegung laeuft weiter."""
+        for fx in self.rig.fixtures:
+            if fx.locked:
+                continue
+            fx.blackout()                                         # setzt auch laser_unlock zurueck (danach neu gesetzt)
+            self._own_on.discard(id(fx))
+        for fx in self.presets:
+            fx.set("dimmer", 0)
+        for fx in self.rgb_amb:
+            fx.set_color(0, 0, 0)
 
     def _laser_gate(self, now, spd):
         """Laser-Puls im Takt (Szene Laser, Pi steuert): an ab dem Beat fuer laser_duty des Pulsabstands, dann aus.
