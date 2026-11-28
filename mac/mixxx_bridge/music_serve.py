@@ -104,8 +104,8 @@ class Locator:
                 cands.append(os.path.join(self.root, *parts[-k:]))
         import music_excl                                           # ausgeschlossene Ordner liefert das Vorhoeren nie (10.11.2026)
         for c in cands:
-            if os.path.isfile(c):
-                return None if music_excl.is_excluded(c, self.root) else c
+            if os.path.isfile(_pf.io(c)):                            # lange Windows-Pfade (ueber 260 Zeichen) auch
+                return None if music_excl.is_excluded(c, self.root) else _pf.io(c)
         return None
 
 

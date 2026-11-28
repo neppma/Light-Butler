@@ -22,6 +22,20 @@ def native(p):
     return os.path.normpath(p) if WIN and p else p
 
 
+LONG = 240                                  # ab dieser Laenge die Windows-Schreibweise fuer lange Pfade (Grenze 260)
+
+
+def io(p, win=None):
+    """Pfad zum Oeffnen und Pruefen. Windows (28.11.2026, MP3 mit sehr langem Namen beim Freund fehlte): ab LONG Zeichen mit
+    dem Vorsatz \\\\?\\, sonst scheitern Programme an der alten 260-Zeichen-Grenze. Mac/Linux und kurze Pfade: unveraendert."""
+    if not (WIN if win is None else win) or not isinstance(p, str) or len(p) < LONG or p.startswith("\\\\?\\"):
+        return p
+    a = os.path.normpath(p) if (WIN if win is None else win) and WIN else p.replace("/", "\\")
+    if a.startswith("\\\\"):                              # Netzlaufwerk \\server\freigabe\...
+        return "\\\\?\\UNC\\" + a[2:]
+    return "\\\\?\\" + a
+
+
 def under(p, root):
     """p liegt in root (nicht root selbst)."""
     return bool(root) and norm(p).startswith(norm(root) + "/")

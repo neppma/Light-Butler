@@ -27,4 +27,14 @@ check(src.index("ms.loc.paths |=", fm) < src.index("ms.sync(", fm), "beim Start 
 loc = music_serve.Locator([], root="")
 loc.paths |= {"G:\\04_Privat\\Musik\\2026\\a.mp3"}
 check(loc.allowed("G:\\04_Privat\\Musik\\2026\\a.mp3"), "Windows-Pfad aus der Ordner-Liste ist erlaubt")
+# Sehr lange Dateinamen (28.11.2026, "Hypnotic ..." fehlte): ab 240 Zeichen die Windows-Schreibweise fuer lange Pfade
+import pfad  # noqa: E402
+lang = "G:\\04_Privat\\Musik\\2026\\" + "Hypnotic " * 30 + ".mp3"
+check(pfad.io(lang, win=True) == "\\\\?\\" + lang, "langer Windows-Pfad bekommt den Vorsatz \\\\?\\")
+check(pfad.io("\\\\nas\\musik\\" + "x" * 250 + ".mp3", win=True).startswith("\\\\?\\UNC\\nas\\musik\\"), "Netzlaufwerk: \\\\?\\UNC\\")
+check(pfad.io("G:\\kurz.mp3", win=True) == "G:\\kurz.mp3" and pfad.io(lang, win=False) == lang, "kurze Pfade und Mac/Linux unveraendert")
+check(pfad.io(pfad.io(lang, win=True), win=True) == pfad.io(lang, win=True), "nie doppelt")
+fl = open(os.path.join(ROOT, "mac", "mixxx_bridge", "folder_lib.py"), encoding="utf-8").read()
+check("os.stat(_pf.io(p))" in fl and "read_mp3(_pf.io(p))" in fl, "Ordner-Liste liest lange Pfade")
+check("os.path.isfile(_pf.io(c))" in open(os.path.join(ROOT, "mac", "mixxx_bridge", "music_serve.py"), encoding="utf-8").read(), "Vorhoeren findet lange Pfade")
 finish("test_musikordner_windows")

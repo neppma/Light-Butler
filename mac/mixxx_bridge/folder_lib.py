@@ -21,6 +21,7 @@ import time
 import unicodedata
 
 import id3_tags as it
+import pfad as _pf
 import pfad as _pfad                                   # Datenordner (~/Light-Butler-Daten)
 
 DATA_DIR = os.path.join(_pfad.daten(), "ordner")
@@ -247,7 +248,7 @@ class FolderLib:
                         return
                 in_mixxx = tail(p) in known                       # Mixxx-Lied: nur seine Tags merken (Mixxx liest sie nicht von selbst neu,
                 try:                                              # Wunsch 07.11.2026: die Liste soll zeigen, was in der Datei steht)
-                    st = os.stat(p)
+                    st = os.stat(_pf.io(p))                       # lange Windows-Pfade (ueber 260 Zeichen) auch
                 except OSError:
                     continue
                 c = self.cache.get(p)
@@ -258,7 +259,7 @@ class FolderLib:
                     info = c[2]
                 else:
                     try:
-                        info = read_mp3(p)
+                        info = read_mp3(_pf.io(p))
                     except (OSError, ValueError, IndexError):
                         info = None
                     opened += 1
