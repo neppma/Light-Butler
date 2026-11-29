@@ -1,5 +1,5 @@
-"""Ausgleich je Ausgang (29.11.2026, Wunsch von Markus): WLED und Nanoleaf ueber WLAN kommen spaeter als DMX ueber Kabel. Je
-vorhandenem Ausgang ein Regler 0..300 ms (levels.json out_delays, Befehl out_delay), der die Bilder dieses Ausgangs zurueckhaelt;
+"""Ausgleich je Ausgang (29.11.2026, Wunsch von Markus): WLED, Nanoleaf und Pixel-Matrix ueber WLAN kommen spaeter als DMX ueber
+Kabel. Je vorhandenem Ausgang ein Regler 0..300 ms (alle WLEDs gemeinsam, einzeln aufklappbar) (levels.json out_delays, Befehl out_delay), der die Bilder dieses Ausgangs zurueckhaelt;
 der Testpuls kann nur auf einem Ausgang blitzen (sync_only). Ohne Eintrag bleibt das Licht gleich, BLACKOUT sowie Laser- und
 Nebel-Kanaele gehen sofort aus. Ausgaenge mit "Nicht vorhanden" bekommen keinen Regler."""
 import collections
@@ -16,28 +16,37 @@ rig, sh = build()
 L = sh.out_list()
 names = {o["name"] for o in L}
 dmx_t = rig.target
-wled = [o["t"] for o in L if o["t"] != dmx_t and not str(o["t"]).startswith("nanoleaf:")]
-check(any(o["t"] == dmx_t and o["name"] == "DMX-Kette" for o in L) and wled, f"Liste: DMX-Kette und WLEDs ({sorted(names)})")
-check(all(o["ms"] == 0 for o in L), "Start: alle 0 ms")
+grp = next(o for o in L if o["t"] == "wled")
+wled = [x["t"] for x in grp["subs"]]
+check([o["t"] for o in L] == [dmx_t, "wled"] and grp["name"] == "WLED (alle)" and len(wled) == 3,
+      f"Liste: DMX-Kette und ein Regler fuer alle WLEDs ({sorted(names)})")
+check(all(o["ms"] == 0 for o in L) and all(x["ms"] is None for x in grp["subs"]), "Start: alle 0 ms, einzeln = wie alle")
 sh.cfg.set("wled_have", 0)
-check(all(o["t"] == dmx_t or str(o["t"]).startswith("nanoleaf:") for o in sh.out_list()), "WLED nicht vorhanden: keine WLED-Regler")
+check(all(o["t"] != "wled" for o in sh.out_list()), "WLED nicht vorhanden: kein WLED-Regler")
 check(len(sh.out_list()) != 1, "nur ein Ausgang: keine Liste (dann reicht der Ton-Licht-Versatz)")
 sh.cfg.set("wled_have", 1)
 
 # Befehl
 w = wled[0]
-sh.command({"out_delay": {"t": w, "ms": 87}})
-check(sh.out_delays == {w: 90}, "auf 10 ms gerundet und gemerkt")
-sh.command({"out_delay": {"t": w, "ms": 900}})
-check(sh.out_delays[w] == 300, "hoechstens 300 ms")
+sh.command({"out_delay": {"t": "wled", "ms": 87}})
+check(sh.out_delays == {"wled": 90}, "auf 10 ms gerundet und gemerkt")
+check(sh._target_delays() == {t: 4 for t in wled}, "gemeinsamer Wert gilt fuer jedes WLED, DMX bleibt 0")
+sh.command({"out_delay": {"t": w, "ms": 0}})
+check(sh._target_delays() == {t: 4 for t in wled[1:]}, "einzeln 0: nur dieses WLED weicht ab")
+sh.command({"out_delay": {"t": w, "ms": None}})
+check(sh._target_delays() == {t: 4 for t in wled}, "wie alle: wieder der gemeinsame Wert")
+sh.command({"out_delay": {"t": "wled", "ms": 900}})
+check(sh.out_delays["wled"] == 300, "hoechstens 300 ms")
+sh.command({"out_delay": {"t": w, "ms": 50}})
 try:
     sh.command({"out_delay": {"t": "1.2.3.4", "ms": 50}})
     bad = False
 except ValueError:
     bad = True
 check(bad or "1.2.3.4" not in sh.out_delays, "unbekannter Ausgang abgelehnt")
-sh.command({"out_delay": {"t": w, "ms": 0}})
-check(w not in sh.out_delays, "0 = Eintrag weg")
+sh.command({"out_delay": {"t": w, "ms": None}})
+sh.command({"out_delay": {"t": "wled", "ms": 0}})
+check(sh.out_delays == {}, "0 beim gemeinsamen = Eintrag weg")
 snap = sh.snapshot()
 check(snap["out_list"] and snap["sync_only"] == "", "Status zeigt Liste und Testpuls-Ziel")
 
@@ -88,9 +97,9 @@ class FakeOut:
 
 
 sh.output = FakeOut()
-sh.command({"out_delay": {"t": w, "ms": 100}})
+sh.command({"out_delay": {"t": "wled", "ms": 100}})
 sh.update(1000.0)
-check(sh.output.target_delay == {w: 4}, f"100 ms = 4 Bilder fuer diesen Ausgang ({sh.output.target_delay})")
+check(sh.output.target_delay == {t: 4 for t in wled}, f"100 ms = 4 Bilder fuer jedes WLED ({sh.output.target_delay})")
 sh.output = None
 
 # Testpuls nur auf einem Ausgang
@@ -101,6 +110,10 @@ sh.sync_t = 0.0
 sh._render_sync_test(0.01)
 frames = rig.render_all()
 check(frames[w] != dark[w] and frames[dmx_t] == dark[dmx_t], "Testpuls 'nur dieser': nur das WLED blitzt")
+sh.command({"sync_only": "wled"})
+sh._render_sync_test(0.01)
+fr = rig.render_all()
+check(all(fr[t] != dark[t] for t in wled) and fr[dmx_t] == dark[dmx_t], "nur WLED (alle): alle WLEDs blitzen, DMX dunkel")
 for t in wled:                                      # jedes WLED, auch Ambiente (Theke, Couchtisch), wenn genau es gewaehlt ist
     sh.command({"sync_only": t})
     sh._render_sync_test(0.01)
@@ -117,11 +130,11 @@ with tempfile.TemporaryDirectory() as d:
     sh.levels_path = os.path.join(d, "levels.json")
     sh._levels_save()
     saved = json.load(open(sh.levels_path))
-    check(saved.get("out_delays") == {w: 100}, "levels.json: out_delays")
+    check(saved.get("out_delays") == {"wled": 100}, "levels.json: out_delays")
     rig2, sh2 = build()
     sh2.levels_path = sh.levels_path
     sh2._levels_load()
-    check(sh2.out_delays == {w: 100}, "nach dem Neustart wieder da")
+    check(sh2.out_delays == {"wled": 100}, "nach dem Neustart wieder da")
 
 # Testpuls hart und 100 % (Wunsch von Markus): Gruppen-Regler zaehlen nicht, das Nanoleaf schaltet ohne Ueberblendung sofort
 rig3, sh3 = build()
@@ -166,7 +179,63 @@ ns.send(bytes(512))
 check(len(ns.sock.sent) == 2 and all(p[-1] == 0 for p in ns.sock.sent) and ns.sock.sent[0][-5:-2] == bytes([255] * 3),
       "Testpuls: Nanoleaf ein und aus sofort, ohne Ueberblendung, voll hell")
 
+# Pixel-Matrix: eigener Regler, Verzoegerung, Testpuls
+import wled_matrix  # noqa: E402
+
+rig4, sh4 = build()
+sh4.matrix = wled_matrix.Matrix.__new__(wled_matrix.Matrix)
+check(all(o["t"] != "matrix" for o in sh4.out_list()), "Matrix aus (pm_on): kein Regler")
+sh4.cfg.set("pm_on", 1)
+check(any(o["t"] == "matrix" and o["name"] == "Pixel-Matrix" for o in sh4.out_list()), "Matrix an: eigener Regler")
+sh4.command({"out_delay": {"t": "matrix", "ms": 50}})
+check(sh4._target_delays() == {}, "Matrix-Wert wirkt nicht auf die Art-Net-Ziele")
+
+
+class MSend:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, d):
+        self.sent.append(d)
+
+
+m = wled_matrix.Matrix.__new__(wled_matrix.Matrix)
+m._dq, m.sender = collections.deque(), MSend()
+for i in range(5):
+    m._send(bytes([i]), {"delay": 2})
+check([d[0] for d in m.sender.sent] == [0, 0, 0, 1, 2], f"Matrix: 2 Bilder spaeter ({[d[0] for d in m.sender.sent]})")
+m._send(bytes([9]), {"delay": 0})
+check(m.sender.sent[-1][0] == 9, "Matrix: ohne Verzoegerung sofort (wie bisher)")
+seen = {}
+
+
+class FakeMatrix:
+    def tick(self, s, cfg):
+        seen.update(s)
+
+
+sh4.matrix = FakeMatrix()
+sh4.cfg.set("light_delay_ms", 50)
+sh4.update(3000.0)
+check(seen.get("delay") == 4 and "sync" not in seen, f"Matrix: Licht-Verzoegerung 50 ms plus Ausgleich 50 ms = 4 Bilder ({seen.get('delay')})")
+sh4.command({"sync_test": True})
+sh4.update(3000.025)
+sh4.sync_t = sh4._t_now
+sh4.update(3000.05)
+check(seen.get("sync") is True, "Testpuls: Matrix blitzt mit")
+sh4.command({"sync_only": "matrix"})
+sh4.update(3000.075)
+check("sync" in seen, "Testpuls nur Matrix")
+sh4.command({"sync_only": wled[0]})
+seen.clear()
+sh4.update(3000.1)
+check("sync" not in seen, "Testpuls nur ein WLED: Matrix normal")
+sh4.override = "blackout"
+sh4.update(3000.125)
+check(seen.get("delay") == 0, "BLACKOUT: Matrix sofort")
+
 page = webpanel.make_page()
-check('id="odbox"' in page and "function drawOd" in page and "out_delay:{t:t,ms:v}" in page and "nur dieser" in page,
+check('id="odbox"' in page and "function drawOd" in page and "out_delay:{t:t,ms:v}" in page and "nur dieser" in page
+      and "einzeln einstellen" in page and "wie alle" in page,
       "Panel: Ausgleich je Ausgang im Bereich Ton und Licht abgleichen")
 finish("test_ausgleich_ausgang")

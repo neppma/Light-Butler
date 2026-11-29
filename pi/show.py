@@ -830,7 +830,7 @@ class Show:
             self.output.delay_frames = self._delay_frames()   # Licht-Verzoegerung plus Ton-Licht-Versatz plus
             self.output.delay_now = self.override == "blackout"
             self.output.hard = bool(self.sync_test)           # Testpuls: Nanoleaf ohne Ueberblendung, jede Aenderung sofort
-            self.output.target_delay = {t: int(round(ms / 25.0)) for t, ms in self.out_delays.items() if ms > 0}
+            self.output.target_delay = self._target_delays()
             self.output.notify()
         if self.matrix is not None:                            # Pixel-Matrix (wled_matrix.py): eigenes Ziel, liest nur den Zustand
             self._matrix_tick(now, dt, f, new_beats, new_kicks, new_hats, frozen)
@@ -1325,6 +1325,9 @@ class Show:
             s["song"] = {"title": rs["artist"] + " - " + rs["title"] + ("" if rs.get("done") else " (sucht)"), "radio": rs}   # Cover kommt nach
         if self.cfg["pm_lyrics"] > 0.5:
             s["lyric"] = self._matrix_lyric(now)
+        s["delay"] = 0 if self.override == "blackout" else self._delay_frames() + int(round(self.out_delays.get("matrix", 0) / 25.0))
+        if self.sync_test and self.override not in ("blackout", "allbright") and self.sync_only in ("", "matrix"):
+            s["sync"] = now - self.sync_t < self.SYNC_FLASH_S       # Testpuls: weiss, voll hell, hart (29.11.2026)
         try:
             self.matrix.tick(s, self.cfg)
         except Exception as e:                                  # noqa: BLE001  die Matrix darf die Show nie anhalten
@@ -1403,23 +1406,43 @@ class Show:
             print(f"Hinweis: levels.json nicht lesbar ({e}), Dimmer auf Startwerten")
 
     def out_list(self):
-        """Ausgaenge fuer den Ausgleich je Ausgang (29.11.2026): nur vorhandene (Einstellung *_have), mit Namen fuers Panel.
-        Gibt es nur einen, ist die Liste leer (dann reicht der Ton-Licht-Versatz)."""
-        out = []
+        """Ausgaenge fuer den Ausgleich je Ausgang (29.11.2026): nur vorhandene (Einstellung *_have, Matrix mit pm_on), mit Namen
+        fuers Panel. Alle WLEDs teilen sich einen Regler ("wled"), einzeln aufklappbar (subs, ms None = wie alle). Gibt es nur
+        einen Ausgang, ist die Liste leer (dann reicht der Ton-Licht-Versatz)."""
+        out, subs = [], []
         for t in self.rig.targets():
             if t == self.rig.target:
-                kind, name = "ola", "DMX-Kette"
+                if self.cfg["ola_have"] > 0.5 and any(not fx.target for fx in self.rig.fixtures):
+                    out.append({"t": t, "name": "DMX-Kette", "ms": self.out_delays.get(t, 0)})
             elif str(t).startswith("nanoleaf:"):
-                kind, name = "nano", "Nanoleaf"
-            else:
+                if self.cfg["nano_have"] > 0.5:
+                    out.append({"t": t, "name": "Nanoleaf", "ms": self.out_delays.get(t, 0)})
+            elif self.cfg["wled_have"] > 0.5:
                 names = [fx.name for fx in self.rig.fixtures if fx.target == t]
-                kind, name = "wled", ", ".join(names[:3]) or str(t)
-            if self.cfg[kind + "_have"] < 0.5:
-                continue
-            if kind == "ola" and not any(not fx.target for fx in self.rig.fixtures):
-                continue
-            out.append({"t": t, "name": name, "ms": self.out_delays.get(t, 0)})
+                subs.append({"t": t, "name": ", ".join(names[:3]) or str(t), "ms": self.out_delays.get(t)})
+        if subs:
+            out.insert(1 if out and out[0]["t"] == self.rig.target else 0,
+                       {"t": "wled", "name": "WLED (alle)" if len(subs) > 1 else "WLED " + subs[0]["name"],
+                        "ms": self.out_delays.get("wled", 0), "subs": subs if len(subs) > 1 else []})
+        if self.matrix is not None and self.cfg["pm_on"] > 0.5:
+            out.append({"t": "matrix", "name": "Pixel-Matrix", "ms": self.out_delays.get("matrix", 0)})
         return out if len(out) > 1 else []
+
+    def _out_keys(self):
+        """Gueltige Schluessel fuer out_delay und sync_only."""
+        L = self.out_list()
+        return {o["t"] for o in L} | {x["t"] for o in L for x in o.get("subs", [])}
+
+    def _target_delays(self):
+        """Ziel -> Bilder fuer Output._per_target: WLED-Ziel einzeln, sonst der gemeinsame WLED-Wert."""
+        d = self.out_delays
+        wg = d.get("wled", 0)
+        out = {}
+        for t in self.rig.targets():
+            ms = d.get(t, 0) if (t == self.rig.target or str(t).startswith("nanoleaf:")) else d.get(t, wg)
+            if ms > 0:
+                out[t] = int(round(ms / 25.0))
+        return out
 
     def _delay_frames(self):
         """Ausgabe so viele Licht-Bilder spaeter: Licht-Verzoegerung (25.11.2026) plus positiver Ton-Licht-Versatz (29.11.2026)."""
@@ -2451,17 +2474,22 @@ class Show:
                 self.levels_dirty_t = time.monotonic()
             if "out_delay" in d:                               # Ausgleich je Ausgang (29.11.2026): {t: Ziel, ms: 0..300}
                 t = str(d["out_delay"].get("t") or "")[:80]
-                if t not in {o["t"] for o in self.out_list()}:
+                if t not in self._out_keys():
                     raise ValueError("Ausgang unbekannt")
-                ms = int(max(0, min(OUT_DELAY_MAX, round(float(d["out_delay"].get("ms") or 0) / 10) * 10)))
-                if ms:
-                    self.out_delays[t] = ms
-                else:
+                raw = d["out_delay"].get("ms")
+                group = t in {o["t"] for o in self.out_list()}
+                if raw is None:                                # einzelnes WLED: wieder wie alle
                     self.out_delays.pop(t, None)
+                else:
+                    ms = int(max(0, min(OUT_DELAY_MAX, round(float(raw) / 10) * 10)))
+                    if ms or not group:                         # einzeln auch 0 merken (weicht dann vom gemeinsamen ab)
+                        self.out_delays[t] = ms
+                    else:
+                        self.out_delays.pop(t, None)
                 self.levels_dirty_t = time.monotonic()
             if "sync_only" in d:                               # Testpuls nur auf einem Ausgang ("" = alle)
                 t = str(d["sync_only"] or "")[:80]
-                if t and t not in {o["t"] for o in self.out_list()}:
+                if t and t not in self._out_keys():
                     raise ValueError("Ausgang unbekannt")
                 self.sync_only = t
             if "sync_test" in d:                               # Ton und Licht abgleichen: Testpuls an/aus (geht nach 10 min aus)
@@ -4670,7 +4698,9 @@ class Show:
             self.sync_test = False
         self._render_blackout()
         only = self.sync_only                               # nur ein Ausgang (Ausgleich je Ausgang einstellen)
-        ok = (lambda fx: (fx.target or self.rig.target) == only) if only else (lambda fx: True)
+        wl = {t for t in self.rig.targets() if t != self.rig.target and not str(t).startswith("nanoleaf:")}
+        sel = (wl if only == "wled" else {only}) if only else None
+        ok = (lambda fx: (fx.target or self.rig.target) in sel) if sel is not None else (lambda fx: True)
         flash = now - self.sync_t < self.SYNC_FLASH_S
         for fx in self.rig.fixtures:                        # Effektband (Preset-Modus): Solid weiss, Helligkeit blitzt (29.11.2026)
             if "preset" in fx.map and "dimmer" in fx.map and not fx.locked and ok(fx):
@@ -4680,7 +4710,7 @@ class Show:
             return
         if only:                                            # Ambiente-WLEDs (Theke, Couchtisch) blitzen nur, wenn genau ihr
             for fx in self.rgb_amb:                         # Ausgang gewaehlt ist: zum Einstellen des Ausgleichs
-                if fx.target and fx.target == only and not fx.locked:
+                if fx.target and fx.target in sel and not fx.locked:
                     for zi in range(len(fx.zones())):
                         self.paint(fx, zi, 1, 1, 1, w=1.0)
         self._full = True

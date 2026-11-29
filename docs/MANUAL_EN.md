@@ -608,7 +608,7 @@ If the light does not come exactly on the beat, match it under Settings → Soun
 
 The value applies to the audio input currently chosen. If you change the input (for example to Bluetooth), its own value applies. A new input starts at 0. Minus only works with an even beat, otherwise the light comes as heard. The test pulse switches itself off after 10 minutes.
 
-**Delay per output:** if you have several outputs (DMX chain, strips over Wi-Fi, Nanoleaf), the light over Wi-Fi often comes a little later. Below, each output that is present then has its own slider (0 to 300 ms). First let all outputs flash together with the test pulse, then give the faster ones as much delay as needed until all flash at the same time (the slowest stays at 0). With **only this one** just one output flashes. Then use the sound-light offset to put all of them on the kick together. Outputs set to “not present” have no slider.
+**Delay per output:** if you have several outputs (DMX chain, strips over Wi-Fi, Nanoleaf, pixel matrix), the light over Wi-Fi often comes a little later. Below, each output that is present then has its own slider (0 to 300 ms); all strips share one, with **set individually** a strip gets its own value when needed (**like all** takes it back). First let all outputs flash together with the test pulse, then give the faster ones as much delay as needed until all flash at the same time (the slowest stays at 0). With **only this one** just one output flashes. Then use the sound-light offset to put all of them on the kick together. Outputs set to “not present” have no slider.
 
 ### Test piece
 

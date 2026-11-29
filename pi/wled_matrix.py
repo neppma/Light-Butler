@@ -18,6 +18,7 @@ import base64
 import colorsys
 import ipaddress
 import json
+import collections
 import math
 import os
 import random
@@ -914,6 +915,7 @@ class Matrix:
         self.lyr = LyricOverlay()          # Liedtext im Refrain
         self.lock = threading.Lock()
         self.last = np.zeros((32, 32, 3), dtype=np.uint8)
+        self._dq = collections.deque()            # Verzoegerung der Matrix (Bilder, 29.11.2026)
         self.was_on = False
         self.pictures = None               # Lieferant der Bilder zum Lied (ShowManager.matrix_pictures, setzt das Panel)
         self.song_text = None              # Lieferant von Interpret, Titel, Album (ShowManager.matrix_song_text)
@@ -963,6 +965,13 @@ class Matrix:
         if (w, h) != (self.fx.w, self.fx.h):
             self.fx.resize(w, h)
         s["pattern"] = PATTERNS[int(cfg["pm_pattern"]) % len(PATTERNS)]
+        if "sync" in s:                                         # Testpuls (Ton und Licht abgleichen): weiss, voll hell, hart
+            data = bytes([255 if s["sync"] else 0]) * (w * h * 3)
+            with self.lock:
+                self.last = np.full((h, w, 3), 255 if s["sync"] else 0, np.uint8)
+            if on:
+                self._send(data, s)
+            return
         frame = self.fx.render(s)
         frame = self._pictures(s, cfg, frame, w, h)
         if cfg["pm_lyrics"] > 0.5 or self.lyr.alpha > 0.02:     # Liedtext (Refrain) ueber Effekt und Bilder
@@ -986,9 +995,23 @@ class Matrix:
         with self.lock:
             self.last = (np.clip(frame * bright, 0, 1) * 255 + 0.5).astype(np.uint8)
         if on:
-            if self.sender is None:
-                self.sender = DdpSender(self.host, self.port)
-            self.sender.send(to_bytes(frame, bright, cfg["pm_rot"], cfg["pm_serp"] > 0.5, cfg["pm_gamma"]))
+            self._send(to_bytes(frame, bright, cfg["pm_rot"], cfg["pm_serp"] > 0.5, cfg["pm_gamma"]), s)
+
+    def _send(self, data, s):
+        """Senden, um s["delay"] Bilder verzoegert (Licht-Verzoegerung, Ton-Licht-Versatz, Ausgleich der Matrix; 29.11.2026).
+        Ohne Verzoegerung sofort (wie bisher)."""
+        n = max(0, min(30, int(s.get("delay", 0) or 0)))
+        q = self._dq
+        if n == 0:
+            q.clear()
+        else:
+            q.append(data)
+            while len(q) > n + 1:
+                q.popleft()
+            data = q.popleft() if len(q) > n else q[0]
+        if self.sender is None:
+            self.sender = DdpSender(self.host, self.port)
+        self.sender.send(data)
 
     def _pictures(self, s, cfg, frame, w, h):
         """Bilder und Laufschrift zum Lied ueber den Effekt blenden (nicht beim Testbild, nicht bei BLACKOUT, FREEZE,

@@ -608,7 +608,7 @@ Kommt das Licht nicht genau auf dem Schlag, gleichst du es unter Einstellungen �
 
 Der Wert gilt für den gerade gewählten Audio-Eingang. Wechselst du den Eingang (zum Beispiel auf Bluetooth), gilt dessen eigener Wert. Ein neuer Eingang beginnt bei 0. Minus wirkt nur bei gleichmäßigem Takt, sonst kommt das Licht wie gehört. Der Testpuls geht nach 10 Minuten von selbst aus.
 
-**Ausgleich je Ausgang:** Hast du mehrere Ausgänge (DMX-Kette, Streifen über WLAN, Nanoleaf), kommt das Licht über WLAN oft etwas später. Darunter steht dann je vorhandenem Ausgang ein eigener Regler (0 bis 300 ms). Zuerst mit dem Testpuls alle Ausgänge zusammen blitzen lassen und den schnelleren so viel Verzögerung geben, bis alle gleichzeitig blitzen (der langsamste bleibt auf 0). Mit **nur dieser** blitzt nur ein Ausgang. Danach mit dem Ton-Licht-Versatz alle zusammen auf den Kick stellen. Ausgänge, die als „nicht vorhanden“ eingestellt sind, haben keinen Regler.
+**Ausgleich je Ausgang:** Hast du mehrere Ausgänge (DMX-Kette, Streifen über WLAN, Nanoleaf, Pixel-Matrix), kommt das Licht über WLAN oft etwas später. Darunter steht dann je vorhandenem Ausgang ein eigener Regler (0 bis 300 ms); alle Streifen teilen sich einen, mit **einzeln einstellen** bekommt ein Streifen bei Bedarf einen eigenen Wert (**wie alle** nimmt ihn zurück). Zuerst mit dem Testpuls alle Ausgänge zusammen blitzen lassen und den schnelleren so viel Verzögerung geben, bis alle gleichzeitig blitzen (der langsamste bleibt auf 0). Mit **nur dieser** blitzt nur ein Ausgang. Danach mit dem Ton-Licht-Versatz alle zusammen auf den Kick stellen. Ausgänge, die als „nicht vorhanden“ eingestellt sind, haben keinen Regler.
 
 ### Eichstück
 
