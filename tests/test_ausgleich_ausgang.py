@@ -228,6 +228,33 @@ got = {p: fr[kk.address - 1 + kk.map[p] - 1] for p in ("r", "g", "b", "w", "dimm
 check(all(v == 255 for v in got.values()), f"King Kong blitzt voll, auch mit Regler Bars auf 0 ({got})")
 check(all(fr[kk.address - 1 + kk.map[p] - 1] == 0 for p in ("laser_red", "laser_green")), "Laser bleiben aus")
 
+# TV (API): Regler erst, wenn /api/takt abgefragt wird; minus = frueher; Testpuls-Feld fuer das Dashboard
+rig7, sh7 = build()
+check(all(o["t"] != "tv" for o in sh7.out_list()), "ohne Abfrage: kein TV-Regler")
+t = 8000.0
+for i in range(600):                                   # 15 s Musik: Takt-Uhr stabil
+    sh7.update(t)
+    t += 0.025
+w0 = 1795500000.0
+sh7.takt_clock.b0, sh7.takt_clock.t0, sh7.takt_clock.bpm = 100.0, w0, 120.0
+a = sh7.takt(w0)
+tvrow = next((o for o in sh7.out_list() if o["t"] == "tv"), None)
+check(tvrow is not None and tvrow["lo"] == -300, "nach einer Abfrage: Regler TV (API), auch minus")
+sh7.command({"out_delay": {"t": "tv", "ms": -150}})
+check(sh7.out_delays["tv"] == -150, "minus wird gemerkt")
+b = sh7.takt(w0)
+check(abs((b["beat"] - a["beat"]) - 0.3) < 0.01 and b["zeit"] == a["zeit"],
+      f"minus 150 ms bei 120 BPM: Schlag 0,3 frueher gemeldet ({a['beat']} -> {b['beat']})")
+check(sh7._target_delays() == {} and sh7.output is None, "TV wirkt nicht auf Licht-Ausgaenge")
+check(b["testpuls"] is False, "Testpuls aus: testpuls false")
+sh7.command({"sync_test": True, "sync_only": "tv"})
+check(sh7.takt(w0)["testpuls"] is True, "Testpuls nur TV: Dashboard blitzt")
+sh7.command({"sync_only": ""})
+check(sh7.takt(w0)["testpuls"] is True, "Testpuls alle: auch das Dashboard")
+sh7.command({"sync_test": False})
+sh7.command({"out_delay": {"t": "tv", "ms": -900}})
+check(sh7.out_delays["tv"] == -300, "hoechstens 300 ms frueher")
+
 # Pixel-Matrix: eigener Regler, Verzoegerung, Testpuls
 import wled_matrix  # noqa: E402
 

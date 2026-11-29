@@ -160,6 +160,7 @@ GROUP_LABELS = [("bar", "Docooler"), ("wash", "Washes"), ("barlight", "PAR Barli
 
 
 OUT_DELAY_MAX = 300                                         # ms, Ausgleich je Ausgang (29.11.2026)
+TV_SEEN_S = 300.0                                           # so lange nach der letzten Abfrage von /api/takt gibt es den Regler TV
 
 class Show:
     def __init__(self, rig, src, master=1.0, strobe=False, gamma=2.2, base=0.10,
@@ -327,6 +328,7 @@ class Show:
             self.version_text = version.info()["text"]
         except Exception:                                   # noqa: BLE001  nur Anzeige
             self.version_text = ""
+        self.takt_polled = -1e9                             # letzte Abfrage von /api/takt (monotonic)
         self.out_delays = {}                                # Ausgleich je Ausgang in ms (29.11.2026), Ziel -> ms, in levels.json
         self.sync_only = ""                                 # Testpuls nur auf diesem Ausgang ("" = alle)
         self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
@@ -1401,7 +1403,7 @@ class Show:
             if isinstance(d.get("warn_hide"), list):           # Hinweise oben ausgeblendet
                 self.warn_hide = [str(x)[:80] for x in d["warn_hide"] if isinstance(x, str)][:60]
             if isinstance(d.get("out_delays"), dict):          # Ausgleich je Ausgang
-                self.out_delays = {str(k)[:80]: int(max(0, min(OUT_DELAY_MAX, round(float(v) / 10) * 10)))
+                self.out_delays = {str(k)[:80]: int(max(-OUT_DELAY_MAX if k == "tv" else 0, min(OUT_DELAY_MAX, round(float(v) / 10) * 10)))
                                    for k, v in list(d["out_delays"].items())[:20]}
             if isinstance(d.get("av_offsets"), dict):          # Ton-Licht-Versatz je Audio-Eingang
                 self.av_offsets = {str(k)[:80]: int(max(-300, min(300, round(float(v))))) for k, v in list(d["av_offsets"].items())[:20]}
@@ -1432,6 +1434,8 @@ class Show:
                         "ms": self.out_delays.get("wled", 0), "subs": subs if len(subs) > 1 else []})
         if self.matrix is not None and self.cfg["pm_on"] > 0.5:
             out.append({"t": "matrix", "name": "Pixel-Matrix", "ms": self.out_delays.get("matrix", 0)})
+        if time.monotonic() - self.takt_polled < TV_SEEN_S or self.out_delays.get("tv"):   # /api/takt wird genutzt (Fernseher)
+            out.append({"t": "tv", "name": "TV (API)", "ms": self.out_delays.get("tv", 0), "lo": -OUT_DELAY_MAX})
         return out if len(out) > 1 else []
 
     def _out_keys(self):
@@ -2488,7 +2492,7 @@ class Show:
                 if raw is None:                                # einzelnes WLED: wieder wie alle
                     self.out_delays.pop(t, None)
                 else:
-                    ms = int(max(0, min(OUT_DELAY_MAX, round(float(raw) / 10) * 10)))
+                    ms = int(max(-OUT_DELAY_MAX if t == "tv" else 0, min(OUT_DELAY_MAX, round(float(raw) / 10) * 10)))
                     if ms or not group:                         # einzeln auch 0 merken (weicht dann vom gemeinsamen ab)
                         self.out_delays[t] = ms
                     else:
@@ -3941,7 +3945,9 @@ class Show:
         f = self.f
         # spielt = Musik da, auch ohne Beat (Eichstueck 23.11.2026: Applaus und Melodie galten sonst als "spielt nicht")
         spielt = bool(f is not None and not f.silent and self.state != "idle" and self.override != "blackout")
-        b = clk.at(wall)
+        self.takt_polled = time.monotonic()              # jemand fragt ab: Regler "TV (API)" im Ausgleich je Ausgang (29.11.2026)
+        tv = self.out_delays.get("tv", 0) / 1000.0        # TV-Versatz: minus = der Fernseher zeigt den Schlag frueher
+        b = clk.at(wall - tv)
         d = {"version": 1, "aktiv": aktiv, "spielt": spielt, "bpm": round(clk.bpm if aktiv else float(live or 0.0), 2), "quantum": q,
              "beat": round(b if b is not None else float(self.step), 3), "zeit": round(wall * 1000.0, 1)}
         st = self._style_key()
@@ -3973,6 +3979,9 @@ class Show:
         d["tasten"] = dict(self.takt_keys)
         d["tastenSeit"] = dict(self.takt_keys_since)
         d["tastenZaehler"] = dict(self.takt_keys_n)
+        if sg is not None and sg["pos"] is not None and tv:
+            d["liedPosition"] = round(sg["pos"] - tv, 2)     # Liedtext am Fernseher ebenso verschoben
+        d["testpuls"] = bool(self.sync_test and self.override is None and self.sync_only in ("", "tv"))   # Dashboard: weiss auf jedem Schlag
         if self.blitz:                                     # Blitze pro Sekunde, genau wie das Licht blitzt (mit der Grenze ohne Erlaubnis)
             d["strobeHz"] = round(float(self._blitz_rate()), 2)
         if self.build_t0 is not None:                      # Stand der WOW!-Steigerung, derselbe Wert, mit dem das Licht rechnet
