@@ -61,7 +61,7 @@ check('path == "/about"' in open(os.path.join(PI, "webpanel.py"), encoding="utf-
 check("h_about" in webpanel.NAV_KEYS and "['about', '/about', 'h_about']" in open(os.path.join(PI, "static", "sm", "nav.js"), encoding="utf-8").read(),
       "Menue ☰: Ueber Light-Butler")
 check('<a class="seclink" href="/about"><span data-tx="h_about">' in page, "Einstellungen: Link ganz unten")
-check(re.match(r"^\d{4}-\d{2}-\d{2}$", webpanel.program_stand()) is not None, "Stand: Datum der Programme")
+check(re.match(r"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", webpanel.program_stand()) is not None, "Stand: Datum und Uhrzeit der Programme (29.11.2026)")
 
 for f in ("mac_zip", "win_zip", "pi_zip", "windows_zip", "windows_music_zip", "mac_full_zip"):
     z = zipfile.ZipFile(io.BytesIO(getattr(pakete, f)()))

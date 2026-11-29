@@ -1598,6 +1598,8 @@ def setup_library(fw, args, lib, pm):
             # liess den Abgleich nie starten, der Ordner aus den Einstellungen kam nie an)
             ms.sync(f"http://{args.send}:{getattr(args, 'pi_web', 8080)}/api/musik/conf")
             ms.on_converted = lambda src, dst: fw.folder is not None and setattr(fw.folder, "t", 0.0)   # neue MP3: Ordner gleich neu einlesen
+            ms.unreadable = lambda: list(getattr(fw.folder, "bad_files", None) or [])   # nicht lesbare MP3s (29.11.2026)
+            ms.unreadable_drop = lambda p: setattr(fw.folder, "bad_files", [x for x in fw.folder.bad_files if x != p]) if fw.folder else None
             ms.meta = fw.meta_for_path
             ms.on_tags = fw.tags_written                            # Tag geschrieben: Liste am Pi gleich mit den neuen Werten
             ms.status_info = fw.status                              # Statusanzeige: Tags lesen, Liste schicken

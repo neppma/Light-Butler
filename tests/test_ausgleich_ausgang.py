@@ -207,6 +207,27 @@ check(pres == {35}, f"Effektband: immer Solid weiss ({pres})")
 check(all(d == 255 for f, d in dims if f) and all(d == 0 for f, d in dims if not f),
       "Effektband: hell nur im Blitz, sonst dunkel (scharfe Kanten)")
 
+# King Kong (Fehlerbericht Markus 29.11.2026: blieb beim Freund schwarz): Farbe, Dimmer, Center-Beam, Bodenpunkte voll
+import yaml  # noqa: E402
+
+with open(os.path.join(os.path.dirname(dmx.__file__), "fixtures.yaml"), encoding="utf-8") as fh:
+    kcfg = yaml.safe_load(fh)
+kcfg["nanoleaf_file"] = ""
+kcfg["fixtures"].append({"name": "kk", "nr": 30, "label": "King Kong", "type": "kingkong_6arm", "address": 451, "group": "bars"})
+kpath = os.path.join(tempfile.mkdtemp(), "fixtures.yaml")
+yaml.safe_dump(kcfg, open(kpath, "w", encoding="utf-8"), allow_unicode=True)
+rig6, sh6 = build(config=kpath)
+sh6.glevel["bar"] = 0.0                               # Regler Bars ganz unten: der Testpuls blitzt trotzdem
+sh6.command({"sync_test": True})
+sh6.update(7000.0)
+sh6.sync_t = sh6._t_now
+sh6.update(7000.025)
+kk = rig6["kk"]
+fr = rig6.render_all()[rig6.target]
+got = {p: fr[kk.address - 1 + kk.map[p] - 1] for p in ("r", "g", "b", "w", "dimmer", "center_beam", "motif")}
+check(all(v == 255 for v in got.values()), f"King Kong blitzt voll, auch mit Regler Bars auf 0 ({got})")
+check(all(fr[kk.address - 1 + kk.map[p] - 1] == 0 for p in ("laser_red", "laser_green")), "Laser bleiben aus")
+
 # Pixel-Matrix: eigener Regler, Verzoegerung, Testpuls
 import wled_matrix  # noqa: E402
 

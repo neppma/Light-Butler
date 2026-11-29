@@ -48,6 +48,10 @@
     if (data.missing) $('imsg').innerHTML = 'Es gibt noch keinen Wartebereich: lege neben dem Musikordner einen Ordner <b>' + esc((data.dir || 'musik-import')) + '</b> an und kopiere die neuen Lieder hinein.';
     else $('imsg').textContent = (data.n ? 'Wartebereich: ' + data.dir : 'Der Wartebereich ' + data.dir + ' ist leer.') +
       (data.made && data.made.length ? ' Neu angelegt: ' + data.made.join(', ') + '.' : '');
+    if (data.fake && data.fake.length)                    // ".mp3", die keine ist (29.11.2026): mit richtiger Endung zum Umwandeln
+      $('imsg').innerHTML = esc($('imsg').textContent) + '<br><span class="bad">Keine echte MP3: ' +
+        data.fake.map(x => '„' + esc(x.file) + '“ ist ' + esc(x.kind)).join('; ') +
+        '. Mit der richtigen Endung nach „nicht MP3“ gelegt: dort umwandeln.</span>';
     draw();
   }
 
@@ -94,6 +98,7 @@
           '<button class="pb' + (playing === s.path ? ' on' : '') + '" data-p="' + fi + ':' + si + '" title="Vorhören">' + (playing === s.path && !audio.paused ? '❚❚' : '▶') + '</button> ' +
           '<button class="pb" data-t="' + fi + ':' + si + '" title="Tag bearbeiten">Tag</button></span></div></td>' +
           '<td><b>' + esc(s.artist || '?') + '</b> – ' + esc(s.title || s.file) + (s.grp ? '<span class="chip">' + esc(s.grp) + '</span>' : '') +
+          (s.unread ? ' <span class="chip warnchip" title="Die Musik-Datenbank nimmt diese Datei nicht auf: ' + esc(s.unread) + '. Mehr auf der Seite Beschädigte Dateien (Datenpflege).">⚠ nicht lesbar</span>' : '') +
           (s.badtag ? ' <span class="chip warnchip" title="Der Titel im Tag beginnt mit einer Tracknummer oder ist gleich dem Interpreten (oft der Albumname): erst mit „Tag“ den richtigen Titel eintragen, dann stimmen Abgleich und Ziel.">⚠ Tag prüfen</span>' : '') +
           '<div class="file">' + esc(s.file) + (s.album ? ' · ' + esc(s.album) : '') + (s.genre ? ' · ' + esc(s.genre) : '') + '</div>' + dup + riv + '</td>' +
           '<td class="num">' + mmss(s.dur) + '<div class="file">' + (s.kbps ? s.kbps + ' kbit/s' : '') + '</div></td>' +
@@ -253,6 +258,7 @@
       const r = await mac('/import', { op: 'sort' });
       const parts = Object.entries(r.moved || {}).map(([k, n]) => n + ' nach „' + k + '“');
       const msg = (parts.length ? 'Einsortiert: ' + parts.join(', ') + '.' : 'Nichts einsortiert.') +
+        (r.fake ? ' ' + r.fake + (r.fake === 1 ? ' Datei war' : ' Dateien waren') + ' keine echte MP3 (zum Beispiel M4A vom YouTube-Downloader): mit der richtigen Endung nach „nicht MP3“, dort umwandeln.' : '') +
         (r.removed ? ' ' + r.removed + ' leere' + (r.removed === 1 ? 'r Ordner' : ' Ordner') + ' gelöscht.' : '') +
         (r.left && r.left.length ? ' Nicht löschen ließ sich: ' + r.left.join('; ') + ' (beim nächsten Öffnen der Seite versucht sie es wieder).' : '') +
         (r.wait ? ' ' + r.wait + ' Datei' + (r.wait === 1 ? '' : 'en') + ' wurde' + (r.wait === 1 ? '' : 'n') + ' eben erst kopiert und bleibt noch liegen: in ein paar Sekunden noch einmal tippen.' : '') +

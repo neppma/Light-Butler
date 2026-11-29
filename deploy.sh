@@ -71,6 +71,7 @@ case "$1" in
       echo; echo "Trockenlauf: nichts wurde kopiert."
     else
       # Ausgabe der Tests aufheben: schlaegt einer fehl, steht hier, welcher (Fehlerbericht 11.11.2026: nur "fehlgeschlagen", ohne Namen)
+      python3 pi/version.py schreiben >/dev/null || true   # Stand (Datum, Kennung) fuer Einstellungen und Ueber (29.11.2026)
       TESTLOG="${TMPDIR:-/tmp}/lightbutler-tests.log"
       echo "Tests laufen ..."
       if bash tests/run_all.sh >"$TESTLOG" 2>&1; then

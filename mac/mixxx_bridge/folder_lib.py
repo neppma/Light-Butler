@@ -55,22 +55,127 @@ def _frame(h):
     return size, sr, br, v1, (h[3] >> 6) == 3
 
 
+SEARCH_MAX = 1024 * 1024               # so weit hinter dem ID3-Kopf wird das erste Tonbild gesucht (29.11.2026: vorher 64 KB;
+                                       # Dateien mit Muell oder einem zweiten Tag davor fehlten in der Liste)
+
+
+def first_frame(f, start, limit=SEARCH_MAX, chunk=64 * 1024):
+    """Abstand des ersten echten MPEG-Bilds (Layer III, das naechste Bild passt dazu) ab start, None = keines in limit Bytes.
+    Liest in Stuecken zu 64 KB (fast jede Datei: nur das erste), weiter nur bei Bedarf."""
+    f.seek(start)
+    buf = f.read(chunk)
+    eof = len(buf) < chunk
+    i = 0
+    while True:
+        j = buf.find(b"\xff", i)
+        if j > limit:
+            return None
+        need = j < 0 or j + 4 > len(buf)
+        fr = None if need else _frame(buf[j:j + 4])
+        if fr and j + fr[0] + 4 > len(buf):
+            need = True                                            # das naechste Bild liegt noch hinter dem Puffer
+        if need:
+            if eof or len(buf) > limit + chunk:
+                if j < 0 or not fr:
+                    return None
+            else:
+                more = f.read(chunk)
+                buf += more
+                eof = len(more) < chunk
+                i = max(i, len(buf) - len(more) - 4) if j < 0 else i
+                continue
+        if fr:
+            nxt = buf[j + fr[0]:j + fr[0] + 4]                     # das naechste Bild muss passen (kein Zufallstreffer in Daten)
+            if len(nxt) < 4 or _frame(nxt):
+                return j
+        i = j + 1
+
+
+KINDS = {"mp3": "MP3", "m4a": "M4A/AAC (MP4)", "webm": "WebM/Matroska", "ogg": "Ogg (Opus/Vorbis)", "wav": "WAV", "flac": "FLAC",
+         "aac": "AAC (roh)", "aiff": "AIFF", "html": "Webseite (HTML), keine Musik", "empty": "leer", "unknown": "unbekannt"}
+EXT_OF = {"m4a": ".m4a", "webm": ".webm", "ogg": ".ogg", "wav": ".wav", "flac": ".flac", "aac": ".aac", "aiff": ".aiff"}
+
+
+def sniff(path):
+    """Was steckt wirklich in der Datei? (Wunsch von Markus 29.11.2026: eine ".mp3" vom YouTube-Downloader war keine MP3 und fehlte
+    ohne Hinweis.) {kind, label, hex (erste 16 Bytes), text (lesbar), frame_at (MP3: Abstand des ersten Tonbilds nach dem Tag),
+    why (Grund auf Deutsch, leer = lesbare MP3)}."""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        head = f.read(64)
+        start = 0
+        if head[:3] == b"ID3" and len(head) >= 10:
+            start = 10 + it._syncsafe(head[6:10]) + (10 if head[5] & 0x10 else 0)
+        at = first_frame(f, start) if size else None
+        if start:                                            # hinter dem Tag: was kommt dort?
+            f.seek(start)
+            body = f.read(64)
+        else:
+            body = head
+    b16 = head[:16]
+    out = {"hex": " ".join(f"{c:02X}" for c in b16), "text": "".join(chr(c) if 32 <= c < 127 else "." for c in b16),
+           "size": size, "frame_at": at, "tag": start}
+    probe = body if start else head
+    if not size:
+        kind = "empty"
+    elif probe[4:8] == b"ftyp":
+        kind = "m4a"
+    elif probe[:4] == b"OggS":
+        kind = "ogg"
+    elif probe[:4] == b"\x1aE\xdf\xa3":
+        kind = "webm"
+    elif probe[:4] == b"RIFF" and probe[8:12] == b"WAVE":
+        kind = "wav"
+    elif probe[:4] == b"fLaC":
+        kind = "flac"
+    elif probe[:4] == b"FORM" and probe[8:12] in (b"AIFF", b"AIFC"):
+        kind = "aiff"
+    elif probe[:2] in (b"\xff\xf1", b"\xff\xf9"):
+        kind = "aac"
+    elif probe.lstrip()[:1] == b"<":
+        kind = "html"
+    elif at is not None:
+        kind = "mp3"
+    else:
+        kind = "unknown"
+    out["kind"], out["label"] = kind, KINDS[kind]
+    if kind == "mp3":
+        out["why"] = "" if at is not None else "kein Tonbild gefunden"
+        if at:
+            out["note"] = f"Tonbild erst nach {at} Bytes (Muell oder zweiter Tag davor)"
+    elif kind in EXT_OF:
+        out["why"] = f"keine echte MP3, sondern {KINDS[kind]}: umwandeln"
+    elif kind == "unknown":
+        out["why"] = "kein MP3-Tonbild in den ersten 1 MB (beschaedigt oder unbekanntes Format)"
+    else:
+        out["why"] = KINDS[kind]
+    return out
+
+
+def unreadable_report(paths, limit=300):
+    """Seite Beschaedigte Dateien (29.11.2026): je MP3 ohne Tonbild, was wirklich drin steckt (sniff) und was zu tun ist."""
+    out = []
+    for p in list(paths)[:limit]:
+        try:
+            x = sniff(_pf.io(p))
+        except OSError as e:
+            x = {"kind": "unknown", "label": KINDS["unknown"], "why": f"nicht lesbar ({e.strerror or e})", "hex": "", "text": "", "size": 0}
+        x["path"] = p
+        x["real_ext"] = EXT_OF.get(x["kind"], "")
+        out.append(x)
+    return out
+
+
 def mp3_length(f, start, end):
     """(Laenge in s, Bitrate kbit/s) einer MP3 ab dem Ende des ID3-Kopfs. Mit Xing/Info- oder VBRI-Kopf genau, sonst aus
     Dateigroesse und Bitrate (konstante Bitrate). (0.0, 0) = kein MPEG-Bild gefunden."""
-    f.seek(start)
+    off = first_frame(f, start)
+    if off is None:
+        return 0.0, 0
+    f.seek(start + off)
     buf = f.read(64 * 1024)
+    fr = _frame(buf[:4])
     i = 0
-    while True:
-        i = buf.find(b"\xff", i)
-        if i < 0 or i + 4 > len(buf):
-            return 0.0, 0
-        fr = _frame(buf[i:i + 4])
-        if fr:
-            nxt = buf[i + fr[0]:i + fr[0] + 4]                     # das naechste Bild muss passen (kein Zufallstreffer in Daten)
-            if len(nxt) < 4 or _frame(nxt):
-                break
-        i += 1
     size, sr, br, v1, mono = fr
     spf = 1152 if v1 else 576
     side = (17 if mono else 32) if v1 else (9 if mono else 17)
@@ -80,7 +185,7 @@ def mp3_length(f, start, end):
         frames = int.from_bytes(buf[x + 8:x + 12], "big")
     elif buf[i + 36:i + 40] == b"VBRI":
         frames = int.from_bytes(buf[i + 50:i + 54], "big")
-    audio = max(0, end - (start + i))
+    audio = max(0, end - (start + off))
     if frames > 0:
         dur = frames * spf / float(sr)
         return round(dur, 3), int(round(audio * 8 / dur / 1000.0)) if dur > 0 else br
@@ -198,6 +303,7 @@ class FolderLib:
     def __init__(self, base=DATA_DIR, log=None, key_id_from_text=None):
         self.base, self.log = base, log or (lambda t: None)
         self.kid_of = key_id_from_text or (lambda t: 0)
+        self.bad_files = []                     # MP3s, die nicht in die Liste kamen (kein Tonbild), fuer die Seite Beschaedigte Dateien
         self.cache_path = os.path.join(base, CACHE_FILE)
         self.songs, self.ver, self.root, self.t, self.thread = [], 0, None, 0.0, None
         self.progress, self.done_t, self.n_files = (0, 0), 0.0, 0   # fuer die Statusanzeige der Musik-Datenbank
@@ -238,7 +344,7 @@ class FolderLib:
                 return                                          # die Liste wartete 10 Minuten, Vorhoeren ging so lange nicht
             t0 = time.time()
             files = walk_mp3(root)
-            songs, cache, opened, bad, ftags, changed = [], {}, 0, 0, {}, []
+            songs, cache, opened, bad, ftags, changed, bad_files = [], {}, 0, 0, {}, [], []
             self.progress = (0, len(files))
             import stick_hold
             for k, p in enumerate(files):
@@ -285,6 +391,7 @@ class FolderLib:
                     continue
                 if not info or not info.get("duration"):
                     bad += 1
+                    bad_files.append(unicodedata.normalize("NFC", p))   # Seite Beschaedigte Dateien: nicht lesbar (29.11.2026)
                     continue
                 try:
                     rec = song_record(p, info, self.kid_of)
@@ -297,6 +404,7 @@ class FolderLib:
             self.cache = cache
             self._save()
             self.songs, self.file_tags, self.scan_t = songs, ftags, t0
+            self.bad_files = bad_files
             self.progress, self.done_t, self.n_files = (len(files), len(files)), time.time(), len(files)
             self.ver += 1
             if changed and self.on_changed is not None:

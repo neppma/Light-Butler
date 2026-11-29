@@ -16,6 +16,9 @@
  .pb { min-width: 30px; min-height: 28px; padding: 0 6px; font-size: 12px; border-radius: 6px; } .pb.on { background: var(--acc); border-color: var(--acc); color: #fff; }
  #msg { min-height: 18px; margin: 6px 0; font-size: 13px; } .ok { color: #8fe0a5; } .bad { color: #ff6b6b; }
  .empty { color: var(--dim); font-size: 13px; padding: 10px 0; }
+ .hex { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; color: #b9c3d6; background: #1b2130; padding: 3px 6px; border-radius: 5px; margin-top: 3px; overflow-wrap: anywhere; }
+ .kind { display: inline-block; padding: 1px 7px; border-radius: 9px; background: #3a3020; color: #ffd38a; font-size: 11.5px; margin-left: 4px; }
+ h2.sec { font-size: 16px; margin: 22px 0 4px; }
  [hidden] { display: none !important; }
 </style></head>
 <body class="defekt">
@@ -24,6 +27,10 @@
 <div class="bar"><button id="ball" class="primary" disabled>Alle MP3s reparieren</button><span id="st"></span></div>
 <div id="msg"></div>
 <div id="list" class="empty">Lade …</div>
+<h2 class="sec">Nicht in der Musik-Datenbank</h2>
+<p class="dim">MP3-Dateien im Musikordner, in denen der Light-Butler keinen Ton findet: sie fehlen deshalb in der Musik-Datenbank. Oft ist es gar keine MP3, nur die Endung stimmt nicht (YouTube-Downloader speichern M4A oder WebM als „.mp3“). Darunter je Datei das echte Format und die ersten Bytes der Datei (links als Hex-Werte, rechts als Text). <b>Zum Umwandeln</b> legt sie mit der richtigen Endung in den Import-Ordner „nicht MP3“; dort in MP3 umwandeln.</p>
+<div id="ust" class="dim"></div>
+<div id="ulist" class="empty">Lade …</div>
 <div id="toast"></div>
 <script src="/static/sm/core.js"></script>
 <script src="/static/sm/tagedit.js"></script>

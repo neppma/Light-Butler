@@ -4,7 +4,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const esc = SM.esc;
-  let music = '', D = { items: [] }, timer = 0, playing = '';
+  let music = '', D = { items: [] }, U = { items: [] }, timer = 0, playing = '';
   const audio = new Audio();
   const bar = SM.playBar(audio, { onclose: () => { audio.pause(); playing = ''; drawPlay(); } });
   const name = p => String(p).split(/[\\/]/).pop();
@@ -18,7 +18,9 @@
       if (!music) throw new Error('Musik-Rechner nicht erreichbar (läuft der Helfer?)');
       D = await (await fetch(music + '/defekt')).json();
     } catch (e) { $('list').className = 'empty'; $('list').textContent = e.message; return; }
+    try { U = await (await fetch(music + '/unlesbar')).json(); } catch (e) { U = { state: 'err', items: [], error: e.message }; }
     draw();
+    drawU();
     const busy = D.state === 'busy' || (D.job && D.job.state === 'run');
     timer = setTimeout(load, busy ? 3000 : 30000);
   }
@@ -46,6 +48,34 @@
       (D.state === 'ok' ? 'Keine beschädigten Dateien gefunden.' : 'Noch nichts gefunden.');
     drawPlay();
   }
+  // Nicht in der Musik-Datenbank (29.11.2026, Wunsch von Markus): echtes Format und erste Bytes, statt PowerShell
+  function drawU() {
+    const it = U.items || [];
+    $('ust').textContent = U.state === 'off' ? 'Am Musik-Rechner noch nicht eingerichtet (Helfer oder Mixxx-App neu installieren).'
+      : U.state === 'err' ? 'Musik-Rechner nicht erreichbar.' : it.length ? it.length + (it.length === 1 ? ' Datei' : ' Dateien') + (U.n > it.length ? ' (von ' + U.n + ')' : '') : '';
+    $('ulist').className = it.length ? '' : 'empty';
+    $('ulist').innerHTML = it.map((x, i) => '<div class="it">' +
+      '<span></span><span></span>' +
+      '<div><div class="t">' + esc(name(x.path)) + '<span class="kind">' + esc(x.label || '') + '</span></div><div class="f">' + esc(dir(x.path)) + '</div>' +
+      '<div class="w">' + esc(x.why || x.note || '') + (x.size ? ' · ' + (x.size / 1048576).toFixed(1) + ' MB' : '') + '</div>' +
+      (x.hex ? '<div class="hex" title="Die ersten 16 Bytes der Datei: so erkennt man das echte Format (ID3 oder FF FB = MP3, ftyp = M4A, OggS = Ogg, 1A 45 DF A3 = WebM, RIFF = WAV)">' + esc(x.hex) + '  │  ' + esc(x.text) + '</div>' : '') + '</div>' +
+      '<div class="acts">' + (x.real_ext ? '<button data-uimp="' + i + '" title="Mit der Endung ' + esc(x.real_ext) + ' in den Import-Ordner „nicht MP3“ legen, dort umwandeln">Zum Umwandeln</button>' : '') +
+      '<button data-utrash="' + i + '" title="In den Papierkorb des Musik-Rechners (mit Rückfrage)">🗑</button></div></div>').join('') ||
+      (U.state === 'ok' ? 'Keine. Alle MP3s im Musikordner sind lesbar.' : 'Noch nichts.');
+  }
+  $('ulist').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const it = U.items || [];
+    const x = it[+(b.dataset.uimp ?? b.dataset.utrash)]; if (!x) return;
+    const op = b.dataset.uimp != null ? 'import' : 'trash';
+    if (op === 'trash' && !await SM.ask('„' + name(x.path) + '“ in den Papierkorb des Musik-Rechners legen? ' + SM.trashWhere(), undefined, 'In den Papierkorb')) return;
+    try {
+      const r = await fetch(music + '/unlesbar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, path: x.path }) });
+      const d = await r.json(); if (!r.ok || d.error) throw new Error(d.error || r.statusText);
+      msg(op === 'import' ? 'Im Import-Ordner „nicht MP3“: ' + name(d.path) + '. Dort umwandeln (Musik → Import).' : 'In den Papierkorb gelegt: ' + name(x.path), 'ok');
+      load();
+    } catch (err) { msg((op === 'import' ? 'Verschieben: ' : 'Papierkorb: ') + err.message, 'bad'); }
+  });
   function drawPlay() {
     document.querySelectorAll('#list button[data-play]').forEach(b => { const on = b.dataset.play === playing && !audio.paused; b.classList.toggle('on', on); b.textContent = on ? '❚❚' : '▶'; });
   }

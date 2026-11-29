@@ -322,6 +322,11 @@ class Show:
         self.dc_mask, self.dc_vega = None, 1.0
         self._dc_rng = random.Random(7)                      # eigener Zufall: die uebrige Show bleibt unberuehrt
         self.beam_used = False                              # Beam hat Kanaele gesetzt, die beim Zurueck wiederhergestellt werden
+        try:                                                # Stand des Programms (Datum, Uhrzeit, Kennung) fuer die Einstellungen
+            import version
+            self.version_text = version.info()["text"]
+        except Exception:                                   # noqa: BLE001  nur Anzeige
+            self.version_text = ""
         self.out_delays = {}                                # Ausgleich je Ausgang in ms (29.11.2026), Ziel -> ms, in levels.json
         self.sync_only = ""                                 # Testpuls nur auf diesem Ausgang ("" = alle)
         self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
@@ -2194,7 +2199,8 @@ class Show:
         tier = self._fx_tier(fx, tier)                            # Temperament: lively hebt die Stufe fuer dieses Geraet
         drop = self.state == "drop"
         # Center-Beam (am Geraet geprueft 28.11.2026): Kanal 16 Helligkeit, Kanal 3 Drehung (0 bis 10 steht, ab 11 dreht er)
-        parts = fx.name in self.scene_parts                       # Licht-Mix ueber die Teile (scenes.py): die Szene setzt sie
+        parts = (fx.name in self.scene_parts                      # Licht-Mix ueber die Teile (scenes.py): die Szene setzt sie;
+                 or self.sync_test)                               # Testpuls: der setzt Center-Beam und Ringe selbst (29.11.2026)
         if "center_beam" in fx.map and not parts:
             lvl = 0 if (idle or stop) else (255 if drop else (90, 150, 210, 255)[tier])
             fx.set("center_beam", int(lvl * self.master))
@@ -3684,7 +3690,7 @@ class Show:
                 "beat_bpm": round(self._bpm_show(), 2),
                 "beat_clear": round(float(getattr(self.src, "beat_clarity", -1.0)), 2), "bpm_unsure": self.bpm_unsure,
                 "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "warn_hide": self.warn_hide, "av_offset_ms": round(self.cfg["av_offset_ms"]),
-                "av_input": self._av_key or "", "av_offsets": self.av_offsets,
+                "av_input": self._av_key or "", "av_offsets": self.av_offsets, "version": self.version_text,
                 "out_list": self.out_list(), "sync_only": self.sync_only,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
@@ -4727,6 +4733,11 @@ class Show:
                 if ok(fx):
                     fx.set("dimmer", 255)
                     fx.set("shutter", 255)
+            for fx in self.rig.fixtures:                    # King Kong: Center-Beam und Bodenpunkte blitzen mit (29.11.2026)
+                if ok(fx) and not fx.locked:
+                    for p in ("center_beam", "motif"):
+                        if p in fx.map:
+                            fx.set(p, 255)
         finally:
             self._full = False
 

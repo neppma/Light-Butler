@@ -29,7 +29,7 @@ CAT_SAME, CAT_LEN, CAT_COVER, CAT_NEW, CAT_OTHER = ("gibt es schon", "gibt es sc
 CATS = (CAT_NEW, CAT_SAME, CAT_LEN, CAT_COVER)       # nur diese vier sind Reiter der Import-Seite (11.11.2026)
 KEEP_DIRS = CATS + (CAT_OTHER,)                    # alle anderen Ordner in musik-import (etwa "Archiv") werden einsortiert
 JUNK = (".DS_Store", "Thumbs.db", "desktop.ini")   # zaehlen nicht: ein Ordner nur mit diesen gilt als leer
-OTHER_AUDIO = (".m4a", ".mp4", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".wma", ".opus")
+OTHER_AUDIO = (".m4a", ".mp4", ".aac", ".wav", ".flac", ".aif", ".aiff", ".ogg", ".wma", ".opus", ".webm")
 DUR_SAME_S = 4.0                                   # gleiche Fassung: Laenge hoechstens so weit anders
 MAX_RIVALS = 6                                     # so viele Lieder mit gleichem Titel (anderer Interpret) zeigt die Import-Seite
 FRESH_S = 15.0                                     # eben erst geschrieben (wird vielleicht noch kopiert): diesmal liegen lassen
@@ -245,6 +245,33 @@ def loose_files(root):
                    and os.path.isfile(os.path.join(base, f))), key=str.casefold)
 
 
+def fake_mp3(p):
+    """Echte Endung, wenn eine ".mp3" in Wahrheit M4A, WebM, Ogg, WAV, FLAC ... ist, sonst "" (Wunsch von Markus 29.11.2026)."""
+    import folder_lib
+    try:
+        return folder_lib.EXT_OF.get(folder_lib.sniff(p)["kind"], "")
+    except OSError:
+        return ""
+
+
+def fake_to_import(root, p):
+    """Eine ".mp3", die keine ist, mit der echten Endung in den Import-Ordner "nicht MP3" legen (dort umwandeln). Neuer Pfad."""
+    import folder_lib
+    import stick_hold
+    if stick_hold.held():
+        raise ValueError("Der Stick ist ausgeworfen")
+    real = folder_lib.EXT_OF.get(folder_lib.sniff(p)["kind"], "")
+    if not real:
+        raise ValueError("Das ist keine andere Musik-Datei, umwandeln geht nicht")
+    od = other_dir(root)
+    if not od:
+        raise ValueError("Wartebereich musik-import nicht gefunden")
+    os.makedirs(od, exist_ok=True)
+    dst = free_target(os.path.join(od, os.path.splitext(os.path.basename(p))[0] + real))
+    fc.rename_any(p, dst)
+    return dst
+
+
 def sort_loose(root, songs=None, read=None, now=None, log=None):
     """Lose Dateien im Wartebereich und alle Dateien aus fremden Ordnern (etwa "Archiv", auch Unterordner; 11.11.2026) mit der
     Bibliothek abgleichen und in die Ordner der Kategorien verschieben (nie ueberschreiben: " (2)"). Eben erst geschriebene
@@ -272,7 +299,12 @@ def sort_loose(root, songs=None, read=None, now=None, log=None):
             if now - os.path.getmtime(p) < FRESH_S:
                 res["wait"] += 1
                 continue
-            if not f.lower().endswith(AUDIO):
+            fake = fake_mp3(p) if f.lower().endswith(AUDIO) else ""
+            if fake:                                              # ".mp3", die keine ist (YouTube-Downloader, 29.11.2026): mit der
+                f = os.path.splitext(f)[0] + fake                 # echten Endung zum Umwandeln nach "andere Formate"
+                cat = CAT_OTHER
+                res["fake"] = res.get("fake", 0) + 1
+            elif not f.lower().endswith(AUDIO):
                 cat = CAT_OTHER
             else:
                 try:
@@ -295,7 +327,8 @@ def sort_loose(root, songs=None, read=None, now=None, log=None):
     res["removed"], left = clean_foreign(root)
     res["left"] = [f"{_relpath(d, base)}: {why}" for d, why in left[:5]]
     if res["moved"]:
-        log("Import einsortiert: " + ", ".join(f"{n} {k}" for k, n in res["moved"].items()))
+        log("Import einsortiert: " + ", ".join(f"{n} {k}" for k, n in res["moved"].items())
+            + (f" ({res['fake']} keine echte MP3: mit richtiger Endung zum Umwandeln)" if res.get("fake") else ""))
     return res
 
 
@@ -350,6 +383,25 @@ def scan(root, songs=None, top="U-MUSIK", read=None):
                 info = read(p) or {}
             except (OSError, ValueError, IndexError):
                 info = {}
+            unread = ""
+            if not float(info.get("duration") or 0):          # kein Tonbild (29.11.2026, Datei vom YouTube-Downloader): was ist es?
+                import folder_lib
+                try:
+                    sn = folder_lib.sniff(p)
+                except OSError:
+                    sn = {"kind": "unknown", "why": "nicht lesbar"}
+                real = folder_lib.EXT_OF.get(sn["kind"], "")
+                if real:                                       # keine echte MP3: mit richtiger Endung nach "andere Formate"
+                    try:
+                        od = os.path.join(base, CAT_OTHER)
+                        os.makedirs(od, exist_ok=True)
+                        fc.rename_any(p, free_target(os.path.join(od, os.path.splitext(f)[0] + real)))
+                        out.setdefault("fake", []).append({"file": unicodedata.normalize("NFC", f), "kind": sn.get("label", "")})
+                        continue
+                    except OSError as e:
+                        unread = f"{sn['why']} (verschieben ging nicht: {e.strerror or e})"
+                else:
+                    unread = sn.get("why") or "nicht lesbar"
             try:
                 grp = tag_edit.read_tags(p)["fields"].get("grouping", "")
             except Exception:                                  # noqa: BLE001  Tag unlesbar: Gruppe leer
@@ -365,7 +417,7 @@ def scan(root, songs=None, top="U-MUSIK", read=None):
             rec = {"path": unicodedata.normalize("NFC", p), "folder": cat,
                    "file": unicodedata.normalize("NFC", f), "artist": a, "title": t, "album": info.get("album") or "", "genre": info.get("genre") or "",
                    "grp": grp, "dur": round(dur), "kbps": int(info.get("bitrate") or 0), "size": os.path.getsize(p),
-                   "target": suggest(a, t, top, adirs), "dup": dup, "badtag": bad_tag(a, t)}
+                   "target": suggest(a, t, top, adirs), "dup": dup, "badtag": bad_tag(a, t), "unread": unread}
             rec["exists"] = os.path.exists(os.path.join(root, rec["target"]))
             ke = kres.get(p) if kres else None
             if ke and ke.get("dur"):                          # echte Laenge aus der Klang-Pruefung (VBR ohne Kopf: Schaetzung falsch)

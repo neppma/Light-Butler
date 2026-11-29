@@ -43,7 +43,7 @@
       extra: () => V.check && V.check.state === 'ready' && V.check.n.namen ? { n: V.check.n.namen, txt: ' Dateinamen offen', href: '/musik/pruefen?t=namen' } : null },
     { id: 'empty', t: 'Leere Ordner', d: 'Ordner ohne Musik (auch in keinem Unterordner): in den Papierkorb', href: '/musik/pruefen?t=leer',
       n: () => V.check && V.check.state === 'ready' && V.check.n.leer != null ? V.check.n.leer : null, wait: 'noch nicht geprüft' },
-    { id: 'defekt', t: 'Beschädigte Dateien', d: 'Dateien, die macOS und damit Mixxx am Mac nicht öffnen kann („konnte nicht geladen werden“): MP3s ohne Neukodieren reparieren, Tags und Cover bleiben', href: '/musik/defekt',
+    { id: 'defekt', t: 'Beschädigte Dateien', d: 'Dateien, die macOS und damit Mixxx am Mac nicht öffnen kann („konnte nicht geladen werden“): MP3s ohne Neukodieren reparieren, Tags und Cover bleiben. Dazu MP3s, die nicht in die Musik-Datenbank kommen (oft keine echte MP3), mit echtem Format', href: '/musik/defekt',
       n: () => V.defekt, wait: 'wird geprüft' },
     { id: 'folders', t: 'Ordner umbenennen', d: 'Ordner umbenennen oder verschieben (etwa eine CD aus „Disc 2“ an die richtige Stelle), Mixxx übernimmt die neuen Pfade', href: '/musik/ordner', tool: true },
     { id: 'merge', t: 'Ordner auflösen', d: 'Einen Oberordner (zum Beispiel OLDIES) in einen anderen (U-MUSIK) einsortieren, nach Interpret; der Ordnername kommt in die Gruppe, Mixxx behält Hotcues und Playlists', href: '/musik/aufloesen', tool: true },
@@ -110,6 +110,10 @@
       try { const fm = await getJSON('/api/sm/missing'); V.fehlt = (fm.items || []).length; } catch (e) { V.fehlt = null; }   // Fehlt mir (14.11.2026)
       const df = await mac('/defekt?count=1');
       V.defekt = df && typeof df.n === 'number' && df.state !== 'off' && (df.state === 'ok' || df.n) ? df.n : null;   // beschaedigte Dateien (14.11.2026)
+      try {                                                 // dazu MP3s, die nicht in die Musik-Datenbank kamen (29.11.2026)
+        const un = await mac('/unlesbar');
+        if (un && typeof un.n === 'number' && un.state === 'ok') V.defekt = (V.defekt || 0) + un.n;
+      } catch (e) { /* aeltere Helfer kennen /unlesbar nicht */ }
       const lo = await mac('/lose?count=1');
       V.lose = lo && typeof lo.n === 'number' ? lo.n : null;   // lose Album-Lieder (14.11.2026)
       V.imp = im && typeof im.n === 'number' ? im.n : null;   // Lieder im Wartebereich musik-import (10.11.2026)

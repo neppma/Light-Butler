@@ -377,7 +377,7 @@ Der Knopf **🧹 Datenpflege** in der Musik-Datenbank zeigt ein Rezept zum Aufr�
 - **Dateinamen:** Lieder, deren Dateiname nicht zu den Tags passt, mit Vorschlag „Interpret - Titel“ zum Umbenennen.
 - **Energie eintragen:** schreibt die geschätzte Energiestufe in MP3s ohne Stufe.
 - **Genres:** zählt alle Genres, schlägt Zusammenlegungen vor und schreibt nur das Genre-Feld. Der Licht-Stil geht mit.
-- **Beschädigte Dateien:** Dateien, die sich nicht abspielen lassen. MP3s lassen sich oft **reparieren**, das Original kommt in den Papierkorb.
+- **Beschädigte Dateien:** Dateien, die sich nicht abspielen lassen. MP3s lassen sich oft **reparieren**, das Original kommt in den Papierkorb. Darunter stehen MP3s, die nicht in die Musik-Datenbank kommen, mit ihrem echten Format und den ersten Bytes der Datei: oft ist es gar keine MP3 (YouTube-Downloader speichern M4A oder WebM als „.mp3“). **Zum Umwandeln** legt sie mit der richtigen Endung in den Import, dort wird sie zur MP3. Der Import erkennt solche Dateien auch selbst.
   - Fehlt am Musik-Rechner das Programm ffmpeg (unter Windows nötig für Prüfen, Reparieren, Umwandeln und Shazam), zeigt die Seite Schritt für Schritt, wie man es nachinstalliert.
 - **Lose Album-Lieder:** Lieder eines Albums, die neben dem Album-Ordner liegen, verschiebt das Werkzeug auf Wunsch in den Ordner. Jeder Schritt lässt sich zurücknehmen.
 
@@ -811,5 +811,6 @@ Die meisten Probleme erkennst du an der Hinweiszeile und am Statusfeld. Mehr Hil
 ## Über Light-Butler und Lizenz
 
 - **Light-Butler** ist freie Software unter der **GNU General Public License Version 3 (GPLv3)**, ohne jede Gewährleistung.
+- Den **Stand** (Datum, Uhrzeit und eine kurze Kennung, zum Beispiel „29.11.2026 18:05 · a5db17e“) zeigen die Einstellungen unten auf der Startseite: so lässt sich vergleichen, ob zwei Anlagen dieselbe Fassung haben.
 - Die Seite **Über Light-Butler** (Menü **☰** ganz unten) zeigt Stand, Copyright, Quelltext, Lizenz und die genutzten Dienste im Internet. Die Dienste laufen nur auf Knopfdruck, das Licht braucht kein Internet.
 - Kontakt: lightbutler@gmx.at

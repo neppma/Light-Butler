@@ -20,7 +20,7 @@ import threading
 import time
 import ffmpeg_hint                                   # wie man ffmpeg nachinstalliert, je System
 
-SOURCE_EXT = (".mp4", ".m4a", ".wav", ".aif", ".aiff", ".flac", ".aac", ".ogg")
+SOURCE_EXT = (".mp4", ".m4a", ".wav", ".aif", ".aiff", ".flac", ".aac", ".ogg", ".webm", ".opus")   # WebM/Opus: YouTube (29.11.2026)
 BITRATE = "320k"
 FFMPEG_PATHS = ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg")
 TIMEOUT_S = 1800

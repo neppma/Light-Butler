@@ -880,6 +880,34 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                     return
                 self._json(200, dict(fa.status(), started=bool(ok)))
                 return
+            if urlparse(self.path).path == "/unlesbar":      # {"op": "import"|"trash", "path"}: nur Dateien aus der Liste der nicht lesbaren
+                import import_assist
+                ur = getattr(server, "unreadable", None)
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    d = json.loads(self.rfile.read(min(n, 64 * 1024)).decode("utf-8")) if n else {}
+                    p = str(d.get("path") or "")
+                    if ur is None or p not in ur():
+                        raise ValueError("Datei steht nicht in der Liste")
+                    if d.get("op") == "import":
+                        res = {"path": import_assist.fake_to_import(loc.root, _pf.io(p))}
+                    elif d.get("op") == "trash":
+                        server.trash(_pf.io(p))                    # wirft bei Fehlern
+                        if os.path.lexists(_pf.io(p)):
+                            raise ValueError("Papierkorb ging nicht")
+                        res = {"ok": True}
+                    else:
+                        raise ValueError("unbekannter Befehl")
+                    if getattr(server, "unreadable_drop", None) is not None:
+                        server.unreadable_drop(p)                  # gleich aus der Liste
+                    cb = getattr(server, "on_converted", None)
+                    if cb is not None:
+                        cb(p, "")                                  # Musikordner gleich neu einlesen
+                except (ValueError, OSError) as e:
+                    self._json(400, {"error": str(e)})
+                    return
+                self._json(200, res)
+                return
             if urlparse(self.path).path == "/defekt":        # Beschaedigte Dateien: {"op": "repair", "paths": [...]} | {"op": "trash", "path"}
                 dm = getattr(server, "damaged", None)
                 try:
@@ -1437,6 +1465,13 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                 fa = getattr(server, "folderart", None)
                 self._json(200, fa.status() if fa is not None else {"state": "off"})
                 return
+            if u.path == "/unlesbar":                   # MP3s, die die Liste nicht aufnimmt, mit echtem Format und ersten Bytes (29.11.2026)
+                import folder_lib
+                ur = getattr(server, "unreadable", None)
+                paths = ur() if ur is not None else None
+                self._json(200, {"state": "off"} if paths is None else {"state": "ok", "n": len(paths),
+                                                                     "items": folder_lib.unreadable_report(paths)})
+                return
             if u.path == "/defekt":                     # Beschaedigte Dateien (Datenpflege, 14.11.2026): Stand und Liste
                 dm = getattr(server, "damaged", None)
                 g = dm.get() if dm is not None else {"state": "off", "items": [], "n": 0, "progress": [0, 0]}
@@ -1546,6 +1581,8 @@ class MusicServer:
         self.autotag = None                                     # Auto-Tagger (auto_tag.AutoTagger), von der Bruecke gesetzt
         self.dupes = None                                       # Doppelte (dupes.Dupes), von der Bruecke gesetzt
         self.damaged = None                                     # Beschaedigte Dateien (damaged.Damaged), von der Bruecke gesetzt
+        self.unreadable = None                                  # () -> MP3s ohne Tonbild (folder_lib), von der Bruecke gesetzt
+        self.unreadable_drop = None                             # (p): aus dieser Liste nehmen (verschoben oder im Papierkorb)
         self.check = None                                       # Dateien pruefen (file_check.FileCheck), von der Bruecke gesetzt
         self.genres = None                                      # Genre-Editor (genre_edit.GenreEditor), von der Bruecke gesetzt
         try:                                                    # Ordnerbilder in MP3s ohne eigenes Bild schreiben (08.11.2026)

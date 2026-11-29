@@ -463,7 +463,7 @@ body.vfx>*:not(#fxsec):not(#toast):not(script){display:none!important}
 <div class="pbox lk"><h2 data-tx="h_eb">Effektband</h2><div class="grid" id="ebgrid"></div>
 <small data-tx="eb_hint" style="color:#889;display:block;margin-top:6px"></small></div>
 <div id="setsec"><div class="s2lnav" data-back="/" data-cur="settings" data-title="h_setpage">Einstellungen</div>
-<div id="sethome"><input id="setq" type="search" autocomplete="off" oninput="setFind()"><div id="setres"></div><div id="setcats"></div><div class="setfoot"><button id="setmodbtn" onclick="setModOnly()" data-tx="set_modonly">Nur Geändertes</button> <button onclick="setGo('einrichten')" data-tx="wz_start">Einrichtung starten</button></div></div>
+<div id="sethome"><input id="setq" type="search" autocomplete="off" oninput="setFind()"><div id="setres"></div><div id="setcats"></div><div id="verline" style="margin:10px 2px 0;font-size:13px;color:#aab"></div><div class="setfoot"><button id="setmodbtn" onclick="setModOnly()" data-tx="set_modonly">Nur Geändertes</button> <button onclick="setGo('einrichten')" data-tx="wz_start">Einrichtung starten</button></div></div>
 <div id="setwiz"><div class="wzbar" id="wzbar"></div><div id="wzstep" class="wzst"></div><h2 id="wztitle" class="cath"></h2><p id="wztext" class="wztx"></p><div id="wzbody"></div><div class="wznav"><button id="wzprev" onclick="wzGo(WZI-1)" data-tx="wz_prev">Zurück</button><span style="flex:1"></span><button id="wzskip" onclick="wzGo(WZI+1)" data-tx="wz_skip">Überspringen</button><button id="wznext" class="wzmain" onclick="wzNext()" data-tx="wz_next">Weiter</button></div></div>
 <div class="setcat" data-cat="dev"><a class="catback" href="/settings" onclick="setBack();return false">← <span data-tx="set_overview">Übersicht</span></a><h2 class="cath" data-tx="cat_dev"></h2><details id="sysbox" class="sg"><summary id="syssum">Verbindungen</summary><div id="sysbody" style="padding:6px 12px 12px"><div id="olarow" style="margin-bottom:10px"><a id="dmxmon" href="/dmx" style="float:right;font-size:13px;color:#9fd0ff;text-decoration:none"><span data-tx="sys_dmxmon">DMX-Monitor</span> →</a><div style="font-size:13px;color:#aab;margin-bottom:4px"><span data-tx="sys_ola">DMX-Ausgabe</span> <small style="color:#889" data-tx="sys_ola_hint">(aus = andere Art-Net-Sender können ihn nutzen)</small></div><div class="seg"><button id="ola_off" data-tx="off" onclick="c({set:{ola_out:0,ola_have:1}})">Aus</button><button id="ola_on" data-tx="on" onclick="c({set:{ola_out:1,ola_have:1}})">An</button><button id="ola_none" data-tx="not_have" title="Diese Anlage hat das nicht: keine Warnung, keine Prüfung, ob es erreichbar ist" onclick="c({set:{ola_out:0,ola_have:0}})">Nicht vorhanden</button></div>
 <div style="font-size:13px;color:#aab;margin:10px 0 4px"><span data-tx="sys_via">DMX-Weg</span> <small style="color:#889" data-tx="sys_via_hint">(USB = FTDI-Adapter direkt an diesem Licht-Rechner, ohne Art-Net-Gateway)</small> <span id="usbst"></span></div><div class="seg"><button id="via_ola" data-tx="via_ola" onclick="c({set:{dmx_via:0}})">Art-Net-Gateway</button><button id="via_usb" data-tx="via_usb" onclick="c({set:{dmx_via:1}})">USB-Adapter</button></div>
@@ -1696,6 +1696,7 @@ function drawHints(){const b=document.getElementById('hintbody');if(!b)return;
   +L.map(([k,t])=>'<label style="display:block;margin:4px 0"><input type="checkbox" class="hintck" data-k="'+esc(k)+'"'+(hid.has(k)?'':' checked')+'> '+esc(t)+'</label>').join('');
  b.querySelectorAll('.hintck').forEach(x=>x.onchange=()=>c({warn_hide:{key:x.dataset.k,hide:!x.checked}}))}
 function draw(){drawHlBtn();drawSafety();pwDraw();drawSync();drawOd();drawHints();
+ const vl=document.getElementById('verline');if(vl&&S.version&&vl.dataset.v!==S.version){vl.dataset.v=S.version;vl.textContent=(LANG==='de'?'Light-Butler, Stand ':'Light-Butler, version ')+S.version}
  setLang(S.lang);document.body.classList.toggle('nohints',S.ui_hints===false);if(S.texts_rev!==undefined&&S.texts_rev!==TXREV){TXREV=S.texts_rev;loadTexts()}
  beatSync();
  const [cl,tx]=slotState();const sl=document.getElementById('evslot');sl.className=cl;document.getElementById('evtext').innerHTML=tx;
@@ -2072,7 +2073,10 @@ LICENSE_FILES = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICEN
 
 
 def program_stand(base=None):
-    """Stand der Programme fuer die Seite Ueber: Datum der juengsten Programmdatei (*.py) als JJJJ-MM-TT."""
+    """Stand der Programme fuer die Seite Ueber (29.11.2026: Datum, Uhrzeit und Kennung aus version.py, zum Vergleichen)."""
+    import version
+    if base is None:
+        return version.info()["text"]
     base = base or os.path.dirname(os.path.abspath(__file__))
     t = 0.0
     for d in (base, os.path.join(base, "showman")):
