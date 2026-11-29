@@ -117,4 +117,45 @@ import nas_mirror  # noqa: E402
 check("Light-Butler-Programme" in nas_mirror.BESIDE, "Spiegeln nimmt den Ordner mit")
 check("Light-Butler-Broschuere.pdf" in r["files"], "Broschuere in der Meldung")
 check('"/download/broschuere.pdf"' in api and os.path.isfile(os.path.join(ROOT, "pi", "static", "Light-Butler-Broschuere.pdf")), "Broschuere am Pi zum Herunterladen")
+# ---- Licht-Rechner ohne einige Pakete (29.11.2026, Windows-Installation eines Freundes: "HTTP Error 404") ----
+NOPE = {"/download/light-butler-mac.zip", "/download/light-butler-pi.zip", "/download/light-butler-pi-ersatz.zip"}
+calls2 = []
+
+
+def opener2(req, timeout=0):
+    url = req.full_url if hasattr(req, "full_url") else req
+    calls2.append(url)
+    path = url.split("8080", 1)[1]
+    if path in NOPE:
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+    return opener(req, timeout)
+
+
+root2 = os.path.join(tmp, "STICK2", "musik")
+os.makedirs(root2)
+r2 = pc.sync(base, root2, opener2, now=lambda: t0[0])
+d2 = os.path.join(tmp, "STICK2", "Light-Butler-Programme")
+check(r2 and r2["new"] and "light-butler-windows.zip" in r2["files"] and os.path.isfile(os.path.join(d2, "light-butler-windows.zip")),
+      "fehlende Pakete: der Rest kommt trotzdem auf den Stick")
+check(sorted(r2["missing"]) == ["light-butler-mac.zip", "light-butler-pi-ersatz.zip", "light-butler-pi.zip"]
+      and not os.path.exists(os.path.join(d2, "light-butler-mac.zip")), "fehlende werden genannt, nicht angelegt")
+n2 = len(calls2)
+r3 = pc.sync(base, root2, opener2, now=lambda: t0[0] + 60)
+check(not r3["new"] and len(calls2) - n2 <= 2 and r3["missing"] == r2["missing"], "naechster Abgleich: nicht alles neu holen, nur wegen der fehlenden")
+api2 = open(os.path.join(ROOT, "pi", "showman", "api.py"), encoding="utf-8").read()
+check('"missing": [txt(x, 120)' in api2, "Licht-Rechner zeigt die fehlenden auf der Karte")
+
+def bad(req, timeout=0):
+    url = req.full_url if hasattr(req, "full_url") else req
+    if url.endswith("/download/light-butler-windows.zip"):
+        raise urllib.error.HTTPError(url, 500, "Server Error", {}, None)
+    return opener(req, timeout)
+
+
+try:
+    pc.sync(base, os.path.join(tmp, "STICK3", "musik") if os.makedirs(os.path.join(tmp, "STICK3", "musik")) is None else "", bad, force=True)
+    check(False, "anderer Fehler: weiter gemeldet")
+except urllib.error.HTTPError as e:
+    check(e.code == 500, "anderer Fehler (nicht 404): weiter gemeldet, nichts halb geschrieben")
+
 finish("test_programme_stick")

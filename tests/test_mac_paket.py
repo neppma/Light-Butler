@@ -23,7 +23,8 @@ for n in ("install_lightbutler_mac.sh", "LIESMICH.txt", "lichtshow/show.py", "li
 STATE = ("settings.json", "scenes.json", "nanoleaf.json", "claude.json", "fixtures_user.json", "raum.json", "backup.conf",
          "homematic.yaml", "midimap.json", "texts.json", "music.json")
 check(not [n for n in names if os.path.basename(n) in STATE or "/shows/" in n], "keine Zustandsdateien, keine Shows")
-check(not [n for n in names if "/helfer/" in n or "mixxx_bridge" in n], "ohne Helfer (der kommt aus light-butler-mac.zip)")
+check(not [n for n in names if ("/helfer/" in n and "/lichtshow/helfer/" not in n) or "mixxx_bridge" in n],
+      "ohne Helfer (der kommt aus light-butler-mac.zip; lichtshow/helfer/ = Demucs-Dateien fuer /helfer/)")
 conf = z.read(top + "lichtshow/show.conf").decode()
 check("--strobe" not in re.findall(r"(?m)^SHOW_ARGS=.*$", conf)[0], "show.conf ohne Strobe-Erlaubnis")
 fx = z.read(top + "lichtshow/fixtures.yaml").decode()

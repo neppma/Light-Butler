@@ -33,7 +33,7 @@
       const ro = side === 'dst' && d.ro;
       const sz = d.free != null ? (side === 'dst' ? GB(d.free) + ' frei' : GB((d.total || 0) - d.free) + ' belegt') + (d.total ? ' von ' + GB(d.total) : '') : '';
       h += '<option value="' + esc(d.path) + '"' + (d.path === cur ? ' selected' : '') + (ro ? ' disabled' : '') + '>' + icon(d) + ' ' + esc(d.name) + ' · ' + esc(kindTxt(d)) +
-        (d.music ? ' · dein Musik-Stick' : '') + (sz ? ' · ' + sz : '') + (ro ? ' · schreibgeschützt' : d.ro ? ' · nur lesen' : '') + '</option>';
+        (d.music ? ' · dein Musikordner' : '') + (sz ? ' · ' + sz : '') + (ro ? ' · schreibgeschützt' : d.ro ? ' · nur lesen' : '') + '</option>';
     }
     return h;
   }
@@ -90,7 +90,7 @@
       const why = !d ? 'nicht verbunden' : d.kind === 'net' ? (st.os === 'win32' ? 'Netzlaufwerk: trennt der Explorer' : 'Netzlaufwerk: trennt der Finder') : d.kind === 'int' ? 'interne Festplatte' : busy ? 'erst nach dem Spiegeln' : ejecting ? 'werfe aus …' : '';
       b.disabled = !!why;
       b.title = why || '„' + d.name + '“ am Musik-Rechner auswerfen';
-      $('ejt' + side).textContent = why && why !== 'nicht verbunden' ? why : d ? d.name + (d.music ? ' (Musik-Stick)' : '') : '';
+      $('ejt' + side).textContent = why && why !== 'nicht verbunden' ? why : d ? d.name + (d.music ? ' (Musikordner)' : '') : '';
     }
     // NAS (nur wenn sie beteiligt ist)
     $('nasrow').hidden = !st.nas;
@@ -104,7 +104,7 @@
     }
     // Hinweise
     const warn = [];
-    if (st.to_music) warn.push('<div class="warn">Das Ziel ist dein Musik-Stick: während des Spiegelns ruhen Analyse, Ordner-Liste und Vorhören. Mixxx vorher beenden.' + (st.mixxx ? ' <b>Mixxx läuft gerade.</b>' : '') + '</div>');
+    if (st.to_music) warn.push('<div class="warn">Das Ziel ist das Laufwerk mit deinem Musikordner: während des Spiegelns ruhen Analyse, Ordner-Liste und Vorhören. Mixxx vorher beenden.' + (st.mixxx ? ' <b>Mixxx läuft gerade.</b>' : '') + '</div>');
     if (planned && st.big) warn.push('<div class="bad">⚠ ' + st.big + ' Dateien sind 4 GB oder größer: das Ziel ist FAT32 und kann sie nicht speichern.</div>');
     if (planned && !st.fits) warn.push('<div class="bad">⚠ Zu wenig Platz am Ziel: es braucht etwa ' + GB(need) + ', frei sind ' + GB(free) + '. Weniger Ordner wählen oder am Ziel Platz schaffen (Papierkorb leeren).</div>');
     if (planned && (st.del_total || 0) >= 20) warn.push('<div class="bad">⚠ Am Ziel kommen ' + st.del_total + ' Dateien weg (in den Papierkorb). Stimmt die Richtung ' + esc(sn) + ' ➜ ' + esc(dn) + '?</div>');
@@ -216,7 +216,7 @@
       pick = d;
       $('pickwhere').textContent = (pickSide === 'src' ? 'Quelle: ' : 'Ziel: ') + (d.path ? d.path : 'Laufwerke am Musik-Rechner');
       $('pick').innerHTML = d.path ? d.dirs.map((n, i) => '<button class="xdrv" data-i="' + i + '">📁 ' + esc(n) + '</button>').join('') || '<div class="dim">Keine Unterordner.</div>'
-        : d.drives.map((v, i) => '<button class="xdrv" data-d="' + i + '">' + (v.kind === 'net' ? '🗄' : v.kind === 'home' ? '🖥' : '💾') + ' ' + esc(v.kind === 'home' ? 'Dieser Musik-Rechner (Benutzerordner)' : v.name) + (v.music ? ' <span class="dim">(dein Musik-Stick)</span>' : '') + '</button>').join('');
+        : d.drives.map((v, i) => '<button class="xdrv" data-d="' + i + '">' + (v.kind === 'net' ? '🗄' : v.kind === 'home' ? '🖥' : '💾') + ' ' + esc(v.kind === 'home' ? 'Dieser Musik-Rechner (Benutzerordner)' : v.name) + (v.music ? ' <span class="dim">(dein Musikordner)</span>' : '') + '</button>').join('');
       $('ptake').disabled = !d.path;
       $('pup').disabled = !d.path;
       $('pnew').disabled = !d.path;

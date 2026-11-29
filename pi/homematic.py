@@ -56,7 +56,7 @@ def forbidden(address):
 
 
 def empty_user():
-    return {"version": 1, "host": "", "labels": {}, "added": [], "removed": [], "roles": {}}
+    return {"version": 1, "host": "", "labels": {}, "added": [], "removed": [], "roles": {}, "watch": {}}
 
 
 def load_user(path):
@@ -71,6 +71,7 @@ def load_user(path):
             if k in d and isinstance(d[k], type(u[k])):
                 u[k] = d[k]
         u["roles"] = {k: v for k, v in u["roles"].items() if k in ROLES and isinstance(v, str) and (v == "" or ID_RE.match(v))}
+        u["watch"] = {k: v for k, v in u["watch"].items() if isinstance(k, str) and ID_RE.match(k) and isinstance(v, bool)}
     except (OSError, ValueError) as e:
         print(f"Hinweis: {os.path.basename(path)} nicht lesbar ({e}), Aenderungen aus dem Panel werden ignoriert")
     return u
@@ -235,6 +236,13 @@ class Home:
             if dev_id and (dev_id not in self.by_id or self.by_id[dev_id]["kind"] not in ROLES[role]):
                 raise ValueError("Dieser Kanal passt hier nicht" + (" (nur Steckdosen)" if ROLES[role] == ("switch",) else ""))
             u["roles"][role] = dev_id
+        if "watch" in d:                                       # oben rot, wenn aus (29.11.2026, Wunsch von Markus: Disco fehlte)
+            dev_id, on = str(d["watch"].get("id")), bool(d["watch"].get("on"))
+            if dev_id not in self.by_id or self.by_id[dev_id]["kind"] != "switch":
+                raise ValueError("Nur Schalter koennen oben warnen")
+            if dev_id == self.ccu.get("fog_power"):
+                raise ValueError("Die Steckdose der Nebelmaschine warnt nicht (sie ist meist aus)")
+            u["watch"][dev_id] = on
         self.user = u
         self._save()
         self._apply()
@@ -458,11 +466,22 @@ class Home:
         else:
             threading.Thread(target=send, daemon=True).start()
 
+    def watched(self):
+        """Schalter, die oben rot warnen, wenn sie aus sind: aus homematic.yaml (ccu.power_watch) als Startwert, der Haken
+        im Panel geht vor (homematic_user.json watch)."""
+        base = set()
+        for v in (self.ccu.get("power_watch") or {}).values():
+            base |= {v} if isinstance(v, str) else set(v or [])
+        for dev_id, on in (self.user.get("watch") or {}).items():
+            (base.add if on else base.discard)(dev_id)
+        return {i for i in base if (self.by_id.get(i) or {}).get("kind") == "switch" and i != self.ccu.get("fog_power")}
+
     def status(self):
         with self.lock:
             empty = {"on": None, "level": None, "ok": None}
+            w = self.watched()
             return {"devices": [dict(id=d["id"], label=d["label"], kind=d["kind"], iface=d["interface"], addr=d["address"],
-                                     **self.state.get(d["id"], empty)) for d in self.devices],
+                                     watch=d["id"] in w, **self.state.get(d["id"], empty)) for d in self.devices],
                     "error": self.error, "host": self.ccu["host"], "found": self.found, "scanning": self.scanning,
                     "roles": {r: (self.ccu.get(r) if self.ccu.get(r) in self.by_id else "") for r in ROLES}, "file": self.has_file}
 

@@ -194,6 +194,8 @@ At the bottom of the status area there is always the notice line. If everything 
 - **blue:** Art-Net from outside, a pending restart or **SHOW RUNNING**. Tap takes you there.
 - **⏻ in front:** the device hangs on a HomeMatic socket that is off. Tap switches it on after a confirmation.
 
+You decide what may appear there: under Settings → Operation → **Hinweise oben** (notices at the top) one tick per notice, and under Settings → House while editing, per switch **red at the top when off** (for example the switch the lights hang on).
+
 ## Scenes and effects
 
 ### Choosing scenes
@@ -240,7 +242,7 @@ Fast flashing can trigger **epileptic seizures** in sensitive people. That is wh
 2. After that a pause of 20 seconds applies. The button shows the remaining time.
 3. If the fog machine hangs on a HomeMatic socket, the first press switches it on. The panel first asks about the **smoke detectors**. Fog only comes after the warm-up time.
 
-The small line on the button shows the state: off, heating, ready, remaining time or pause. The fog machine never runs by itself.
+The small line on the button shows the state: **off · tap = on**, heating, ready, remaining time or pause. The fog machine never runs by itself.
 
 ## Show manager
 
@@ -601,10 +603,12 @@ With the **DMX debugger** (**⚙** → **Tools**) you set each DMX channel on it
 If the light does not come exactly on the beat, match it under Settings → Sound and music → the box **match sound and light**:
 
 1. Play the **test beat** (100 BPM) over the sound system, ideally the same way as the music usually takes. It can be played or downloaded there.
-2. **Test pulse on:** all lights are dark and flash white briefly on every beat.
+2. **Test pulse on:** all lights are dark and flash white briefly on every beat, at full brightness with hard edges (the Nanoleaf too; group sliders do not count here).
 3. Move the **sound-light offset** (slider or −10/+10) until kick and flash coincide for your ear. If the flash comes after the kick: towards minus. If it comes before: towards plus.
 
 The value applies to the audio input currently chosen. If you change the input (for example to Bluetooth), its own value applies. A new input starts at 0. Minus only works with an even beat, otherwise the light comes as heard. The test pulse switches itself off after 10 minutes.
+
+**Delay per output:** if you have several outputs (DMX chain, strips over Wi-Fi, Nanoleaf), the light over Wi-Fi often comes a little later. Below, each output that is present then has its own slider (0 to 300 ms). First let all outputs flash together with the test pulse, then give the faster ones as much delay as needed until all flash at the same time (the slowest stays at 0). With **only this one** just one output flashes. Then use the sound-light offset to put all of them on the kick together. Outputs set to “not present” have no slider.
 
 ### Test piece
 

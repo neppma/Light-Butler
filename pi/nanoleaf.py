@@ -169,6 +169,7 @@ class NanoleafSender:
         self.ids = [int(p["id"]) for p in cfg.get("panels", [])]
         self.fps = max(1.0, min(30.0, float(cfg.get("fps", 10))))
         self.trans = max(0, int(cfg.get("trans", 1)))
+        self.hard = False                   # Testpuls (29.11.2026): ohne Ueberblendung, jede Aenderung sofort (scharfe Kanten)
         self.version = cfg.get("protocol", "v1")
         self.on_exit = cfg.get("on_exit", "restore")
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -271,12 +272,16 @@ class NanoleafSender:
         now = time.time()
         colors = self._colors(data)
         # hoechstens fps Pakete pro Sekunde, bei unveraenderten Farben nur ein Lebenszeichen pro Sekunde
-        due = now - self.last_t >= 1.0 / self.fps
-        if not due or (colors == self.last_sent and now - self.last_t < 1.0):
-            return
+        if self.hard:                       # Testpuls: jede Aenderung sofort (hoechstens alle 20 ms), Ueberblendung 0
+            if colors == self.last_sent and now - self.last_t < 1.0 or now - self.last_t < 0.02:
+                return
+        else:
+            due = now - self.last_t >= 1.0 / self.fps
+            if not due or (colors == self.last_sent and now - self.last_t < 1.0):
+                return
         pack = pack_v2 if self.version == "v2" else pack_v1
         try:
-            self.sock.sendto(pack(self.ids, colors, self.trans), self.dest)
+            self.sock.sendto(pack(self.ids, colors, 0 if self.hard else self.trans), self.dest)
             self.last_sent, self.last_t = colors, now
         except OSError:
             pass

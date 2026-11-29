@@ -657,7 +657,7 @@
     if (!music) { say('Der Musik-Rechner ist nicht erreichbar (läuft der Helfer oder die Mixxx-App?).', 'err'); return false; }
     const other = drive && !drive.music;
     if (!await SM.ask(other ? '„' + drive.name + '“ am Musik-Rechner auswerfen?\n\nIst noch ein Programm darauf (Finder-Fenster, Mixxx), sagt der Light-Butler, welches.'
-      : 'Den Musik-Stick am Musik-Rechner auswerfen?\n\nDer Light-Butler hält dafür seine Arbeit am Stick an (Tags lesen, Prüfen, Schätzen …). Läuft Mixxx mit einem Lied aus dem Stick, zuerst Mixxx beenden.', undefined, 'Auswerfen')) return false;
+      : 'Das Laufwerk mit dem Musikordner am Musik-Rechner auswerfen?\n\nDer Light-Butler hält dafür seine Arbeit daran an (Tags lesen, Prüfen, Schätzen …). Läuft Mixxx mit einem Lied von dort, zuerst Mixxx beenden.', undefined, 'Auswerfen')) return false;
     try {
       const r = await fetch(music + '/eject', drive ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vol: drive.path }) } : { method: 'POST' });
       const d = await r.json();

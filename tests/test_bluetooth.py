@@ -237,4 +237,17 @@ pg = webpanel.make_page()
 check("B.platform!=='linux'" in pg and "Bluetooth-Empfang gibt es nur am Raspberry Pi" in pg,
       "Windows und Mac: statt Einrichtungs-Hinweis nur ein Satz")
 check('info["platform"] = sys.platform' in inspect.getsource(webpanel), "/api/bt meldet das Betriebssystem")
+# ---- Weiterleitung ruft einen ausgeschalteten Lautsprecher an (29.11.2026: Meldung flackerte alle 10 s) ----
+m.error = ""
+m.connect("74:68:59:CA:9C:27", quiet=True)
+m._line("Failed to connect: org.bluez.Error.Failed")
+check(m.error == "" and "connect 74:68:59:CA:9C:27" in proc.sent, "Anruf der Weiterleitung: Fehlschlag erwartet, keine rohe Meldung")
+m.quiet_until = 0.0
+m.connect("74:68:59:CA:9C:27")
+m._line("Failed to connect: org.bluez.Error.Failed")
+check("Failed to connect" in m.error, "Verbinden von Hand: Fehler wird gezeigt")
+src = open(bt_audio.__file__, encoding="utf-8").read()
+check("manager().connect(mac, quiet=True)" in src and "auf „aus“ stellen, wenn du sie nicht brauchst" in src,
+      "Weiterleitung: ruhige Meldung mit Name und Ausweg")
+
 finish("test_bluetooth")

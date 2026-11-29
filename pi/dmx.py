@@ -529,6 +529,9 @@ class Output:
         self.delay_frames = 0
         self.delay_now = False                            # True (BLACKOUT): sofort, Warteschlange leeren
         self._delayq = collections.deque()
+        self.hard = False                               # Testpuls (29.11.2026): Sender mit Ueberblendung schalten hart
+        self.target_delay = {}                          # Ausgleich je Ausgang (29.11.2026): Ziel -> so viele Bilder spaeter
+        self._tdq = collections.deque()
         self._instant = None                              # Ziel -> Kanaele, die sofort ausgehen (Laser, Nebel)
 
     def _wled_exit_off(self, targets=None):
@@ -584,6 +587,9 @@ class Output:
                 if self.close_left[t] <= 0:
                     self.mode[t] = "off"
             self.last_sent[t] = data                     # fuer den DMX-Monitor im Panel (genau das, was rausgeht)
+            snd = self.senders[t]
+            if hasattr(snd, "hard"):
+                snd.hard = self.hard
             try:
                 self.senders[t].send(data)
             except OSError:
@@ -637,6 +643,33 @@ class Output:
             out.setdefault(t, frames[t])
         return out
 
+    def _per_target(self, frames):
+        """Ausgleich je Ausgang (29.11.2026, Wunsch von Markus: WLED und Nanoleaf ueber WLAN sind langsamer als DMX): jedes Ziel
+        bekommt das Bild von vor target_delay[ziel] Bildern. Ohne Eintrag oder bei BLACKOUT das aktuelle (Licht gleich); Laser- und
+        Nebel-Kanaele gehen auch hier sofort aus."""
+        td = {t: max(0, min(16, int(n))) for t, n in self.target_delay.items() if n}
+        if not td or self.delay_now:
+            self._tdq.clear()
+            return frames
+        q = self._tdq
+        q.append(frames)
+        while len(q) > max(td.values()) + 1:
+            q.popleft()
+        out = dict(frames)
+        inst = self.instant_channels()
+        for t, n in td.items():
+            if t not in frames:
+                continue
+            old = q[max(0, len(q) - 1 - n)].get(t, frames[t])
+            if t in inst:
+                b, cur = bytearray(old), frames[t]
+                for i in inst[t]:
+                    if i < len(cur) and i < len(b) and cur[i] == 0:
+                        b[i] = 0
+                old = bytes(b)
+            out[t] = old
+        return out
+
     def _loop(self):
         nxt = time.perf_counter()
         while self._run:
@@ -646,7 +679,7 @@ class Output:
             with self.rig.lock:
                 frames = self.rig.render_all()
             self._apply_ext(frames)
-            frames = self._delay(frames)
+            frames = self._per_target(self._delay(frames))
             if self.debug is not None:
                 raw = self.debug.frame()
                 if raw is not None:

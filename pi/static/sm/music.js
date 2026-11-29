@@ -951,7 +951,7 @@
       if (!info.path) {
         q('#xwhere').textContent = 'Laufwerke am Musik-Rechner';
         L.innerHTML = info.drives.map((v, i) => '<button class="xdrv" data-i="' + i + '">' + (v.kind === 'net' ? '🗄' : v.kind === 'home' ? '🏠' : '💾') + ' ' + esc(v.name) +
-          (v.kind === 'net' && v.host ? ' <span class="dim">(' + esc(v.host) + ')</span>' : '') + (v.music ? ' <span class="dim">(dein Musik-Stick)</span>' : '') +
+          (v.kind === 'net' && v.host ? ' <span class="dim">(' + esc(v.host) + ')</span>' : '') + (v.music ? ' <span class="dim">(dein Musikordner)</span>' : '') +
           '<small>' + (v.free != null ? GB(v.free) + ' frei' : '') + '</small></button>').join('');
         L.querySelectorAll('.xdrv').forEach(b => b.onclick = () => show(info.drives[+b.dataset.i].path));
       } else {

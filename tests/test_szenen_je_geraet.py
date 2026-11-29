@@ -166,4 +166,7 @@ check("f_mvw" in page and "f_mvc" in page and "fest = steht still" in page, "Edi
 check("let SCKEEP=true" in page and "SCKEEP=false,c({scene_save" in page and "keep.open.indexOf(p.dataset.n)" in page,
       "Editor: geoeffnete Geraete bleiben nach Testen offen, nach Speichern zu")
 
+check("ev.target.id==='e_name'||!(S.mode==='scene'&&S.scene===s.name)" in page and "d.addEventListener('input',live)" in page
+      and "c({scene_save:{orig:s.name,scene:collect()}}),150)" in page, "Editor: laeuft die Szene, wirken Regler sofort (Name ausgenommen)")
+
 finish("test_szenen_je_geraet")

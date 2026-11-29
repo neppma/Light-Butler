@@ -854,7 +854,8 @@ class ShowManager:
         rep = {"t": int(self.now()), "v": txt(d.get("v"), 40), "dir": txt(d.get("dir"), 300), "backup": txt(d.get("backup"), 120),
                "files": [txt(x, 120) for x in (d.get("files") or [])[:20] if isinstance(x, str)],
                "mb": round(float(d.get("mb") or 0), 1) if isinstance(d.get("mb"), (int, float)) else 0.0,
-               "new": bool(d.get("new")), "err": txt(d.get("err"), 300)}
+               "new": bool(d.get("new")), "err": txt(d.get("err"), 300),
+               "missing": [txt(x, 120) for x in (d.get("missing") or [])[:20] if isinstance(x, str)]}
         p = os.path.join(self.store.base, self.PROG_FILE)
         with open(p + ".tmp", "w", encoding="utf-8") as f:
             json.dump(rep, f, ensure_ascii=False)

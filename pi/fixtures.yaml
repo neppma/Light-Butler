@@ -177,10 +177,10 @@ types:
     channels: 11
     desc:                        # Kanalbeschreibung (im Panel bearbeitbar)
       mode: 0 bis 30 keine Funktion (LEDs per DMX), 31 bis 70 AUTO, 71 bis 110 LED Gradual Change, 111 bis 150 Flash Auto, 151 bis 190 DJ Sound, 191 bis 230 LED DJ Sound. Nur 31 und 151 in der Szene Laser, sonst Grenze 30
-      laser_red1: Laser Rot 1 (gesperrt, nur in der Szene Laser)
-      laser_red2: Laser Rot 2 (gesperrt, nur in der Szene Laser)
-      laser_green: Laser Grün (gesperrt, nur in der Szene Laser)
-      laser_blue: Laser Blau (gesperrt, nur in der Szene Laser)
+      laser_red1: Laser Rot 1 (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
+      laser_red2: Laser Rot 2 (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
+      laser_green: Laser Grün (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
+      laser_blue: Laser Blau (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
       motor_speed: Motorgeschwindigkeit der Laser (gesperrt)
       uv: UV-LED 0 bis 255
       led_r: LED Rot
@@ -198,7 +198,7 @@ types:
     # SICHERHEIT: Kanal 2-5 sind LASER (rot x2, gruen, blau) -> immer 0.
     # Achtung: In einer frueheren Steuerung standen diese Kanaele auf 255/166/192 (Laser an!).
     locked_channels: [laser_red1, laser_red2, laser_green, laser_blue, motor_speed]
-    laser_channels: [laser_red1, laser_red2, laser_green, laser_blue, motor_speed]   # nur in der Szene Laser freigegeben
+    laser_channels: [laser_red1, laser_red2, laser_green, laser_blue, motor_speed]   # gesperrt bis „Laser freigegeben“ (Fixtures), Szene Laser immer
     # Mode-Kanal CH1 laut Anleitung (11CH-Modus): 000-030 keine Funktion (DMX/RGB), 031-070 AUTO, 071-110 LED Gradual Change,
     #   111-150 Flash Auto, 151-190 DJ Sound, 191-230 LED DJ Sound, 231-255 keine Funktion.
     # Diese Werte werden NUR in der Szene Laser gesendet, passend zum Schalter "Laser-Betrieb" im Panel:
@@ -240,8 +240,8 @@ types:
       g: LED Grün
       b: LED Blau
       w: LED Weiß
-      laser_red: Laser Rot (gesperrt, nur in der Szene Laser)
-      laser_green: Laser Grün (gesperrt, nur in der Szene Laser)
+      laser_red: Laser Rot (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
+      laser_green: Laser Grün (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
       strobe_b: Strobo B
       led_motor: Motor der LEDs
       laser_motor: Laser-Motor (gesperrt)
@@ -259,7 +259,7 @@ types:
     # SICHERHEIT: alle Laser-Kanaele dauerhaft 0 (7, 8, 11, 12, 13).
     # mode muss 0-10 sein, sonst laufen interne Programme statt DMX (CH14).
     locked_channels: [laser_red, laser_green, laser_motor, laser_red8, laser_effect]
-    laser_channels: [laser_red, laser_green, laser_motor, laser_red8, laser_effect]   # nur in der Szene Laser freigegeben
+    laser_channels: [laser_red, laser_green, laser_motor, laser_red8, laser_effect]   # gesperrt bis „Laser freigegeben“ (Fixtures), Szene Laser immer
     # Mode-Kanal CH14 laut Anleitung: 0-10 CH1 bis CH13 wirksam (DMX), 11-45 Einzelner Farbsprung, 46-80 Mischfarbensprung 1,
     #   81-115 Mischfarbensprung 2, 116-150 Tonsteuerung 1, 151-185 Tonsteuerung 2, 186-220 Tonsteuerung 3, 221-255 Tonsteuerung 4.
     # Nur in der Szene Laser bei "Laser-Betrieb: Sound-to-Light" wird sound_mode gesendet, sonst bleibt Mode 0 (Pi steuert per DMX).
@@ -310,8 +310,8 @@ types:
       w: Weiß
       center_beam: Helligkeit des Center-Beams (Strahlenring in der Mitte)
       motif: Helligkeit der bewegten Punkte am Boden
-      laser_red: Laser Rot (gesperrt, nur in der Szene Laser)
-      laser_green: Laser Grün (gesperrt, nur in der Szene Laser)
+      laser_red: Laser Rot (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
+      laser_green: Laser Grün (gesperrt bis „Laser freigegeben“ am Gerät; Szene Laser immer)
       strobe_a: Weißes Stroboskop in der Mitte, 0 bis 10 aus, 11 bis 255 langsam bis schnell (nur mit Strobe-Erlaubnis)
       strobe_b: Gelbes Stroboskop in der Mitte, 0 bis 10 aus, 11 bis 255 langsam bis schnell (nur mit Strobe-Erlaubnis)
       strip1: Muster LED-Ring in der Mitte, 0 bis 9 aus, ab 10 alle 10 Werte ein anderes Muster
@@ -327,7 +327,7 @@ types:
                dimmer: 255, strobe: 0, center_beam: 0, motif: 0, strobe_a: 0, strobe_b: 0,
                strip1: 0, strip1_speed: 0, strip2: 0, strip2_speed: 0, mode: 0}
     # Arme: wie die Spider (Gruppe bars) bewegt, Arme 1, 3, 5 wie tilt1 und 2, 4, 6 wie tilt2 (Show._set_tilts).
-    # SICHERHEIT: Kanal 18 und 19 sind LASER (LS) -> immer 0, nur in der Szene Laser freigegeben.
+    # SICHERHEIT: Kanal 18 und 19 sind LASER (LS) -> 0, bis „Laser freigegeben“ (Fixtures); Szene Laser immer.
     # mode (CH26): 251-255 = 3 s Reset -> nie; 0-50 = DMX. LED-Streifen-Effekte (CH22, CH24) bleiben aus.
     safe_limits: {mode: [0, 50]}
     # Eigene Strobe-LED in der Mitte (Kanal 20, 21): laeuft bei STROBE und Strobo-Burst mit, nur mit Strobe-Erlaubnis.
@@ -339,7 +339,7 @@ types:
     # aeusserer LED-Ring, aeussere Lichter (Farbe), Punkte am Boden. Laser und Strobe-LEDs nie.
     parts: [center_beam, strip1, strip2, color, motif]
     locked_channels: [laser_red, laser_green]
-    laser_channels: [laser_red, laser_green]   # nur in der Szene Laser freigegeben
+    laser_channels: [laser_red, laser_green]   # gesperrt bis „Laser freigegeben“ (Fixtures), Szene Laser immer
     sound_mode: 151        # Sprachaktiviert, selbstfahrend (eigenes Mikrofon)
     auto_mode: 51          # Zufaellig selbstfahrend
 

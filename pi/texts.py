@@ -34,7 +34,7 @@ TOP = {"auto": ("AUTO", "AUTO"), "black": ("BLACK|OUT", "BLACK|OUT"), "sun": ("S
        "strobe_perm": ("Strobe-Erlaubnis", "Strobe permission"),
        "strobe_perm_desc": ("Erst mit Erlaubnis sind mehr als 3 Blitze pro Sekunde, der Strobo-Burst und der Einzel-Strobe möglich. Schnelles Blitzen kann Anfälle auslösen. Nach einem Neustart gilt wieder die Vorgabe aus show.conf.",
                             "Only with permission are more than 3 flashes per second, the strobe burst and the single strobe possible. Fast flashing can trigger seizures. After a restart the default from show.conf applies again."),
-       "fog": ("NEBEL", "SMOKE"), "fog_on": ("läuft", "on"), "fog_off": ("aus · tippen", "off · tap"), "fog_heat": ("heizt", "heating"),
+       "fog": ("NEBEL", "SMOKE"), "fog_on": ("läuft", "on"), "fog_off": ("aus · tippen = an", "off · tap = on"), "fog_heat": ("heizt", "heating"),
        "fog_waitsw": ("warte auf Schalter", "waiting for switch"), "fog_ready": ("bereit", "ready"), "fog_pause": ("Pause", "pause"), "fog_err_ccu": ("keine CCU", "no CCU"), "fog_err_power": ("Steckdose", "socket"),
        "pwr_off": ("aus", "off"),
        "pwr_q": ("%s einschalten? (Steckdose: %l)", "Switch on %s? (socket: %l)"),

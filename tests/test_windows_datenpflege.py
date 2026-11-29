@@ -273,4 +273,19 @@ from showman import api as sm_api  # noqa: E402
 check('"C:\\Musik"'.strip().strip(sm_api.PATH_QUOTES) == "C:\\Musik" and "strip(PATH_QUOTES)" in open(sm_api.__file__, encoding="utf-8").read(),
       "Panel: Gaensefuesschen um den Musikordner werden beim Speichern entfernt")
 
+import webpanel  # noqa: E402
+pg = webpanel.make_page()
+check("Optional, wirkt noch nicht aufs Licht. Kein Rechner holt Arbeit" in pg and "install_stems.ps1" in pg
+      and "Noch keine Show mit MP3" in pg, "Vorab-Laeufe: Spur-Kurven als optional erklaert, mit Weg zur Installation")
+
+check("function stemHow(" in pg and "install_stems.ps1 -Pi '+host" in pg and "Python 3.12 von python.org" in pg
+      and "bash stems/install_stems.sh" in pg, "Vorab-Laeufe: Anleitung zum Einrichten von Demucs (Windows und Mac)")
+import io  # noqa: E402
+import zipfile  # noqa: E402
+import pakete  # noqa: E402
+for zname, data in (("windows", pakete.windows_zip(PI)), ("pi", pakete.pi_zip())):
+    names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+    check(all(any(n.endswith("lichtshow/helfer/" + f) for n in names) for f in pakete.STEM_FILES), "Paket " + zname + ": Demucs-Dateien fuer /helfer/ dabei")
+check("Musik-Stick" not in pg and "Programme beim Musikordner" in pg, "Panel sagt Musikordner statt Musik-Stick")
+
 finish("test_windows_datenpflege")

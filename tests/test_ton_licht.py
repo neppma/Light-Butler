@@ -19,6 +19,10 @@ check(os.path.getsize(os.path.join(PI, "static", "testbeat.mp3")) > 500_000 and 
 
 # ---- echte Erkennung mit dem Testbeat ----
 X = TB.build()
+import numpy as np  # noqa: E402
+quiet = min(float(np.sqrt(np.mean(X[int(t * E.RATE):int((t + 0.05) * E.RATE)] ** 2))) for t in np.arange(5.0, 60.0, 0.05))
+check(20 * np.log10(max(quiet, 1e-9)) > -40, f"Testbeat nie still (leisester Moment {20 * np.log10(max(quiet, 1e-9)):.0f} dB; am Pi: "
+      "nur Kicks mit -120 dB dazwischen galten als Pause)")
 
 
 def run(off, secs=45):
@@ -44,7 +48,7 @@ def run(off, secs=45):
 sh0, fl0, m0 = run(0)
 sh1, fl1, m1 = run(-100)
 check(abs(sh0.bpm - 100) < 1, f"Testbeat erkannt: {sh0.bpm:.1f} BPM")
-check(0 <= m0 < 40 and not sh0.av_lead_on, f"Versatz 0: Blitz kurz nach dem Kick ({m0:.0f} ms)")
+check(-15 < m0 < 40 and not sh0.av_lead_on, f"Versatz 0: Blitz mit oder kurz nach dem Kick ({m0:.0f} ms)")
 check(sh1.av_lead_on and -125 < m1 < -75, f"Versatz -100: Blitz etwa 100 ms vor dem Kick ({m1:.0f} ms)")
 check(abs(len(fl1) - len(fl0)) <= 1, f"Vorhersage: kein Schlag doppelt oder ausgelassen ({len(fl0)} / {len(fl1)})")
 gaps = [b - a for a, b in zip(fl1, fl1[1:])]

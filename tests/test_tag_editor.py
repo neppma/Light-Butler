@@ -344,7 +344,8 @@ check("if (document.querySelector('.modal.tagmodal')) return;" in tj and "docume
       "nur ein Tag-Fenster, Schliessen raeumt alle weg (Fehlerbericht 07.11.2026: Liste blieb gesperrt)")
 check("fetch(music + '/lookup?'" in tj and "$('tgsearch').onclick" in tj and "SM.cmd('cover_refresh'" in tj, "Suche nur auf Knopfdruck, Cover am Pi aufgefrischt")
 for f in ("install_launcher.sh", os.path.join("..", "helper", "install_helper.sh")):
-    check("tag_edit.py" in open(os.path.join(BRIDGE, f), encoding="utf-8").read(), f"{os.path.basename(f)} kopiert tag_edit.py")
+    t = open(os.path.join(BRIDGE, f), encoding="utf-8").read()
+    check("tag_edit.py" in t or '"$SRC"/*.py' in t or '"$HERE"/*.py' in t, f"{os.path.basename(f)} kopiert tag_edit.py (alle *.py)")
 # Cover lokal speichern (Wunsch 14.11.2026): Knopf neben "Bild vom Rechner", ausgegraut ohne Cover, Datei "Interpret - Titel.jpg"
 check('id="tgsavecv"' in tj and "a.download = base + '.' + ext" in tj and "$('tgsavecv').disabled = !coverData && !coverUrl" in tj,
       "Tag-Editor: Cover speichern (gezeigtes Bild als Datei, ausgegraut ohne Cover)")

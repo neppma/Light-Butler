@@ -30,6 +30,7 @@ ALIAS = "Light-Butler"                 # so heisst der Pi in der Bluetooth-Liste
 WINDOW_S = 180                         # so lange sichtbar und koppelbar
 SCAN_S = 30                            # so lange wird nach Geraeten gesucht
 REFRESH_S = 3.0                        # Stand der Geraete hoechstens so oft neu lesen
+QUIET_S = 15.0                         # so lange gilt "Failed to connect" nach einem Anruf der Weiterleitung als erwartet
 CONNECT_AFTER_S = 4.0                  # Lautsprecher nach dem Koppeln so spaet verbinden, wenn er es nicht selbst tut
 MSG_S = 20.0                           # Meldungen im Panel verschwinden nach so vielen Sekunden
 MAC_RE = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
@@ -82,6 +83,7 @@ class BtManager:
         self.window_until = 0.0
         self.scan_until = 0.0
         self.found = {}                    # MAC -> Name (beim Suchen gesehen)
+        self.quiet_until = 0.0             # bis dahin ist "Failed to connect" ein erwarteter Fehlschlag der Weiterleitung
         self.devices = {}                  # MAC -> {name, paired, trusted, connected, audio}
         self.ctl = {}                      # Stand des Adapters (bluetoothctl show)
         self.refresh_t = -1e9
@@ -180,7 +182,9 @@ class BtManager:
         if not m:
             if ("Failed to pair" in line or "Failed to connect" in line) and not any(
                     k in line for k in ("InProgress", "AlreadyConnected", "AlreadyExists")):   # harmlos (25.11.2026:
-                self.error = line.split("]")[-1].strip()[:120]                               # JBL verbindet sich selbst)
+                if "Failed to connect" in line and self.clock() < self.quiet_until:         # JBL verbindet sich selbst)
+                    return                                                                  # Anruf der Weiterleitung
+                self.error = line.split("]")[-1].strip()[:120]
             return
         kind, mac, rest = m.group(1), m.group(2), m.group(3)
         if kind == "NEW":
@@ -253,10 +257,15 @@ class BtManager:
         self.send("pair " + mac)
         self.msg = "Kopple mit " + self.found.get(mac, mac) + " … am Handy bestaetigen"
 
-    def connect(self, mac):
+    def connect(self, mac, quiet=False):
+        """quiet (29.11.2026): Anruf der Ton-Weiterleitung an einen Lautsprecher, alle BT_CONNECT_S. Scheitert er (Lautsprecher
+        aus), steht das ruhig bei der Weiterleitung; die rohe Meldung von Bluetooth flackerte sonst alle 10 s im Panel."""
         mac = clean_mac(mac)
         self.ensure()
-        self.error = ""
+        if quiet:
+            self.quiet_until = self.clock() + QUIET_S
+        else:
+            self.error = ""
         self.send("connect " + mac)
 
     def disconnect(self, mac):
@@ -640,7 +649,8 @@ class PassThrough:
                                                              stderr=subprocess.PIPE, bufsize=0))
         self.clock = clock
         self.runner = runner               # bluealsa-cli (Bluetooth-Lautsprecher)
-        self.connector = connector or (lambda mac: manager().connect(mac))
+        self.connector = connector or (lambda mac: manager().connect(mac, quiet=True))
+        self.connector_names = connector is None             # Name des Lautsprechers aus der Bluetooth-Liste (nicht in Tests)
         self.conn_t = None
         self.conv = None                   # (Abtastrate, Kanaele, Resampler) des Lautsprechers
         self.idle_t = None                 # seit wann kein Ton kommt (Lautsprecher bekommt Stille)
@@ -710,7 +720,9 @@ class PassThrough:
         mac = self.dev[3:]
         path = dict(speakers(self.runner)).get(mac)
         if path is None:                   # Lautsprecher nicht verbunden: ab und zu anrufen
-            self.error, self.fail_t = "Bluetooth-Lautsprecher nicht verbunden", now
+            nm = manager().found.get(mac, "") if self.connector_names else ""
+            self.error, self.fail_t = ((nm or "Bluetooth-Lautsprecher") + " nicht verbunden: einschalten, oder die Weiterleitung "
+                                       "auf „aus“ stellen, wenn du sie nicht brauchst (der Light-Butler versucht es alle 10 s)"), now
             if self.conn_t is None or now - self.conn_t >= BT_CONNECT_S:
                 self.conn_t = now
                 try:

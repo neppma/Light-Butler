@@ -133,16 +133,25 @@ def sync(base, music_root, opener=urllib.request.urlopen, now=time.time, log=pri
     except urllib.error.HTTPError:                              # aelterer Pi ohne Stand: einmal am Tag alles
         info = {}
     v = str(info.get("v") or "")
-    have = all(os.path.isfile(os.path.join(dest, n)) for _p, n in ITEMS)
+    prev_files = st.get("files") if isinstance(st.get("files"), list) else None   # was beim letzten Mal da war (Windows-Licht-
+    have = all(os.path.isfile(os.path.join(dest, n)) for _p, n in ITEMS if prev_files is None or n in prev_files)   # Rechner: nicht alle)
     new = force or not have or (v and v != st.get("v")) or (not v and now() - float(st.get("t") or 0) >= DAY_S)   # ohne Stand: taeglich
-    files = [n for _p, n in ITEMS]
+    files = [n for _p, n in ITEMS if prev_files is None or n in prev_files]
+    missing = [n for _p, n in ITEMS if n not in files]
     if new:
-        got = {}
+        got, files, missing = {}, [], []
         for path, name in ITEMS:                                # erst alles holen, dann schreiben: halbe Fassungen gibt es nicht
-            data, _cd = _get(base, path, opener)
+            try:
+                data, _cd = _get(base, path, opener)
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                missing.append(name)                            # gibt es am Licht-Rechner nicht (29.11.2026: Windows-Installation
+                continue                                        # eines Freundes hat keine Mac- und Pi-Pakete): den Rest trotzdem
             if name.endswith(".html"):
                 data = fix_help(data.decode("utf-8")).encode("utf-8")
             got[name] = data
+            files.append(name)
         for path, name in OPTIONAL:
             try:
                 data = _get(base, path, opener)[0]
@@ -186,7 +195,8 @@ def sync(base, music_root, opener=urllib.request.urlopen, now=time.time, log=pri
         st = {"v": v, "t": now(), "backup": backup, "files": files}
         _write(os.path.join(dest, STAND), json.dumps(st, ensure_ascii=False).encode("utf-8"))
     mb = sum(os.path.getsize(os.path.join(dest, n)) for n in files + [backup] if n and os.path.isfile(os.path.join(dest, n))) / 1e6
-    return {"dir": dest, "v": v, "new": bool(new), "files": files + ([backup] if backup else []), "backup": backup, "mb": round(mb, 1)}
+    return {"dir": dest, "v": v, "new": bool(new), "files": files + ([backup] if backup else []), "backup": backup, "mb": round(mb, 1),
+            "missing": missing}
 
 
 def report(base, res, opener=urllib.request.urlopen, err=""):

@@ -159,6 +159,8 @@ GROUP_LABELS = [("bar", "Docooler"), ("wash", "Washes"), ("barlight", "PAR Barli
                 ("api", "API")]   # API (Wunsch 23.11.2026): kein Licht, daempft nur masterDim/helligkeit in /api/takt
 
 
+OUT_DELAY_MAX = 300                                         # ms, Ausgleich je Ausgang (29.11.2026)
+
 class Show:
     def __init__(self, rig, src, master=1.0, strobe=False, gamma=2.2, base=0.10,
                  attack=0.01, release=0.15, white=True, strobe_hz=6.0, flash_every=16, move="all", bar_sway=1.0,
@@ -277,6 +279,8 @@ class Show:
         self.auto_colors = []                            # im Panel gewaehlte Farbtoene (Mehrfachauswahl), ab 2 wechseln sie sich ab
         self.takt_mark = None                            # (Schlag, Zeit) des letzten Beats fuer /api/takt
         self.lead_t = 0.0                                # Ton-Licht-Versatz minus: bis hier zaehlt ein gehoerter Schlag nicht doppelt
+        self.kick_beat_t = -1e9                          # karge Stellen: Zeit des letzten Kicks, der als Schlag zaehlte
+        self.kick_beat_n = 0                             # karge Stellen: so viele Kicks zaehlten als Schlag (Einstellung sparse_kick)
         self.av_lead_on = False                          # Vorhersage gerade aktiv (Anzeige im Panel)
         self.sync_test, self.sync_t, self.sync_until = False, -9.0, 0.0   # Testpuls (Ton und Licht abgleichen)
         self.takt_enter = None                           # Schlag, ab dem der Abschnitt gilt (/api/takt)
@@ -318,7 +322,10 @@ class Show:
         self.dc_mask, self.dc_vega = None, 1.0
         self._dc_rng = random.Random(7)                      # eigener Zufall: die uebrige Show bleibt unberuehrt
         self.beam_used = False                              # Beam hat Kanaele gesetzt, die beim Zurueck wiederhergestellt werden
+        self.out_delays = {}                                # Ausgleich je Ausgang in ms (29.11.2026), Ziel -> ms, in levels.json
+        self.sync_only = ""                                 # Testpuls nur auf diesem Ausgang ("" = alle)
         self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
+        self.warn_hide = []                                 # Hinweise oben, die das Panel nicht zeigen soll (29.11.2026), in levels.json
         self._levels_load()                                 # Hauptdimmer, Gruppen-Dimmer, Blitze pro Sekunde, Beam (levels.json)
         self.solo = None                                           # Einzel-Strobe: {"fx", "until", "rate", "test"} oder None
         self.solo_last, self.solo_next_t = "", 0.0
@@ -558,6 +565,16 @@ class Show:
             self.last_act = now
         if self.bpm_unsure:                       # Tempo noch nicht sicher: die Schlaege von aubio zaehlen nicht, der Kick fuehrt
             new_beats = 0
+        if new_beats and src == "audio" and f.bpm > 0 and now - self.kick_beat_t < 0.5 * 60.0 / f.bpm:
+            new_beats -= 1                                      # aubio meldet den eben als Kick gezaehlten Schlag nach: nicht doppelt
+        if (new_kicks and not new_beats and src == "audio" and c["sparse_kick"] > 0.5 and f.bpm > 0
+                and self.takt_clock.stable(now)):               # karge Stelle: Kick genau auf dem erwarteten Schlag, den aubio
+            b = self.takt_clock.at(now)                         # verpasst hat, zaehlt als Schlag (29.11.2026, Testbeat am Pi)
+            per = 60.0 / f.bpm
+            if b is not None and abs(b - round(b)) < 0.2 and (self.beat_t is None or now - self.beat_t > 0.6 * per) and round(b) > self.step:
+                new_beats = 1
+                self.kick_beat_n += 1
+                self.kick_beat_t = now
         lead = max(0.0, -c["av_offset_ms"]) / 1000.0           # Ton-Licht-Versatz minus (29.11.2026): Schlag aus der Takt-Uhr
         lead_on = lead > 0 and f.bpm > 0 and self.takt_clock.stable(now)   # vorausrechnen, nur bei gleichmaessigem Takt
         self.av_lead_on = lead_on
@@ -698,7 +715,8 @@ class Show:
             if self.showman is not None and self.showman.dirty and not sm_on:
                 self.showman.release()                              # Show zu Ende: Geraete zurueck, AUTO uebernimmt
             solo_key = self._auto_solo_key(sm_on)
-            full = self.override == "allbright"                # Sonnenbrille: immer 100 %, auch ohne Gruppen-Fader
+            full = (self.override == "allbright"               # Sonnenbrille: immer 100 %, auch ohne Gruppen-Fader;
+                    or (self.sync_test and self.override != "blackout"))   # ebenso der Testpuls (29.11.2026, Wunsch von Markus)
             for fx in self.rig.fixtures:
                 key = GROUP_KEYS.get(fx.group, "")
                 fx.level = 1.0 if full else self.glevel.get(key, 1.0)
@@ -811,6 +829,8 @@ class Show:
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
             self.output.delay_frames = self._delay_frames()   # Licht-Verzoegerung plus Ton-Licht-Versatz plus
             self.output.delay_now = self.override == "blackout"
+            self.output.hard = bool(self.sync_test)           # Testpuls: Nanoleaf ohne Ueberblendung, jede Aenderung sofort
+            self.output.target_delay = {t: int(round(ms / 25.0)) for t, ms in self.out_delays.items() if ms > 0}
             self.output.notify()
         if self.matrix is not None:                            # Pixel-Matrix (wled_matrix.py): eigenes Ziel, liest nur den Zustand
             self._matrix_tick(now, dt, f, new_beats, new_kicks, new_hats, frozen)
@@ -1044,7 +1064,7 @@ class Show:
                 pass
             elif self.build_hold > c["build_hold_s"] and now - self.last_drop > c["build_cooldown_s"]:
                 self._enter("build", now)
-            elif f.db_short < max_db - c["gap_drop_db"]:     # ploetzliche Stille
+            elif f.db_short < max_db - c["gap_drop_db"] and not self._gap_wait(now, f):   # ploetzliche Stille
                 self._enter("gap", now)
             elif self.below > c["break_hold_s"] and kicks_recent <= 1:          # leise UND ohne Kick = Break
                 self._enter("break", now)
@@ -1084,6 +1104,14 @@ class Show:
             self._enter("normal", now)
         target = {"break": c["break_dim"], "idle": 0.12, "gap": 0.0}.get(self.state, 1.0)
         self.dim += (1 - math.exp(-dt / 0.6)) * (target - self.dim)
+
+    def _gap_wait(self, now, f):
+        """Einstellung sparse_kick (29.11.2026, Testbeat am Pi: nur Kicks mit Stille dazwischen galten als Dauer-Pause): bei
+        gleichmaessigem Takt gilt ein Pegelabfall erst als Pause, wenn der naechste Schlag ausbleibt (letzter Kick laenger als
+        1,25 Schlaege her). Aus = sofort wie frueher."""
+        if self.cfg["sparse_kick"] < 0.5 or f.bpm <= 0 or not self.kick_times or not self.takt_clock.stable(now):
+            return False
+        return now - self.kick_times[-1] < 1.25 * 60.0 / f.bpm
 
     TALK_S = 6.0            # so lange muss es nach Sprache aussehen
     TALK_CLAR = 0.15        # Schlag-Klarheit darunter: kein regelmaessiger Schlag (Musik mit Beat um 0,6, weicher Beat 0,3)
@@ -1361,6 +1389,11 @@ class Show:
                     self.glevel[k] = max(0.0, min(1.0, float(v)))
             if "blitz_hz" in d:
                 self.blitz_hz = snap_blitz(float(d["blitz_hz"]))
+            if isinstance(d.get("warn_hide"), list):           # Hinweise oben ausgeblendet
+                self.warn_hide = [str(x)[:80] for x in d["warn_hide"] if isinstance(x, str)][:60]
+            if isinstance(d.get("out_delays"), dict):          # Ausgleich je Ausgang
+                self.out_delays = {str(k)[:80]: int(max(0, min(OUT_DELAY_MAX, round(float(v) / 10) * 10)))
+                                   for k, v in list(d["out_delays"].items())[:20]}
             if isinstance(d.get("av_offsets"), dict):          # Ton-Licht-Versatz je Audio-Eingang
                 self.av_offsets = {str(k)[:80]: int(max(-300, min(300, round(float(v))))) for k, v in list(d["av_offsets"].items())[:20]}
             if isinstance(d.get("beam"), dict):
@@ -1368,6 +1401,25 @@ class Show:
                 self.beam_man = False                  # Start immer im Autopilot, die Werte bleiben gemerkt
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"Hinweis: levels.json nicht lesbar ({e}), Dimmer auf Startwerten")
+
+    def out_list(self):
+        """Ausgaenge fuer den Ausgleich je Ausgang (29.11.2026): nur vorhandene (Einstellung *_have), mit Namen fuers Panel.
+        Gibt es nur einen, ist die Liste leer (dann reicht der Ton-Licht-Versatz)."""
+        out = []
+        for t in self.rig.targets():
+            if t == self.rig.target:
+                kind, name = "ola", "DMX-Kette"
+            elif str(t).startswith("nanoleaf:"):
+                kind, name = "nano", "Nanoleaf"
+            else:
+                names = [fx.name for fx in self.rig.fixtures if fx.target == t]
+                kind, name = "wled", ", ".join(names[:3]) or str(t)
+            if self.cfg[kind + "_have"] < 0.5:
+                continue
+            if kind == "ola" and not any(not fx.target for fx in self.rig.fixtures):
+                continue
+            out.append({"t": t, "name": name, "ms": self.out_delays.get(t, 0)})
+        return out if len(out) > 1 else []
 
     def _delay_frames(self):
         """Ausgabe so viele Licht-Bilder spaeter: Licht-Verzoegerung (25.11.2026) plus positiver Ton-Licht-Versatz (29.11.2026)."""
@@ -1403,7 +1455,8 @@ class Show:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"master": round(self.master, 3), "glevel": {k: round(v, 3) for k, v in self.glevel.items()},
                            "blitz_hz": self.blitz_hz, "beam": self.beam,
-                           "beam_man": self.beam_man, "av_offsets": self.av_offsets}, f, indent=1)
+                           "beam_man": self.beam_man, "av_offsets": self.av_offsets, "warn_hide": self.warn_hide,
+                           "out_delays": self.out_delays}, f, indent=1)
             os.replace(tmp, self.levels_path)
         except OSError:
             pass
@@ -2389,6 +2442,28 @@ class Show:
                 self.override = "blackout" if d["blackout"] else None
             if "allbright" in d:
                 self.override = "allbright" if d["allbright"] else None
+            if "warn_hide" in d:                               # Hinweise oben: anzeigen oder nicht (Einstellungen, Bedienung)
+                key, hide = str(d["warn_hide"].get("key") or "")[:80], bool(d["warn_hide"].get("hide"))
+                if not key:
+                    raise ValueError("Hinweis fehlt")
+                self.warn_hide = [k for k in self.warn_hide if k != key] + ([key] if hide else [])
+                del self.warn_hide[:-60]
+                self.levels_dirty_t = time.monotonic()
+            if "out_delay" in d:                               # Ausgleich je Ausgang (29.11.2026): {t: Ziel, ms: 0..300}
+                t = str(d["out_delay"].get("t") or "")[:80]
+                if t not in {o["t"] for o in self.out_list()}:
+                    raise ValueError("Ausgang unbekannt")
+                ms = int(max(0, min(OUT_DELAY_MAX, round(float(d["out_delay"].get("ms") or 0) / 10) * 10)))
+                if ms:
+                    self.out_delays[t] = ms
+                else:
+                    self.out_delays.pop(t, None)
+                self.levels_dirty_t = time.monotonic()
+            if "sync_only" in d:                               # Testpuls nur auf einem Ausgang ("" = alle)
+                t = str(d["sync_only"] or "")[:80]
+                if t and t not in {o["t"] for o in self.out_list()}:
+                    raise ValueError("Ausgang unbekannt")
+                self.sync_only = t
             if "sync_test" in d:                               # Ton und Licht abgleichen: Testpuls an/aus (geht nach 10 min aus)
                 self.sync_test = bool(d["sync_test"])
                 self.sync_until = -1.0 if self.sync_test else 0.0   # Ende setzt das naechste Bild (Zeit der Show)
@@ -3579,8 +3654,9 @@ class Show:
                 "beat_ago": None if self.beat_t is None else round(max(0.0, time.time() - self.beat_t), 3),
                 "beat_bpm": round(self._bpm_show(), 2),
                 "beat_clear": round(float(getattr(self.src, "beat_clarity", -1.0)), 2), "bpm_unsure": self.bpm_unsure,
-                "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "av_offset_ms": round(self.cfg["av_offset_ms"]),
+                "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "warn_hide": self.warn_hide, "av_offset_ms": round(self.cfg["av_offset_ms"]),
                 "av_input": self._av_key or "", "av_offsets": self.av_offsets,
+                "out_list": self.out_list(), "sync_only": self.sync_only,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
                 "fog_wait": 0 if self._fog_clock() < self.fog_end else max(0, round(self.fog_end + self._fog_cool() - self._fog_clock())),
@@ -4222,14 +4298,34 @@ class Show:
         if self.home is None:
             return {}
         out = {}
+        wf = getattr(self.home, "watched", None)            # Haken "oben rot, wenn aus" (29.11.2026), Startwert power_watch
+        if wf is not None:
+            watched = wf()
+        else:                                               # aelteres Haus-Modul: nur power_watch aus der Datei
+            watched = set()
+            for v in (self.home.ccu.get("power_watch") or {}).values():
+                watched |= {v} if isinstance(v, str) else set(v or [])
+        left = set(watched)
         for key in ("power_for", "power_watch"):           # power_watch: Geraete ohne Erreichbarkeit (DMX-Bus, Musikanlage)
             for name, devs in (self.home.ccu.get(key) or {}).items():
                 ids = [devs] if isinstance(devs, str) else list(devs or [])
                 ok = [i for i in ids if i != self.home.ccu.get("fog_power")      # Nebelmaschine nie von hier (Rauchmelder-Rueckfrage)
                       and (self.home.by_id.get(i) or {}).get("kind") == "switch"]
-                if ok:
-                    out[str(name)] = {"ids": ok, "label": ", ".join(self.home.by_id[i]["label"] for i in ok),
-                                      "on": all(self.home.state.get(i, {}).get("on") for i in ok), "watch": key == "power_watch"}
+                if not ok:
+                    continue
+                w = key == "power_watch" and all(i in watched for i in ok)
+                if key == "power_watch" and not w:
+                    continue                                # im Panel abgehakt
+                left -= set(ok) if w else set()
+                out[str(name)] = {"ids": ok, "label": ", ".join(self.home.by_id[i]["label"] for i in ok),
+                                  "on": all(self.home.state.get(i, {}).get("on") for i in ok), "watch": w or out.get(str(name), {}).get("watch", False)}
+        for i in sorted(left):                              # im Panel angehakt (zum Beispiel Disco): eigener Eintrag mit seinem Namen
+            name = self.home.by_id[i]["label"]
+            if name in out and out[name]["ids"] == [i]:
+                out[name]["watch"] = True
+                continue
+            out[name if name not in out else name + " (Schalter)"] = {"ids": [i], "label": name, "watch": True,
+                                                                     "on": bool(self.home.state.get(i, {}).get("on"))}
         return out
 
     def _power_off(self):
@@ -4573,18 +4669,33 @@ class Show:
         if now >= self.sync_until:
             self.sync_test = False
         self._render_blackout()
-        if now - self.sync_t >= self.SYNC_FLASH_S:
+        only = self.sync_only                               # nur ein Ausgang (Ausgleich je Ausgang einstellen)
+        ok = (lambda fx: (fx.target or self.rig.target) == only) if only else (lambda fx: True)
+        flash = now - self.sync_t < self.SYNC_FLASH_S
+        for fx in self.rig.fixtures:                        # Effektband (Preset-Modus): Solid weiss, Helligkeit blitzt (29.11.2026)
+            if "preset" in fx.map and "dimmer" in fx.map and not fx.locked and ok(fx):
+                fx.set("preset", fx.extra.get("preset_blitz", 35))
+                fx.set("dimmer", 255 if flash else 0)
+        if not flash:
             return
+        if only:                                            # Ambiente-WLEDs (Theke, Couchtisch) blitzen nur, wenn genau ihr
+            for fx in self.rgb_amb:                         # Ausgang gewaehlt ist: zum Einstellen des Ausgleichs
+                if fx.target and fx.target == only and not fx.locked:
+                    for zi in range(len(fx.zones())):
+                        self.paint(fx, zi, 1, 1, 1, w=1.0)
         self._full = True
         try:
             for fx, zi in self.bars + self.wash + self.nano:
-                self.paint(fx, zi, 1, 1, 1, w=1.0)
-            for fx in self.fxs:
-                for zi in range(len(fx.zones())):
+                if ok(fx):
                     self.paint(fx, zi, 1, 1, 1, w=1.0)
+            for fx in self.fxs:
+                if ok(fx):
+                    for zi in range(len(fx.zones())):
+                        self.paint(fx, zi, 1, 1, 1, w=1.0)
             for fx in self.spot:
-                fx.set("dimmer", 255)
-                fx.set("shutter", 255)
+                if ok(fx):
+                    fx.set("dimmer", 255)
+                    fx.set("shutter", 255)
         finally:
             self._full = False
 

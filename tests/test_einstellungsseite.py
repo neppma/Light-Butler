@@ -22,7 +22,7 @@ check(st.index('id="mxbar"') < st.index('id="warnrow"'), "Hinweiszeile unten im 
 check("#warnrow{display:flex;align-items:center;gap:6px;height:24px;" in p and "overflow-x:auto" in p, "feste Hoehe, bei vielen Warnungen wischen, nichts springt")
 check("wh||(S.mode?" in p and "tr('w_allok')" in p, "ohne Warnung: Alle Geraete erreichbar, aber erst mit echten Daten")
 check("catch(e){const wr=document.getElementById('warnrow');if(wr){wr.dataset.h='';wr.innerHTML=''}" in p, "Verbindung weg: keine alte Entwarnung stehen lassen")
-check(p.index("wh=warnl.map") < p.index("wbtn('i','Antippen = Art-Net"), "fehlende Geraete zuerst, sie sind am wichtigsten")
+check(p.index("wh=warnl.filter(n=>sh('n:'+n)).map") < p.index("wbtn('i','Antippen = Art-Net"), "fehlende Geraete zuerst, sie sind am wichtigsten")
 s = p.index('<div id="setsec">')
 sec = p[s:p.index('<div id="fxsec">')]
 check('<div class="s2lnav" data-back="/" data-cur="settings" data-title="h_setpage">' in sec and all(k in sec for k in ('id="sethome"', 'id="setq"', 'id="fxlink"', 'href="/dmx"')),

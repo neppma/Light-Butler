@@ -13,6 +13,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAC_DIRS = (os.path.join(HERE, "pakete", "mac"), os.path.join(os.path.dirname(HERE), "mac"))
 WIN_DIRS = (os.path.join(HERE, "helfer"), os.path.join(os.path.dirname(HERE), "mac", "stems"))
+STEM_FILES = ("stems_show.py", "stem_curves.py", "install_stems.ps1")   # wie showman/api.HELFER
 # Light-Butler.exe (15.11.2026): fertiges ZIP vom Windows-PC; am Pi in pakete/windows (deploy.sh push), am Mac in windows/build
 EXE_NAME = "light-butler-windows-exe.zip"
 EXE_FILES = (os.path.join(HERE, "pakete", "windows", EXE_NAME), os.path.join(os.path.dirname(HERE), "windows", "build", EXE_NAME))
@@ -235,6 +236,12 @@ def _add_programs(z, base, prefix):
     for n, p in _pi_docs(base).items():
         if not os.path.isfile(os.path.join(base, n)):
             _add(z, p, prefix + n)
+    have = set(z.namelist())                              # Pegelkurven-Helfer fuer /helfer/ (29.11.2026: am Windows-Licht-Rechner
+    for n in STEM_FILES:                                   # fehlten sie, die Anleitung zum Installieren lief ins Leere)
+        dest = prefix + "helfer/" + n
+        src = next((os.path.join(d, n) for d in (os.path.join(base, "helfer"),) + WIN_DIRS if os.path.isfile(os.path.join(d, n))), None)
+        if src and dest not in have:
+            _add(z, src, dest)
 
 
 def pi_zip(base=HERE, own=False):

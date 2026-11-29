@@ -42,7 +42,8 @@ wp = open(os.path.join(ROOT, "pi", "webpanel.py"), encoding="utf-8").read()
 for k in ("ola", "wled", "nano"):
     check('id="%s_none"' % k in wp and "c({set:{%s_out:0,%s_have:0}})" % (k, k) in wp and "c({set:{%s_out:1,%s_have:1}})" % (k, k) in wp,
           k + ": Knoepfe Aus, An, Nicht vorhanden")
-check("S.wled_out===false&&S.wled_have!==false?wbtn(" in wp and "S.nano_out===false&&S.nano_have!==false?wbtn(" in wp and "S.ola_out===false&&S.ola_have!==false?wbtn(" in wp,
+check("S.wled_out===false&&S.wled_have!==false&&sh('wled')?wbtn(" in wp and "S.nano_out===false&&S.nano_have!==false&&sh('nano')?wbtn(" in wp
+      and "S.ola_out===false&&S.ola_have!==false&&sh('dmx')?wbtn(" in wp,
       "keine orange Warnung, wenn nicht vorhanden")
 check('if (n in names.values() and not have("wled")) or (n == "Nanoleaf" and not have("nano")):' in wp and 'not have("ola")' in wp, "keine Erreichbarkeits-Pruefung")
 finish("test_geraete_nicht_vorhanden")

@@ -144,7 +144,8 @@ check(spec["key_write"].default == 0.0 and spec["energy_write"].default == 0.0, 
 link_src = open(os.path.join(ROOT, "pi", "mixxx_link.py"), encoding="utf-8").read()
 check('if not st["fk"] and isinstance(ki, int) and 1 <= ki <= 24' in link_src, "Licht: Tonart aus der Bruecke nur, wenn Mixxx keine kennt")
 inst = open(os.path.join(BRIDGE, "install_launcher.sh"), encoding="utf-8").read()
-check('"$HERE/key_estimate.py"' in inst and '"$HERE/id3_tags.py"' in inst, "install_launcher.sh kopiert die neuen Dateien")
+check(('"$HERE/key_estimate.py"' in inst and '"$HERE/id3_tags.py"' in inst) or '"$HERE"/*.py' in inst,
+      "install_launcher.sh kopiert die neuen Dateien (alle *.py, test_installer_dateien)")
 
 # ---- Energie geschaetzt neben Mixed In Key ----
 import energy_level as el   # noqa: E402

@@ -63,5 +63,6 @@ care = open(os.path.join(SM, "care.js"), encoding="utf-8").read()
 check("href: '/musik/dateinamen', tool: true" in care and "' tool' :" in care and ".nr.tool { font-size: 22px" in open(os.path.join(SM, "care.html"), encoding="utf-8").read(),
       "Werkzeug in der Datenpflege, Zahnrad gross im Kreis")
 for sh in ("mac/helper/install_helper.sh", "mac/mixxx_bridge/install_launcher.sh"):
-    check("fname_tags.py" in open(os.path.join(ROOT, sh), encoding="utf-8").read(), sh + " installiert fname_tags.py")
+    t = open(os.path.join(ROOT, sh), encoding="utf-8").read()
+    check("fname_tags.py" in t or '"$SRC"/*.py' in t or '"$HERE"/*.py' in t, sh + " installiert fname_tags.py (alle *.py, test_installer_dateien)")
 finish("test_tags_dateinamen")

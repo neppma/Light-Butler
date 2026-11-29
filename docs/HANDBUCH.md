@@ -194,6 +194,8 @@ Unten im Statusbereich steht immer die Hinweiszeile. Ist alles in Ordnung, steht
 - **blau:** Art-Net von außen, ein offener Neustart oder **SHOW LÄUFT**. Antippen führt hin.
 - **⏻ davor:** das Gerät hängt an einer HomeMatic-Steckdose, die aus ist. Antippen schaltet sie nach einer Rückfrage ein.
 
+Was dort erscheinen darf, legst du selbst fest: unter Einstellungen → Bedienung → **Hinweise oben** je Hinweis ein Haken, und unter Einstellungen → Haus beim Bearbeiten je Schalter **oben rot, wenn aus** (zum Beispiel der Schalter, an dem Lichter hängen).
+
 ## Szenen und Effekte
 
 ### Szenen wählen
@@ -240,7 +242,7 @@ Schnelles Blitzen kann bei empfindlichen Menschen **epileptische Anfälle** ausl
 2. Danach gilt eine Pause von 20 Sekunden. Der Knopf zeigt die Restzeit.
 3. Hängt die Nebelmaschine an einer HomeMatic-Steckdose, schaltet der erste Druck sie ein. Das Panel fragt vorher nach den **Rauchmeldern**. Nebel gibt es erst nach der Aufheizzeit.
 
-Die kleine Zeile auf dem Knopf zeigt den Zustand: **aus · tippen**, **heizt**, **bereit**, Restzeit oder **Pause**. Die Nebelmaschine läuft nie von allein.
+Die kleine Zeile auf dem Knopf zeigt den Zustand: **aus · tippen = an**, **heizt**, **bereit**, Restzeit oder **Pause**. Die Nebelmaschine läuft nie von allein.
 
 ## Showmanager
 
@@ -601,10 +603,12 @@ Mit dem **DMX-Debugger** (**⚙** → **Technik**) setzt du jeden DMX-Kanal einz
 Kommt das Licht nicht genau auf dem Schlag, gleichst du es unter Einstellungen → Ton und Musik → **Ton und Licht abgleichen** ab:
 
 1. Den **Testbeat** (100 BPM) über die Anlage abspielen, am besten auf demselben Weg wie sonst die Musik. Er lässt sich dort abspielen oder herunterladen.
-2. **Testpuls an:** Alle Lichter sind dunkel und blitzen kurz weiß auf jedem Schlag.
+2. **Testpuls an:** Alle Lichter sind dunkel und blitzen kurz weiß auf jedem Schlag, voll hell und hart ein und aus (auch das Nanoleaf, Gruppen-Regler zählen dabei nicht).
 3. Den **Ton-Licht-Versatz** verschieben (Regler oder −10/+10), bis Kick und Blitz für dein Ohr zusammenfallen. Kommt der Blitz nach dem Kick: nach minus. Kommt er davor: nach plus.
 
 Der Wert gilt für den gerade gewählten Audio-Eingang. Wechselst du den Eingang (zum Beispiel auf Bluetooth), gilt dessen eigener Wert. Ein neuer Eingang beginnt bei 0. Minus wirkt nur bei gleichmäßigem Takt, sonst kommt das Licht wie gehört. Der Testpuls geht nach 10 Minuten von selbst aus.
+
+**Ausgleich je Ausgang:** Hast du mehrere Ausgänge (DMX-Kette, Streifen über WLAN, Nanoleaf), kommt das Licht über WLAN oft etwas später. Darunter steht dann je vorhandenem Ausgang ein eigener Regler (0 bis 300 ms). Zuerst mit dem Testpuls alle Ausgänge zusammen blitzen lassen und den schnelleren so viel Verzögerung geben, bis alle gleichzeitig blitzen (der langsamste bleibt auf 0). Mit **nur dieser** blitzt nur ein Ausgang. Danach mit dem Ton-Licht-Versatz alle zusammen auf den Kick stellen. Ausgänge, die als „nicht vorhanden“ eingestellt sind, haben keinen Regler.
 
 ### Eichstück
 

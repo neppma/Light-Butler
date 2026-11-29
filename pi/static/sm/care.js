@@ -30,8 +30,8 @@
   }
   // Schritte: n = Zahl offen (null = unbekannt, undefined = keine Zahl, von Hand abhaken)
   const STEPS = [
-    { grp: 'Vorbereitung', id: 'backup', t: 'Sicherung', d: 'den Musik-Stick sichern, bevor viel geändert wird', manual: true, note: () => V.mxbak, auto: () => V.stick,
-      how: ['Den Musik-Stick auf eine andere Platte kopieren (Finder, Time Machine oder ein Synchronisationsprogramm), dann hier „Erledigt“ drücken. Sichert ihn dein NAS-Sync (Job mit dem Musikordner als Quelle), liest die Seite das Datum aus dessen Protokoll und hakt von selbst ab.',
+    { grp: 'Vorbereitung', id: 'backup', t: 'Sicherung', d: 'den Musikordner sichern, bevor viel geändert wird', manual: true, note: () => V.mxbak, auto: () => V.stick,
+      how: ['Den Musikordner auf eine andere Platte kopieren (Finder, Time Machine oder ein Synchronisationsprogramm), dann hier „Erledigt“ drücken. Sichert ihn dein NAS-Sync (Job mit dem Musikordner als Quelle), liest die Seite das Datum aus dessen Protokoll und hakt von selbst ab.',
         'Die Mixxx-Datenbank (Hotcues, Kisten, Playlists, die nicht in den MP3s stehen) sichert die App „Light-Butler Mixxx“ bei jedem Start selbst, die letzten fünf liegen in ~/Light-Butler-Daten/mixxx-sicherung. Dafür ist nichts zu tun.'] },
     { id: 'import', t: 'Neue Musik importieren', d: 'Lieder aus dem Wartebereich „musik-import“ neben dem Musikordner vorhören, taggen und an ihren Platz im Musikordner verschieben', href: '/musik/import',
       n: () => V.imp, unit: 'im Wartebereich', tool: true },

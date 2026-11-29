@@ -20,4 +20,6 @@ src = open(texts.__file__, encoding="utf-8").read()
 check('"auto_on_sub": ("● läuft", "● running")' in src and '"auto_off_sub": ("aus · von Hand", "off · manual")' in src
       and '"auto_show_sub": ("● Show läuft", "● show running")' in src, "Texte deutsch und englisch")
 
+check("line-height:1.15;flex:1 1 92px;overflow:hidden" in css, "feste Grundbreite: der Knopf springt nicht, wenn der Text wechselt")
+
 finish("test_auto_knopf")

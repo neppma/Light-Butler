@@ -174,6 +174,8 @@ DEFS = [
       24.0, 8.0, 60.0, 1.0, "s"),
     P(G_PHASE, "gap_drop_db", "Pause (Stille vor dem Drop): Pegelsturz", "So stark muss der Pegel ploetzlich fallen, damit eine kurze Stille erkannt wird.",
       10.0, 4.0, 20.0, 0.5, "dB"),
+    P(G_PHASE, "sparse_kick", "Karge Stellen (nur Kick) als Musik erkennen", "An: Stellen mit Kick und Stille dazwischen (trockenes Intro, Minimal) bleiben Musik. Ein Kick genau dort, wo der Takt den naechsten Schlag erwartet, zaehlt als Schlag, wenn die Beat-Erkennung ihn verpasst (aubio fand dort nur jeden dritten), und ein ploetzlicher Pegelabfall gilt erst als Pause vor dem Drop, wenn der naechste Schlag ausbleibt (bei einer echten Pause wird das Licht dadurch bis zu einem Schlag spaeter dunkel). Aus = wie frueher.",
+      1.0, 0.0, 1.0, 1.0, "switch:Aus|An"),
     P(G_PHASE, "return_db", "Rueckkehr nach Stille oder Break: Abstand", "Ein Drop nach einer Stille oder einem Break entsteht nur, wenn der Pegel wieder bis auf so viel an den Pegel vor der Pause herankommt. Verhindert Drops bei Rauschen und in leiseren Passagen mit weiterlaufendem Beat.",
       6.0, 3.0, 30.0, 1.0, "dB"),
     P(G_PHASE, "gap_max_s", "Pause: laengstens", "Nach dieser Zeit endet die kurze Stille spaetestens mit einem Drop.",

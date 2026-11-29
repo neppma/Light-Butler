@@ -52,7 +52,8 @@ check(top + "helfer/helper/helper.py" in names and top + "helfer/mixxx_bridge/fo
 check(not [n for n in names if "/helfer/stems/" in n or n.endswith(("install_mac.sh", ".sqlite"))],
       "ohne Pegelkurven (eigenes Paket), Mac-Installer und Datenbanken")
 z2 = zipfile.ZipFile(io.BytesIO(pakete.windows_zip(base, mac_dirs=(tempfile.mkdtemp(),))))
-check(not [n for n in z2.namelist() if "/helfer/" in n], "ohne Mac-Dateien (Pi ohne push): Paket ohne Helfer, aber vollstaendig")
+check(not [n for n in z2.namelist() if "/helfer/" in n and "/lichtshow/helfer/" not in n],
+      "ohne Mac-Dateien (Pi ohne push): Paket ohne Helfer, aber vollstaendig (lichtshow/helfer/ = Demucs-Dateien)")
 
 # ---- Installationsskript ----------------------------------------------------------------------------------------
 ps1 = open(os.path.join(PI, "install_windows.ps1"), "rb").read()
