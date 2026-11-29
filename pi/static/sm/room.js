@@ -230,14 +230,14 @@
     const t = c.currentTime, out = c.createGain();
     out.gain.value = 0.35; out.connect(c.destination);
     const echo = c.createDelay(1.0), fb = c.createGain(), lp = c.createBiquadFilter();
-    echo.delayTime.value = 0.42; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1800;
+    echo.delayTime.value = 0.45; fb.gain.value = 0.4; lp.type = 'lowpass'; lp.frequency.value = 1100;
     echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(out);
-    for (const [f, a] of [[1180, 1], [2360, 0.12]]) {          // Grundton und leiser Oberton: hell, glockig
+    for (const [f, a] of [[620, 1], [1240, 0.1]]) {            // Grundton und leiser Oberton (Rueckmeldung: 1180 Hz war viel zu hoch)
       const o = c.createOscillator(), g = c.createGain();
       o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.985, t + 1.6);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 2.6);
       o.connect(g); g.connect(out); g.connect(echo);
-      o.start(t); o.stop(t + 2.3);
+      o.start(t); o.stop(t + 2.7);
     }
     setTimeout(() => { try { out.disconnect(); fb.disconnect(); } catch (e) { /* schon weg */ } }, 5000);
   }
