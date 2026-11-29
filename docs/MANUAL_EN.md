@@ -377,7 +377,7 @@ The button **🧹 Library care** in the music library shows a recipe for tidying
 - **File names:** songs whose file name does not match the tags, with the proposal "Artist - Title" for renaming.
 - **Enter energy:** writes the estimated energy level into MP3s without a level.
 - **Genres:** counts all genres, proposes merges and writes only the genre field. The light style comes along.
-- **Damaged files:** files that cannot be played. MP3s can often be **repaired**, the original goes to the recycle bin. Below are MP3s that do not get into the music database, with their real format plus the first bytes of the file: often it is no MP3 at all (YouTube downloaders save M4A or WebM as “.mp3”). **To convert** puts it with the right ending into the import, where it becomes an MP3. The import also detects such files by itself.
+- **Damaged files:** files that cannot be played. MP3s can often be **repaired**, the original goes to the recycle bin. Below are MP3s that do not get into the music database, with their real format plus the first bytes of the file: often it is no MP3 at all (YouTube downloaders save M4A or WebM as “.mp3”). **To convert** puts it with the right ending into the import, where it becomes an MP3. The import also detects such files by itself; there the button **Kopf** (header) shows for every song what is really inside the file.
   - If the program ffmpeg is missing on the music computer (needed on Windows for checking, repairing, converting and Shazam), the page shows step by step how to install it.
 - **Loose album songs:** songs of an album lying next to the album folder; the tool moves them into the folder if you like. Every step can be undone.
 
@@ -811,6 +811,7 @@ You recognise most problems from the notice line and the status field. More help
 ## About Light-Butler and licence
 
 - **Light-Butler** is free software under the **GNU General Public License version 3 (GPLv3)**, without any warranty.
+- **Update** (Settings → System): **Nachsehen** (check) shows the installed version next to the newest one on GitHub. **Aktualisieren** (update) downloads the new programs, replaces only these (settings, scenes, shows, devices stay), makes a backup first and restarts; the light is off for a few seconds. **Zurück zur vorigen Fassung** (back) restores the backup. If the new version needs a new Python package, the button changes nothing and says that a new installer is needed. Needs internet on the light computer.
 - The **version** (date, time plus a short id, for example “29.11.2026 18:05 · a5db17e”) is shown at the bottom of the settings start page: this way you can compare whether two systems run the same release.
 - The page **About Light-Butler** (bottom of the menu **☰**) shows version, copyright, source code, licence and the internet services used. They only run on request, the light needs no internet.
 - Contact: lightbutler@gmx.at

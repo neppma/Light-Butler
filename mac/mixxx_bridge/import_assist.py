@@ -97,9 +97,10 @@ def tops(root):
 
 
 def artist_dirs(root, top):
-    """{Schluessel: Ordnername} der Interpreten unter <top>/Artists."""
+    """{Schluessel: Ordnername} der Interpreten unter <top>/Artists, ohne Oberordner direkt im Musikordner."""
     try:
-        names = [x for x in os.listdir(os.path.join(root, top, "Artists")) if not x.startswith(".")]
+        d = os.path.join(root, top, "Artists") if top else root
+        names = [x for x in os.listdir(d) if not x.startswith(".") and os.path.isdir(os.path.join(d, x))]
     except OSError:
         return {}
     return {_n(x): unicodedata.normalize("NFC", x) for x in names}
@@ -111,7 +112,7 @@ def suggest(artist, title, top, adirs):
     stem = fc.name_for(a or "Unbekannt", title or "Ohne Titel")
     hit = adirs.get(_n(a)) or adirs.get(_n(first_artist(a)))
     d = hit or fc.clean_stem(fc.short_artist(fc.tidy(a))) or "Unbekannt"
-    return f"{top}/Artists/{d}/{stem}.mp3"
+    return f"{top}/Artists/{d}/{stem}.mp3" if top else f"{d}/{stem}.mp3"     # ohne Oberordner: <Interpret>/... im Musikordner
 
 
 def lib_index(songs):
@@ -245,6 +246,17 @@ def loose_files(root):
                    and os.path.isfile(os.path.join(base, f))), key=str.casefold)
 
 
+def file_head(root, p):
+    """Was steckt in einer Datei (Seite Import, Knopf "Kopf", 29.11.2026)? Nur Dateien im Wartebereich oder im Musikordner."""
+    import folder_lib
+    real = os.path.realpath(p)
+    ok = [os.path.realpath(x) for x in (import_dir(root), root) if x]
+    if not any(real == b or real.startswith(b.rstrip(os.sep) + os.sep) for b in ok) or not os.path.isfile(real):
+        raise ValueError("Datei nicht im Wartebereich oder Musikordner")
+    sn = folder_lib.sniff(real)
+    return {k: sn.get(k) for k in ("kind", "label", "hex", "text", "why", "note", "size", "frame_at", "tag")}
+
+
 def fake_mp3(p):
     """Echte Endung, wenn eine ".mp3" in Wahrheit M4A, WebM, Ogg, WAV, FLAC ... ist, sonst "" (Wunsch von Markus 29.11.2026)."""
     import folder_lib
@@ -332,11 +344,14 @@ def sort_loose(root, songs=None, read=None, now=None, log=None):
     return res
 
 
-def scan(root, songs=None, top="U-MUSIK", read=None):
+def scan(root, songs=None, top="", read=None):
     """Alle MP3s im Wartebereich mit Tags, Vorschlag und vorhandenem Gegenstueck.
     songs() -> Bibliothek (Dicts mit path, artist, title, duration, bitrate). read(p) -> Tags (Standard: folder_lib.read_mp3)."""
     base = import_dir(root)
-    out = {"dir": base, "root": (root or "").rstrip("/"), "top": top, "tops": tops(root) if root else [], "folders": [], "n": 0}
+    tl = tops(root) if root else []
+    if top not in tl:                                      # 29.11.2026: fest "U-MUSIK" (eigene Ordnung von Markus) legte beim
+        top = "U-MUSIK" if "U-MUSIK" in tl else (tl[0] if tl else "")   # Freund einen fremden Ordner an; ohne: direkt im Musikordner
+    out = {"dir": base, "root": (root or "").rstrip("/"), "top": top, "tops": tl, "folders": [], "n": 0}
     import stick_hold
     if stick_hold.held():
         out["held"] = True
@@ -383,7 +398,7 @@ def scan(root, songs=None, top="U-MUSIK", read=None):
                 info = read(p) or {}
             except (OSError, ValueError, IndexError):
                 info = {}
-            unread = ""
+            unread, head = "", None
             if not float(info.get("duration") or 0):          # kein Tonbild (29.11.2026, Datei vom YouTube-Downloader): was ist es?
                 import folder_lib
                 try:
@@ -402,6 +417,7 @@ def scan(root, songs=None, top="U-MUSIK", read=None):
                         unread = f"{sn['why']} (verschieben ging nicht: {e.strerror or e})"
                 else:
                     unread = sn.get("why") or "nicht lesbar"
+                    head = {k: sn.get(k, "") for k in ("label", "hex", "text", "why")}
             try:
                 grp = tag_edit.read_tags(p)["fields"].get("grouping", "")
             except Exception:                                  # noqa: BLE001  Tag unlesbar: Gruppe leer
@@ -418,6 +434,8 @@ def scan(root, songs=None, top="U-MUSIK", read=None):
                    "file": unicodedata.normalize("NFC", f), "artist": a, "title": t, "album": info.get("album") or "", "genre": info.get("genre") or "",
                    "grp": grp, "dur": round(dur), "kbps": int(info.get("bitrate") or 0), "size": os.path.getsize(p),
                    "target": suggest(a, t, top, adirs), "dup": dup, "badtag": bad_tag(a, t), "unread": unread}
+            if head:
+                rec["head"] = head
             rec["exists"] = os.path.exists(os.path.join(root, rec["target"]))
             ke = kres.get(p) if kres else None
             if ke and ke.get("dur"):                          # echte Laenge aus der Klang-Pruefung (VBR ohne Kopf: Schaetzung falsch)
@@ -602,7 +620,13 @@ def other_files(root, jobs=None):
             size = os.path.getsize(p)
         except OSError:
             size = 0
+        import folder_lib
+        try:
+            sn = folder_lib.sniff(p)
+        except OSError:
+            sn = {}
         out.append({"name": f, "size": size, "ext": os.path.splitext(f)[1].lower().lstrip("."), "can": cm.can_convert(p),
+                    "label": sn.get("label", ""), "hex": sn.get("hex", ""), "text": sn.get("text", ""),
                     "state": st.get("state", ""), "error": st.get("error", ""), "out": st.get("name", "")})
     return out
 

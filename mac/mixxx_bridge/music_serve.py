@@ -1422,10 +1422,14 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                     if (parse_qs(u.query).get("other") or [""])[0]:   # Ordner "nicht MP3" mit Stand der Umwandlung
                         self._json(200, {"files": import_assist.other_files(loc.root, import_assist.other_jobs(lambda: loc.root, log))})
                         return
+                    kp = (parse_qs(u.query).get("kopf") or [""])[0]
+                    if kp:                                             # Knopf "Kopf": echtes Format und erste Bytes (29.11.2026)
+                        self._json(200, import_assist.file_head(loc.root, _pf.io(kp)))
+                        return
                     if (parse_qs(u.query).get("count") or [""])[0]:   # Datenpflege: nur zaehlen (billig)
                         self._json(200, {"n": import_assist.count(loc.root)})
                         return
-                    top = (parse_qs(u.query).get("top") or ["U-MUSIK"])[0][:60]
+                    top = (parse_qs(u.query).get("top") or [""])[0][:60]
                     songs = getattr(server, "lib_songs", None)
                     self._json(200, import_assist.scan(loc.root, songs, top))
                 except (OSError, ValueError) as e:

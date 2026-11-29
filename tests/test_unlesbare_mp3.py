@@ -111,6 +111,24 @@ sc = ia.scan(music, songs=[])
 k = next(x for f in sc["folders"] for x in f["songs"] if x["file"] == "kaputt.mp3")
 check(k["unread"] and "kein MP3-Tonbild" in k["unread"], "kaputte MP3 bleibt, mit Hinweis 'nicht lesbar'")
 check(next(x for f in sc["folders"] for x in f["songs"] if x["file"] == "echt.mp3")["unread"] == "", "echte ohne Hinweis")
+check(k.get("head", {}).get("hex", "").startswith("00 00 00") and k["head"]["label"], "nicht lesbare: Kopf (Format, Hex) gleich dabei")
+h = ia.file_head(music, os.path.join(imp, ia.CAT_NEW, "echt.mp3"))
+check(h["kind"] == "mp3" and h["hex"].startswith("49 44 33") and h["text"].startswith("ID3"), f"Knopf Kopf: echte MP3 ({h['hex'][:8]} {h['text'][:3]})")
+try:
+    ia.file_head(music, os.path.join(ROOT, "README.md"))
+    outside = False
+except ValueError:
+    outside = True
+check(outside, "Kopf nur fuer Dateien im Wartebereich oder Musikordner")
+of = {x["name"]: x for x in ia.other_files(music)}
+check(of["webm.webm"]["label"].startswith("WebM") and of["webm.webm"]["hex"].startswith("1A 45 DF A3"), "nicht MP3: Format und Hex je Datei")
+
+# ---- Ziel ohne Oberordner (29.11.2026: beim Freund legte der Import "U-MUSIK" an, den Ordner von Markus) ----
+check(ia.tops(music) == [] and sc["top"] == "", "ohne Oberordner mit Artists: kein fester Ordnername")
+check(next(x for f in sc["folders"] for x in f["songs"] if x["file"] == "echt.mp3")["target"].count("/") == 1
+      and "U-MUSIK" not in json.dumps(sc), "Ziel direkt im Musikordner: <Interpret>/<Datei>")
+os.makedirs(os.path.join(music, "POP", "Artists"))
+check(ia.scan(music, songs=[])["top"] == "POP", "mit Oberordner: der vorhandene")
 
 # ---- Musik-Rechner: /unlesbar ----
 srv = ms.MusicServer([], port=0)
@@ -152,5 +170,6 @@ js = open(os.path.join(ROOT, "pi", "static", "sm", "defekt.js"), encoding="utf-8
 html = open(os.path.join(ROOT, "pi", "static", "sm", "defekt.html"), encoding="utf-8").read()
 check("/unlesbar" in js and "x.hex" in js and "Zum Umwandeln" in js and 'id="ulist"' in html, "Seite Beschaedigte Dateien zeigt sie mit Hex-Werten")
 check("/unlesbar" in open(os.path.join(ROOT, "pi", "static", "sm", "care.js"), encoding="utf-8").read(), "Datenpflege zaehlt sie mit")
-check("data.fake" in open(os.path.join(ROOT, "pi", "static", "sm", "import.js"), encoding="utf-8").read(), "Import-Seite meldet sie")
+ij = open(os.path.join(ROOT, "pi", "static", "sm", "import.js"), encoding="utf-8").read()
+check("data.fake" in ij and "/import?kopf=" in ij and "function headBox" in ij, "Import-Seite meldet sie und zeigt den Kopf je Datei")
 finish("test_unlesbare_mp3")

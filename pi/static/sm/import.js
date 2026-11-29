@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id), esc = SM.esc;
   const mmss = s => s ? Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0') : '';
   const audio = new Audio();
-  let music = '', data = null, playing = '', choice = {}, target = {}, top = 'U-MUSIK', busy = false;
+  let music = '', data = null, playing = '', choice = {}, target = {}, top = '', busy = false;
   // Reiter je Unterordner, Seiten zu PAGE Liedern (Wunsch 10.11.2026: in Haeppchen abarbeiten, nichts wird gemerkt);
   // "Ausfuehren" und "Fuer alle" gelten nur fuer die gezeigte Seite
   const PAGE = 20;
@@ -34,7 +34,7 @@
       data = await mac('/import?top=' + encodeURIComponent(top));
       stamp = Date.now();
     } catch (e) { $('imsg').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; data = null; draw(); return; }
-    if (data.tops && data.tops.length && !data.tops.includes(top)) { top = data.tops.includes('U-MUSIK') ? 'U-MUSIK' : data.tops[0]; return load(); }
+    if (typeof data.top === 'string') top = data.top;       // der Musik-Rechner waehlt einen vorhandenen Oberordner (oder keinen)
     // lose Dateien und Dateien in fremden Ordnern (Archiv ...): Einsortieren in die vier Kategorien (11.11.2026)
     const lo = data.loose || 0, fo = data.foreign || 0, fd = data.foreign_dirs || [];
     $('iloose').hidden = !lo && !fo;
@@ -44,7 +44,8 @@
     $('iother').hidden = !data.other_n;
     $('iothert').textContent = data.other_n ? data.other_n + ' Datei' + (data.other_n === 1 ? '' : 'en') + ' im Ordner „nicht MP3“: hier in MP3 umwandeln, die MP3 kommt in den Wartebereich (danach „Einsortieren“), das Original in den Papierkorb.' : '';
     if (!data.other_n) $('iotherbox').hidden = true; else if (!$('iotherbox').hidden) loadOther();
-    $('top').innerHTML = (data.tops || []).map(t => '<option' + (t === top ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+    $('top').innerHTML = (data.tops || []).map(t => '<option' + (t === top ? ' selected' : '') + '>' + esc(t) + '</option>').join('') ||
+      '<option selected value="">keiner: direkt im Musikordner, je Interpret ein Ordner</option>';
     if (data.missing) $('imsg').innerHTML = 'Es gibt noch keinen Wartebereich: lege neben dem Musikordner einen Ordner <b>' + esc((data.dir || 'musik-import')) + '</b> an und kopiere die neuen Lieder hinein.';
     else $('imsg').textContent = (data.n ? 'Wartebereich: ' + data.dir : 'Der Wartebereich ' + data.dir + ' ist leer.') +
       (data.made && data.made.length ? ' Neu angelegt: ' + data.made.join(', ') + '.' : '');
@@ -96,11 +97,13 @@
         return '<tr class="' + (d === 'skip' ? 'skip' : d === 'trash' ? 'trash' : '') + '">' +
           '<td><div class="cell1"><img class="cvimg" loading="lazy" alt="" src="' + music + '/cover?p=' + encodeURIComponent(s.path) + '&v=' + stamp + '" onerror="this.style.visibility=&quot;hidden&quot;"><span>' +
           '<button class="pb' + (playing === s.path ? ' on' : '') + '" data-p="' + fi + ':' + si + '" title="Vorhören">' + (playing === s.path && !audio.paused ? '❚❚' : '▶') + '</button> ' +
-          '<button class="pb" data-t="' + fi + ':' + si + '" title="Tag bearbeiten">Tag</button></span></div></td>' +
+          '<button class="pb" data-t="' + fi + ':' + si + '" title="Tag bearbeiten">Tag</button> ' +
+          '<button class="pb" data-k="' + fi + ':' + si + '" title="Was steckt wirklich in der Datei? Echtes Format und die ersten Bytes (Hex)">Kopf</button></span></div></td>' +
           '<td><b>' + esc(s.artist || '?') + '</b> – ' + esc(s.title || s.file) + (s.grp ? '<span class="chip">' + esc(s.grp) + '</span>' : '') +
           (s.unread ? ' <span class="chip warnchip" title="Die Musik-Datenbank nimmt diese Datei nicht auf: ' + esc(s.unread) + '. Mehr auf der Seite Beschädigte Dateien (Datenpflege).">⚠ nicht lesbar</span>' : '') +
           (s.badtag ? ' <span class="chip warnchip" title="Der Titel im Tag beginnt mit einer Tracknummer oder ist gleich dem Interpreten (oft der Albumname): erst mit „Tag“ den richtigen Titel eintragen, dann stimmen Abgleich und Ziel.">⚠ Tag prüfen</span>' : '') +
-          '<div class="file">' + esc(s.file) + (s.album ? ' · ' + esc(s.album) : '') + (s.genre ? ' · ' + esc(s.genre) : '') + '</div>' + dup + riv + '</td>' +
+          '<div class="file">' + esc(s.file) + (s.album ? ' · ' + esc(s.album) : '') + (s.genre ? ' · ' + esc(s.genre) : '') + '</div>' +
+          headBox(s.head || heads[s.path]) + dup + riv + '</td>' +
           '<td class="num">' + mmss(s.dur) + '<div class="file">' + (s.kbps ? s.kbps + ' kbit/s' : '') + '</div></td>' +
           '<td><select data-d="' + fi + ':' + si + '">' + opts + '</select></td>' +
           '<td>' + (d === 'move' || d === 'replace' ? '<input type="text" data-g="' + fi + ':' + si + '" value="' + esc(t) + '" spellcheck="false" title="Ziel im Musikordner (Ordner/…/Datei.mp3)">' + ex
@@ -147,8 +150,14 @@
     const b = e.target.closest('button[data-tab]'); if (!b) return;
     tab = data.folders[+b.dataset.tab].name; page = 0; draw();
   });
-  $('folders').addEventListener('click', e => {
+  $('folders').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k) {                                     // Kopf der Datei (29.11.2026): echtes Format, erste Bytes
+      const s = song(b.dataset.k);
+      if (heads[s.path]) { delete heads[s.path]; draw(); return; }
+      try { heads[s.path] = await mac('/import?kopf=' + encodeURIComponent(s.path)); } catch (err) { heads[s.path] = { why: err.message }; }
+      draw(); return;
+    }
     if (b.classList.contains('pgprev') || b.classList.contains('pgnext')) { page += b.classList.contains('pgnext') ? 1 : -1; draw(); window.scrollTo(0, 0); return; }
     if (b.dataset.p) { const s = song(b.dataset.p); play(s.path, (s.artist || '?') + ' – ' + (s.title || s.file)); }
     else if (b.dataset.pr) { const [a_, b_, k_] = b.dataset.pr.split(':'); const c = song(a_ + ':' + b_).rivals[+k_]; play(c.path, 'vorhanden (gleicher Titel): ' + (c.artist || '') + ' – ' + (c.title || '')); }
@@ -206,9 +215,17 @@
   };
   $('bklangstop').onclick = async () => { try { await mac('/import', { op: 'klang_stop' }); } catch (e) { /* */ } };
   klangTick(true);
+  // Kopf einer Datei (29.11.2026, Wunsch von Markus: sehen, was in einer Datei steckt, ohne PowerShell)
+  const heads = {};
+  const mb = n => (n / 1e6).toFixed(1).replace('.', ',') + ' MB';
+  function headBox(h) {
+    if (!h) return '';
+    return '<div class="head"><b>' + esc(h.label || '?') + '</b>' + (h.why ? ' · ' + esc(h.why) : (h.kind === 'mp3' ? ' · lesbar' : '')) +
+      (h.note ? ' · ' + esc(h.note) : '') + (h.size ? ' · ' + mb(h.size) : '') +
+      (h.hex ? '<div class="hex" title="Die ersten 16 Bytes der Datei: ID3 oder FF FB = MP3, ftyp = M4A, OggS = Ogg, 1A 45 DF A3 = WebM, RIFF = WAV">' + esc(h.hex) + '  │  ' + esc(h.text) + '</div>' : '') + '</div>';
+  }
   // Ordner "nicht MP3" (Wunsch 12.11.2026): Dateien sehen, vorhoeren, in MP3 umwandeln, Original in den Papierkorb
   let othTimer = null, other = [], othRun = false;
-  const mb = n => (n / 1e6).toFixed(1).replace('.', ',') + ' MB';
   async function loadOther() {
     try { other = (await mac('/import?other=1')).files || []; } catch (e) { $('iothmsg').textContent = e.message; return; }
     const run = other.some(f => f.state === 'wait' || f.state === 'run');
@@ -216,7 +233,8 @@
       const st = f.state === 'run' ? '<span class="warn">wandelt um …</span>' : f.state === 'wait' ? '<span class="warn">wartet …</span>'
         : f.state === 'ok' ? '<span class="ok">✓ MP3 im Wartebereich, Original im Papierkorb</span>' : f.state === 'err' ? '<span class="bad">' + esc(f.error) + '</span>' : '';
       const busyF = f.state === 'wait' || f.state === 'run';
-      return '<tr><td><button data-oplay="' + esc(f.name) + '" title="Vorhören">' + (playing === 'o:' + f.name ? '■' : '▶') + '</button></td><td>' + esc(f.name) + '</td><td class="warn">' + mb(f.size) + '</td>' +
+      return '<tr><td><button data-oplay="' + esc(f.name) + '" title="Vorhören">' + (playing === 'o:' + f.name ? '■' : '▶') + '</button></td><td>' + esc(f.name) +
+        (f.label ? headBox({ label: f.label, hex: f.hex, text: f.text }) : '') + '</td><td class="warn">' + mb(f.size) + '</td>' +
         '<td><button data-oconv="' + esc(f.name) + '"' + (!f.can || busyF || f.state === 'ok' ? ' disabled' : '') + '>→ MP3</button> ' +
         '<button data-otrash="' + esc(f.name) + '"' + (busyF ? ' disabled' : '') + ' title="Original in den Papierkorb">🗑 Original</button></td><td>' + (f.can ? st : '<span class="warn">diese Dateiart geht nicht</span>') + '</td></tr>';
     }).join('');

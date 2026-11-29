@@ -185,6 +185,11 @@ class Show:
         self.health_level = "ok"                            # Gesamtbewertung aus health.py (Farbe des Herzens)
         self.frames = FrameStats()                          # Bildtakt fuer die Seite Zustand (nur Messung, wirkt nicht aufs Licht)
         self.restart_requested = False                      # Neustart aus dem Panel (nach Aenderungen an den Fixtures)
+        try:                                                # Aktualisieren aus dem Panel (29.11.2026): Programme von GitHub
+            import update as _upd
+            self.updater = _upd.Updater(log=lambda t: setattr(self, "note", t))
+        except Exception:                                   # noqa: BLE001  ohne Knopf laeuft alles andere weiter
+            self.updater = None
         self.allow_poweroff = False                         # Herunterfahren aus dem Panel: nur im echten Betrieb am Pi
         self.power_mode = "pi" if sys.platform.startswith("linux") else "quit"   # Mac/Windows: Knopf beendet das Programm
         self.quit_requested = False                         # Beenden aus dem Panel (Mac/Windows, 16.11.2026)
@@ -524,6 +529,8 @@ class Show:
         self.last_t, self.last_dt = now, dt
         self._t_now = now
         _latin.ENABLED = self.cfg["lyrics_latin"] > 0.5     # Liedtext nur lateinisch (Anzeige, 24.11.2026)
+        if self.updater is not None and self.updater.want_restart and not self.restart_requested:
+            self._update_restart()
         self._takt_keys(now)                                # /api/takt: Effekt-Tasten (nur Anzeige)
         self._takt_level(f, dt)                             # /api/takt: Pegel und Baender der Musik (nur Anzeige)
         if self.output is not None:                        # Ausgabe zum OLA-Pi und zu den WLED-Lichtern nach den Einstellungen schalten
@@ -1412,6 +1419,18 @@ class Show:
                 self.beam_man = False                  # Start immer im Autopilot, die Werte bleiben gemerkt
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"Hinweis: levels.json nicht lesbar ({e}), Dimmer auf Startwerten")
+
+    def _update_restart(self):
+        """Nach dem Aktualisieren neu starten. Den Musik-Teil (Helfer) nur in der Light-Butler.exe beenden: deren Neustart startet
+        ihn mit den neuen Programmen wieder (LB_HELPER_STARTED weg); beim Python-Startskript kaeme er erst beim naechsten Start."""
+        import update as _upd
+        if getattr(self.updater, "helper", False):
+            if getattr(sys, "frozen", False):
+                _upd.stop_helper()
+                os.environ.pop("LB_HELPER_STARTED", None)
+            else:
+                self.updater._set(msg=self.updater.state["msg"] + " Der Musik-Teil (Helfer) nimmt die neue Fassung beim naechsten Start.")
+        self.restart_requested = True
 
     def out_list(self):
         """Ausgaenge fuer den Ausgleich je Ausgang (29.11.2026): nur vorhandene (Einstellung *_have, Matrix mit pm_on), mit Namen
@@ -2498,6 +2517,10 @@ class Show:
                     else:
                         self.out_delays.pop(t, None)
                 self.levels_dirty_t = time.monotonic()
+            if "update" in d:                                  # Aktualisieren: check | run | undo (nur auf Knopfdruck)
+                if self.updater is None:
+                    raise ValueError("Aktualisieren gibt es hier nicht")
+                self.updater.start(str(d["update"]))
             if "sync_only" in d:                               # Testpuls nur auf einem Ausgang ("" = alle)
                 t = str(d["sync_only"] or "")[:80]
                 if t and t not in self._out_keys():
@@ -3695,6 +3718,7 @@ class Show:
                 "beat_clear": round(float(getattr(self.src, "beat_clarity", -1.0)), 2), "bpm_unsure": self.bpm_unsure,
                 "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "warn_hide": self.warn_hide, "av_offset_ms": round(self.cfg["av_offset_ms"]),
                 "av_input": self._av_key or "", "av_offsets": self.av_offsets, "version": self.version_text,
+                "update": self.updater.status() if self.updater is not None else None,
                 "out_list": self.out_list(), "sync_only": self.sync_only,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
