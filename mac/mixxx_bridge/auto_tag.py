@@ -33,6 +33,7 @@ FILE = "vorschlaege.json"
 GAP_S = 4.0                       # zwischen zwei Liedern
 SHAZAM_GAP_S = 20.0               # zwischen zwei Shazam-Anfragen
 ERROR_PAUSE_S = 600.0             # Pi oder Internet weg: so lange warten
+NO_SHAZAM_S = 600.0               # Shazam fehlt am Licht-Rechner: so lange ohne Shazam weiter, dann neu fragen
 EXCERPT_S = 12
 
 
@@ -114,18 +115,18 @@ COVER_ONLY_DIRS = ("samples", "testsamples")   # erscheinen nur zum "Cover erzeu
 
 def cover_only(path):
     """Liegt die Datei in einem Ordner wie SAMPLES, fuer den es keine Suche gibt, nur das Angebot Cover erzeugen?"""
-    return any(part.lower() in COVER_ONLY_DIRS for part in str(path or "").split("/")[:-1])
+    return any(part.lower() in COVER_ONLY_DIRS for part in re.split(r"[\\/]", str(path or ""))[:-1])   # Windows: auch Backslash
 
 
 def skipped(path):
     """Liegt die Datei in einem Ordner, den der Assistent auslaesst (zum Beispiel .../SAMPLES/...)?"""
-    return any(part.lower() in SKIP_DIRS for part in str(path or "").split("/")[:-1])
+    return any(part.lower() in SKIP_DIRS for part in re.split(r"[\\/]", str(path or ""))[:-1])
 
 
 def from_filename(path):
     """(Interpret, Titel) aus dem Dateinamen: "Interpret - Titel.mp3", auch mit Tracknummer und Album davor
     ("13 - Sunshine Feeling - 2 Eivissa - 2 Eivissa (Mega Mix).mp3" -> "2 Eivissa", "2 Eivissa (Mega Mix)")."""
-    stem = os.path.splitext(os.path.basename(path or ""))[0]
+    stem = os.path.splitext(re.split(r"[\\/]", path or "")[-1])[0]   # Name auch aus Windows-Pfaden
     stem = re.sub(r"(_pn|\s*\(\d{1,2}\))$", "", stem).strip()
     stem = re.sub(r"^\(?\d{1,3}\)?\s*[-._)]\s*", "", stem)          # Tracknummer vorne
     parts = [p.strip() for p in stem.split(" - ") if p.strip()]
@@ -142,7 +143,7 @@ def research(song, lookup=te.lookup, recognize=None, fetch=te.fetch_cover, suspe
     now = dict(song.get("now") or {})
     title, artist, dur = now.get("title") or song.get("title") or "", now.get("artist") or song.get("artist") or "", song.get("dur") or 0
     if not title:                                        # ohne Titel: aus dem Dateinamen ("Interpret - Titel.mp3")
-        stem = os.path.splitext(os.path.basename(song.get("file") or song["path"]))[0]
+        stem = os.path.splitext(re.split(r"[\\/]", song.get("file") or song["path"])[-1])[0]
         artist, _, title = stem.partition(" - ") if " - " in stem else ("", "", stem)
     if suspect:
         res, best, source, sz = {}, None, "tags", None
@@ -218,11 +219,14 @@ class AutoTagger:
         self.songs, self.pi_url, self.base, self.log = songs, pi_url, base, log or (lambda t: None)
         self.path = os.path.join(base, FILE)
         self.has_cover = has_cover or (lambda f: False)
-        self.ffmpeg = ffmpeg
+        self.ffmpeg_fn = ffmpeg if callable(ffmpeg) else None    # Funktion: ffmpeg wird auch spaeter gefunden (nach winget install)
+        self.ffmpeg = (ffmpeg() if callable(ffmpeg) else ffmpeg) or ""
+        self.ffmpeg_t = time.time()
         self.lock = threading.Lock()
         self.save_lock = threading.Lock()
         self.stop_ev = threading.Event()
         self.thread, self.current, self.error, self.shazam_t, self.prune_t = None, "", "", 0.0, 0.0
+        self.no_shazam_t, self.no_shazam_msg = 0.0, ""   # Shazam fehlt am Licht-Rechner (29.11.2026): ohne weiter, spaeter neu fragen
         self.ti_queue = []                                 # Titel = Interpret: gezielt recherchieren (Musik-DB, Assistent)
         self.wake_ev = threading.Event()                   # weckt den Faden aus der Pause (Knopf Assistent, Fehlerbericht 08.11.2026)
         self.lookup = te.lookup                            # Suche im Internet (Tests setzen eine eigene)
@@ -288,7 +292,13 @@ class AutoTagger:
         return (item.get("state") == "erledigt" and not item.get("again") and not item.get("cover")
                 and any(v for v in (item.get("new") or {}).values()))
 
+    def _ff_refresh(self):
+        if not self.ffmpeg and self.ffmpeg_fn is not None and time.time() - self.ffmpeg_t > 30.0:
+            self.ffmpeg_t = time.time()
+            self.ffmpeg = self.ffmpeg_fn() or ""
+
     def status(self):
+        self._ff_refresh()
         with self.lock:                                   # dieselbe Auswahl wie list() (Fehlerbericht 07.11.2026)
             vis = {k: v for k, v in self.items.items() if not skipped(k)}
             st = [x.get("state", "offen") for x in vis.values()]
@@ -299,7 +309,7 @@ class AutoTagger:
                 "open": st.count("offen"), "done": st.count("erledigt"), "rejected": st.count("abgelehnt"),
                 "ti_queue": len(self.ti_queue), "ti": sum(1 for x in self.list() if x.get("why") == "ti"),
                 "good": lv.count("gut"), "unsure": lv.count("unsicher"), "none": lv.count("nichts"), "cover": lv.count("cover"),
-                "shazam": bool(self.pi_url and self.ffmpeg), "ffmpeg": bool(self.ffmpeg), "os": sys.platform, "auto": self.auto, "auto_n": self.auto_n, "auto_err": self.auto_err,
+                "shazam": bool(self.pi_url and self.ffmpeg) and not self.no_shazam_t, "shazam_msg": self.no_shazam_msg, "ffmpeg": bool(self.ffmpeg), "os": sys.platform, "auto": self.auto, "auto_n": self.auto_n, "auto_err": self.auto_err,
                 "auto_busy": bool(self.auto_thread is not None and self.auto_thread.is_alive())}
 
     def list(self, rej=False):
@@ -359,10 +369,14 @@ class AutoTagger:
                 self.items[p] = {"state": "offen", "level": "nichts", "now": {}, "new": {}, "cover": "", "source": "", "why": "ti",
                                  "error": str(e)[:120], "t": round(time.time())}
             self._save()
-        finally:
-            with self.lock:
-                if self.ti_queue and self.ti_queue[0] == p:
-                    self.ti_queue.pop(0)
+        except Exception as e:                            # noqa: BLE001  Pi oder Internet weg (29.11.2026: beendete sonst den Faden):
+            self.error = str(e)[:150]                     # Lied bleibt vorne in der Warteschlange, spaeter weiter
+            self.log(f"Auto-Tagger (Titel = Interpret): {self.error}")
+            self.stop_ev.wait(ERROR_PAUSE_S)
+            return True
+        with self.lock:
+            if self.ti_queue and self.ti_queue[0] == p:
+                self.ti_queue.pop(0)
         return True
 
     def prune(self):
@@ -481,13 +495,21 @@ class AutoTagger:
             self.auto_thread.start()
 
     def recognize(self, song):
+        self._ff_refresh()
         if not (self.pi_url and self.ffmpeg):
             return None
+        if self.no_shazam_t and time.time() - self.no_shazam_t < NO_SHAZAM_S:
+            return None                                   # Shazam fehlt: Dateiname und Online-Suche reichen
         wait = SHAZAM_GAP_S - (time.time() - self.shazam_t)
         if wait > 0 and self.stop_ev.wait(wait):
             return None
         self.shazam_t = time.time()
         res = shazam(self.pi_url, excerpt_wav(self.ffmpeg, song["file"], song.get("dur") or 0))
+        if res.get("kind") == "missing":                  # Titelerkennung fehlt am Licht-Rechner (Fehlerbericht 28.11.2026, Windows):
+            self.no_shazam_t = time.time()                # nicht abbrechen, ohne Shazam weiter (Dateiname, Online-Suche)
+            self.no_shazam_msg = str(res.get("msg") or "Titelerkennung fehlt am Licht-Rechner")[:200]
+            return None
+        self.no_shazam_t, self.no_shazam_msg = 0.0, ""
         if res.get("error") or res.get("kind") in ("offline", "missing", "error"):
             raise RuntimeError("Shazam: " + str(res.get("error") or res.get("msg") or res.get("kind")))
         return res

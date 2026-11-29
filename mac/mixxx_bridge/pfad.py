@@ -31,9 +31,41 @@ def io(p, win=None):
     if not (WIN if win is None else win) or not isinstance(p, str) or len(p) < LONG or p.startswith("\\\\?\\"):
         return p
     a = os.path.normpath(p) if (WIN if win is None else win) and WIN else p.replace("/", "\\")
+    if a.startswith("\\\\?\\"):                          # schon mit Vorsatz, nur mit "/" geschrieben (file_check._pn)
+        return a
     if a.startswith("\\\\"):                              # Netzlaufwerk \\server\freigabe\...
         return "\\\\?\\UNC\\" + a[2:]
     return "\\\\?\\" + a
+
+
+BUSY_TRIES = 6                              # Windows: so oft versuchen, wenn eine Datei noch offen ist (29.11.2026)
+BUSY_WAIT_S = 0.5
+BUSY_MSG = ("Datei ist noch geöffnet (zum Beispiel beim Vorhören oder in einem anderen Programm). "
+            "Wiedergabe stoppen, kurz warten und nochmal versuchen.")
+
+
+class FileBusy(OSError):
+    """Windows: Datei laesst sich nicht verschieben, weil ein Programm sie offen hat (WinError 32)."""
+
+
+def rename(src, dst, win=None, tries=None, sleep=None):
+    """os.rename mit langen Windows-Pfaden (io). Windows: eine geoeffnete Datei (PermissionError, WinError 32) laesst sich nicht
+    verschieben; dann einige Male kurz warten (das Vorhoeren gibt sie gleich frei), sonst FileBusy mit klarer Meldung.
+    Mac/Linux: genau os.rename."""
+    import time
+    w = WIN if win is None else win
+    if not w:
+        return os.rename(src, dst)
+    n = BUSY_TRIES if tries is None else tries
+    for k in range(n):
+        try:
+            return os.rename(io(src, w), io(dst, w))
+        except FileNotFoundError:
+            raise
+        except PermissionError as e:
+            if k == n - 1:
+                raise FileBusy(BUSY_MSG) from e
+            (sleep or time.sleep)(BUSY_WAIT_S)
 
 
 def under(p, root):

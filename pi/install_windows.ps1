@@ -83,6 +83,8 @@ if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: python-rtmidi fehlt, APC und Lum
 if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: soundcard fehlt, der Eingang 'Wiedergabe dieses PCs' geht dann nicht (Mikrofone und Ton vom Musik-Rechner schon)." }
 & $VPy -m pip install -q aubio
 if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: aubio liess sich nicht installieren, Tempo und Takt kommen vom Ersatz tempo_np (geht auch)." }
+& $VPy -m pip install -q shazamio
+if ($LASTEXITCODE -ne 0) { Write-Host "Hinweis: shazamio fehlt, die Titelerkennung (Shazam) geht dann nicht (alles andere schon)." }
 
 Write-Host "== 2/4 Programme nach $Dest =="
 New-Item -ItemType Directory -Force -Path $Dest, $LogDir | Out-Null

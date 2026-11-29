@@ -22,7 +22,7 @@
     return s;
   }
   // passt direkt zur behaltenen Datei (nicht nur ueber eine Kette in derselben Gruppe)?
-  const dirOf = p => String(p || '').replace(/\/[^/]*$/, '');
+  const dirOf = p => { p = String(p || ''); return p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'), 0)).replace(/\\/g, '/').toLowerCase(); };   // Windows: "\" und Gross/klein egal (29.11.2026)
   // Gegenbeweis aus den Tags (Fehlerbericht 07.11.2026, Bellini "Samba De Janeiro (Reprise)": drei Lieder, gleiche Titel-Tags):
   // dasselbe Lied hat dieselbe Tonart und dasselbe Tempo; gleiches Album mit anderer Tracknummer ist ein anderes Stueck
   const PC = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11, H: 11 };
@@ -134,7 +134,7 @@
 
   function fileRow(g, gi, f, i, pl) {
     const p = piOf(f.path) || {}, k = i === pl.keep, del = !k && isMarked(f, pl, i);
-    const parts = f.path.split('/'), name = parts.pop(), dir = parts.join('/');   // ganzer Ordner (Wunsch 07.11.2026)
+    const name = f.path.split(/[\\/]/).pop(), dir = f.path.slice(0, Math.max(f.path.lastIndexOf('/'), f.path.lastIndexOf('\\'), 0));   // ganzer Ordner (Wunsch 07.11.2026), auch Windows
     const facts = [f.ext.toUpperCase(), f.kbps ? f.kbps + ' kbit/s' : '', f.rate ? (f.rate / 1000) + ' kHz' : '', mmss(f.dur),
       f.cover ? '<span class="good">Cover</span>' : '<span class="bad">kein Cover</span>', f.size ? mb(f.size) : '', 'Tags ' + (f.tags || 0) + '/8', (f.cues || 0) + ' Hotcues',
       f.lvl ? 'E' + f.lvl : '', f.mixxx ? 'Mixxx' : 'nur Ordner', p.show ? '<span class="good">Show</span>' : '', p.stems ? 'Kurven' : ''].filter(Boolean).join(' · ');
@@ -307,7 +307,7 @@
     if (busy) return;
     const todo = marked();
     if (!todo.length) return;
-    if (!await SM.ask(todo.length + ' Dateien in den Papierkorb des Musik-Rechners legen?\n\nJe Gruppe bleibt die markierte Datei „behalten“; fehlende Angaben übernimmt sie vorher aus den gelöschten. Im Finder lassen sich die anderen mit „Zurücklegen“ wiederholen, bis du den Papierkorb leerst. Mixxx zeigt sie noch, bis es die Bibliothek neu einliest.', undefined, 'In den Papierkorb')) return;
+    if (!await SM.ask(todo.length + ' Dateien in den Papierkorb des Musik-Rechners legen?\n\nJe Gruppe bleibt die markierte Datei „behalten“; fehlende Angaben übernimmt sie vorher aus den gelöschten. ' + SM.trashWhere() + ' Mixxx zeigt sie noch, bis es die Bibliothek neu einliest.', undefined, 'In den Papierkorb')) return;
     let ok = 0;
     for (const { g, pl } of pageItems().shown) {             // je Gruppe: erst fehlende Tags uebernehmen, dann loeschen
       const t = markedIn(g, pl);
@@ -336,7 +336,7 @@
       }
     }
     busy = false;
-    if (errs.length) SM.ask('Nicht gelöscht: ' + errs.slice(0, 3).join('; ') + (errs.some(x => /Finder|Apple/i.test(x)) ? '\n\nBeim ersten Mal fragt macOS am Mac, ob die App den Finder steuern darf: dort erlauben.' : ''));
+    if (errs.length) SM.ask('Nicht gelöscht: ' + errs.slice(0, 3).join('; ') + SM.trashHelp(errs.join(' ')));
     return ok;
   }
   load(false);

@@ -10,28 +10,43 @@ Hilfsdatei, dann umbenannt: ein abgezogener Stick hinterlaesst keine halben Lied
 Ordner waehlen: dirs(p) listet die Unterordner am Mac (Seite Musik-Datenbank, Fenster Export), mkdir legt einen neuen an.
 """
 import os
+import re
 import shutil
+import sys
 import threading
 import time
 import unicodedata
 
 from pfad import norm as _pn
 
+WIN = sys.platform == "win32"                       # Windows (29.11.2026): Laufwerksbuchstaben statt /Volumes (Tests setzen es)
+
 MAX_FILES = 20000
 BAD = set('/\\:*?"<>|')
 
 
 def allowed_roots():
+    if WIN:                                             # alle Laufwerke ausser der Systemplatte, dazu der Benutzerordner
+        import nas_mirror
+        return [d["path"] for d in nas_mirror.win_drives(with_mac=False)] + [os.path.expanduser("~")]
     return ["/Volumes", os.path.expanduser("~")]
 
 
 def _real(p):
-    return os.path.realpath(os.path.abspath(os.path.expanduser(str(p or ""))))
+    p = os.path.abspath(os.path.expanduser(str(p or "")))
+    return p if WIN else os.path.realpath(p)            # Windows: realpath machte aus G:\ eines Netzlaufwerks \\server\freigabe
+
+
+def _key(p):
+    k = _pn(_real(p))
+    if WIN:
+        k = k.replace("\\", "/").lower()
+    return k if re.match(r"^[a-z]:/$", k) else k.rstrip("/")
 
 
 def _under(p, base):
-    p, base = _pn(_real(p)), _pn(_real(base))
-    return p == base or p.startswith(base.rstrip("/") + "/")
+    p, base = _key(p), _key(base)
+    return p == base or p.startswith(base if base.endswith("/") else base + "/")
 
 
 def check_dest(dest, music_root=""):
@@ -40,8 +55,9 @@ def check_dest(dest, music_root=""):
         raise ValueError("Kein Zielordner gewaehlt")
     d = _real(dest)
     if not any(_under(d, r) for r in allowed_roots()):
-        raise ValueError("Ziel nur auf einem Laufwerk unter /Volumes oder im Benutzerordner")
-    if d in ("/Volumes", _real("~")):
+        raise ValueError("Ziel nur auf einem Laufwerk (Stick, Platte, Netzlaufwerk) oder im Benutzerordner" if WIN
+                         else "Ziel nur auf einem Laufwerk unter /Volumes oder im Benutzerordner")
+    if _key(d) in (_key("/Volumes"), _key("~")):
         raise ValueError("Bitte einen Ordner waehlen, nicht die oberste Ebene")
     if not os.path.isdir(d):
         raise ValueError("Zielordner gibt es nicht")
@@ -73,6 +89,10 @@ def mounts(run=None):
 
 def drives(music_root="", run=None):
     """Verbundene Laufwerke fuer die Auswahl: [{path, name, kind ("usb"|"net"|"home"), host, free, music}]."""
+    if WIN and run is None:
+        import nas_mirror
+        return [dict(path=d["path"], name=d["name"], kind="home" if d["kind"] == "int" else d["kind"], host=d["host"], free=d["free"],
+                     music=bool(music_root) and _under(music_root, d["path"])) for d in nas_mirror.win_drives(music_root)]
     out = []
     for path, (fs, src) in sorted(mounts(run).items(), key=lambda x: x[0].casefold()):
         if not os.path.isdir(path):
@@ -117,7 +137,10 @@ def dirs(p="", music_root="", run=None):
     except OSError:
         free = None
     parent = os.path.dirname(d)
-    top = d.count("/") <= 2 or d == _real("~")              # /Volumes/STICK oder Benutzerordner: hoeher geht es zur Laufwerksliste
+    if WIN:                                                 # Laufwerk (G:\, \\server\freigabe) oder Benutzerordner: hoeher = Liste
+        top = parent == d or _key(d) == _key("~") or not any(_under(parent, r) for r in allowed_roots())
+    else:
+        top = d.count("/") <= 2 or d == _real("~")          # /Volumes/STICK oder Benutzerordner: hoeher geht es zur Laufwerksliste
     inside = bool(music_root) and _under(d, music_root)
     return {"path": d, "parent": "" if top else parent, "dirs": sorted(names, key=str.casefold), "free": free,
             "music": inside}

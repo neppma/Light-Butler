@@ -43,7 +43,7 @@ from showman import latin as _latin
 from showman.lyrics import line_end as lyric_end
 from showman.lyrics import repeats as lyric_repeats
 from genre_style import GENRE_STYLE, STYLES, GenreStyles, genre_style  # noqa: F401  (Genre-Stile aus Mixxx)
-from scenes import (CYCLE_BEATS, COLOR_LABELS, KIND_LABELS, MIX_BUTTONS, MIX_LABELS, MOVE_LABELS, SPEEDS, Scene, SceneEngine,
+from scenes import (AUTO_STAGES, CYCLE_BEATS, COLOR_LABELS, KIND_LABELS, MIX_BUTTONS, MIX_LABELS, MOVE_LABELS, SPEEDS, Scene, SceneEngine,
                     default_scenes, fine_speed, load_scenes, save_scenes, scene_from_dict)
 from fine import FineStore
 from health import FrameStats
@@ -91,7 +91,8 @@ BLITZ_RATES = (1.0, 2.0, 4.0, 5.0, 40.0 / 6.0, 10.0)     # Blitze pro Sekunde mi
 
 # Szenen-Automatik: Bereich in der Szenenliste (0 = vorne, 1 = hinten) je Stufe und beim Drop
 SA_RANGE = {0: (0.15, 0.40), 1: (0.30, 0.60), 2: (0.50, 0.80), 3: (0.65, 0.95), "drop": (0.80, 1.00)}
-SA_SKIP_NAMES = {"QUIZ"}                         # Gebrauchslicht, nie automatisch
+SA_SKIP_NAMES = {"QUIZ"}
+SCENE_FX_SKIP = ("dimmer",)                       # nie als fester Kanal je Geraet: die Helligkeit regelt der Regler (29.11.2026)                         # Gebrauchslicht, nie automatisch
 # Befehle, die als eigene Bedienung zaehlen (beenden die automatische Szene, Pause sa_pause_s)
 SA_USER_KEYS = ("scene", "auto", "blackout", "allbright", "mix", "move", "color", "speed", "aim", "beam", "blitz", "hold",
                 "freeze", "build", "strobe", "rainbow", "colors", "eb_preset")
@@ -2996,6 +2997,8 @@ class Show:
                 continue                                         # Strobe-Szenen nur mit Strobe-Erlaubnis
             if is_austria(sc):
                 continue                                         # Austria nur beim Drop eines Austria-Liedes (_scene_auto)
+            if "never" in sc.auto:
+                continue                                         # im Editor: nie automatisch
             out.append((i / n, sc))
         return out
 
@@ -3009,7 +3012,13 @@ class Show:
 
     def _sa_pick(self, key):
         lo, hi = SA_RANGE[key]
-        cands = [(p, sc) for p, sc in self._sa_candidates() if sc.name != self.sa_last]
+        allc = self._sa_candidates()
+        tagged = [sc for p, sc in allc if str(key) in sc.auto]
+        if tagged:                                               # im Editor fuer diese Stufe angehakt (29.11.2026): die gehen vor,
+            other = [sc for sc in tagged if sc.name != self.sa_last]   # moeglichst nicht zweimal dieselbe
+            return self._rng.choice(other or tagged)
+        cands = [(p, sc) for p, sc in allc if sc.name != self.sa_last]
+        cands = [(p, sc) for p, sc in cands if not sc.auto]      # sonst nur Szenen ohne Haken, nach ihrer Stelle wie bisher
         if not cands:
             return None
         inside = [sc for p, sc in cands if lo <= p <= hi]
@@ -3184,7 +3193,7 @@ class Show:
         names = (eb.extra.get("preset_names") or {}) if eb else {}
         presets = [[0, "automatisch (nach Tempo)"]] + [[int(k), f"{k}: {v}"] for k, v in sorted(names.items(), key=lambda kv: int(kv[0]))]
         return {"rev": self.scene_rev, "scenes": [scene_to_dict(s) for s in self.scene_defs],
-                "options": {"mixes": MIX_LABELS, "speeds": SPEEDS, "colors": COLOR_LABELS, "moves": MOVE_LABELS,
+                "options": {"stages": AUTO_STAGES, "mixes": MIX_LABELS, "speeds": SPEEDS, "colors": COLOR_LABELS, "moves": MOVE_LABELS,
                             "devices": self.scene_devices(), "laser_scene": self.cfg["laser_scene"] > 0.5,
                             "kinds": self._scene_kinds(), "presets": presets}}
 
@@ -3196,6 +3205,11 @@ class Show:
         own = (fx.tdef.get("strobe_own") or {}).get("params") or []
         return p == hw or p in own or "strobe" in p or p == "shutter"
 
+    @staticmethod
+    def _move_param(p):
+        """Kanal einer Bewegung (Arme, Karussell, Schwenk)? Ein fester Wert haelt diese Bewegung an (Hinweis im Editor)."""
+        return p.startswith(("tilt", "pan", "axis_"))
+
     def _scene_chans(self, fx):
         """Kanaele, die eine Szene fest setzen darf: alle ausser gesperrten (Laser, Nebel), Laser kommen getrennt (laser)."""
         if fx.locked:
@@ -3203,9 +3217,10 @@ class Show:
         desc = fx.tdef.get("desc") or {}
         out = []
         for p, ch in sorted(fx.map.items(), key=lambda kv: kv[1]):
-            if p in fx.locked_params or p in fx.laser_params:
+            if p in fx.locked_params or p in fx.laser_params or p in SCENE_FX_SKIP:
                 continue
-            out.append({"p": p, "ch": ch, "desc": str(desc.get(p) or ""), "strobe": self._strobe_param(fx, p)})
+            out.append({"p": p, "ch": ch, "desc": str(desc.get(p) or ""), "strobe": self._strobe_param(fx, p),
+                        "move": self._move_param(p)})
         return out
 
     def _scene_laser_ok_fx(self, fx):
@@ -3266,8 +3281,8 @@ class Show:
             if not ch or fx is None or fx.locked or name not in on:
                 continue
             for p, v in ch.items():
-                if p not in fx.map or p in fx.locked_params or p in fx.laser_params:
-                    continue
+                if p not in fx.map or p in fx.locked_params or p in fx.laser_params or p in SCENE_FX_SKIP:
+                    continue                                      # Dimmer: macht der Regler Helligkeit (auch alte Szenen)
                 if self._strobe_param(fx, p) and not self.strobe:
                     continue                                      # ohne Erlaubnis bleibt Strobe aus (Regel 4)
                 fx.set(p, v * self.master if p in fx.light_params or p == "dimmer" else v)

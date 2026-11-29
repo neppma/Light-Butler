@@ -407,7 +407,7 @@ ms = open(os.path.join(ROOT, "mac", "mixxx_bridge", "music_serve.py"), encoding=
 check('"osascript"' in ms and "(item 1 of argv)" in ms and "rm " not in ms and "os.remove" not in ms and "unlink" not in ms,
       "Papierkorb des Finders (wiederherstellbar), Pfad als Argument, nie endgueltig loeschen")
 mjs = open(os.path.join(PI, "static", "sm", "music.js"), encoding="utf-8").read()
-check("SM.ask(q, undefined, 'In den Papierkorb')" not in mjs and "music + '/trash'" in mjs and "data-del=" in mjs and "Zurücklegen" in mjs,
+check("SM.ask(q, undefined, 'In den Papierkorb')" not in mjs and "music + '/trash'" in mjs and "data-del=" in mjs and "SM.trashBack()" in mjs,
       "Musik-Datenbank: Muellkuebel neben dem Abspielknopf, ohne Nachfrage (Wunsch 08.11.2026)")
 check(srv.apply_conf({"root": ""}) == mdir and srv.loc.root == mdir, "Panel leer: Reserve aus config.sh")
 check(srv.apply_conf({"root": "/Volumes/NEU/musik/"}) == "/Volumes/NEU/musik" and srv.loc.root == "/Volumes/NEU/musik", "Ordner aus dem Panel geht vor")

@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import subprocess
 import threading
 import time
@@ -35,7 +36,25 @@ def find_fpcalc():
     p = shutil.which("fpcalc")
     if p:
         return p
+    if sys.platform == "win32":                          # Windows (29.11.2026): fpcalc.exe neben ffmpeg oder bei den winget-Links
+        try:
+            from convert_mp3 import find_ffmpeg
+            ff = find_ffmpeg()
+        except ImportError:
+            ff = ""
+        la = os.environ.get("LOCALAPPDATA") or ""
+        cands = ([os.path.join(os.path.dirname(ff), "fpcalc.exe")] if ff else []) + \
+            ([os.path.join(la, "Microsoft", "WinGet", "Links", "fpcalc.exe")] if la else [])
+        return next((x for x in cands if os.path.isfile(x)), "")
     return next((x for x in FPCALC_PATHS if os.path.isfile(x) and os.access(x, os.X_OK)), "")
+
+
+def missing_text(platform=None):
+    """Was fehlt und wie es kommt, je System."""
+    if ((platform) or sys.platform) == "win32":
+        return ("Chromaprint (fpcalc.exe) fehlt am Musik-Rechner: von acoustid.org/chromaprint die Windows-Fassung laden und "
+                "fpcalc.exe in denselben Ordner wie ffmpeg.exe legen")
+    return "Chromaprint fehlt am Mac (Terminal: brew install chromaprint)"
 
 
 def raw_fp(path, fpcalc, length=LENGTH_S, run=subprocess.run):
@@ -178,7 +197,7 @@ class Checker:
         """songs: Bibliothek (Dicts mit path, duration, artist, title, bitrate); locate(Pfad) -> Datei am Mac oder None."""
         ff = self.fpcalc_fn()
         if not ff:
-            raise ValueError("Chromaprint fehlt am Mac (Terminal: brew install chromaprint)")
+            raise ValueError(missing_text())
         import import_assist as ia
         base = ia.import_dir(root)
         if not base or not os.path.isdir(base):

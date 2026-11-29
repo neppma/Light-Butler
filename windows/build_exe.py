@@ -3,7 +3,7 @@ build_exe.py - baut Light-Butler.exe fuer Windows (PyInstaller) und das ZIP zum 
 
 Aufruf am Windows-PC im Projektordner (eigene Bau-Umgebung, damit die Entwicklung sauber bleibt):
     py -3.12 -m venv .venv-build
-    .venv-build\\Scripts\\python -m pip install pyinstaller numpy pyyaml sounddevice mido python-rtmidi pyserial
+    .venv-build\\Scripts\\python -m pip install pyinstaller numpy pyyaml sounddevice mido python-rtmidi pyserial soundcard shazamio
     .venv-build\\Scripts\\python windows\\build_exe.py
 Ergebnis: windows\\build\\dist\\Light-Butler\\ (Light-Butler.exe, _internal\\, lichtshow\\, LIESMICH.txt) und
 windows\\build\\light-butler-windows-exe.zip.
@@ -70,7 +70,8 @@ Beim Anmelden starten: Verknuepfung zu Light-Butler.exe in den Autostart-Ordner 
 """
 
 
-COLLECT = ("sounddevice", "rtmidi", "soundfile", "aubio", "soundcard")   # soundcard: Eingang "Wiedergabe dieses PCs" (28.11.2026)
+COLLECT = ("sounddevice", "rtmidi", "soundfile", "aubio", "soundcard",   # soundcard: Eingang "Wiedergabe dieses PCs" (28.11.2026)
+           "shazamio", "shazamio_core", "aiohttp", "aiohttp_retry", "pydantic")   # Titelerkennung ohne SongRec (29.11.2026)
 HELPER_DIRS = [os.path.join(ROOT, "mac", "helper"), os.path.join(ROOT, "mac", "mixxx_bridge")]   # Musik-Teil (15.11.2026)
 
 

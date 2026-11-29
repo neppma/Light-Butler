@@ -11,7 +11,7 @@
   // ausser er heisst wie der Interpret oder ist ein Sammelordner (Artists, U-MUSIK ...); "Interpret - Album" -> Album.
   const NOT_ALBUM = /^(artists?|interpreten|u-musik|e-musik|musik|music|musik-import|neu|nicht mp3|samples|testsamples|compilations|singles|diverse|various|unsortiert|chillout|filmmusik|klassik|meditation|musical|synthesizer|weihnachten|gibt es schon.*|gleicher titel.*)$/i;
   SM.nameTags = path => {
-    const parts = String(path || '').normalize('NFC').split('/').filter(Boolean);
+    const parts = String(path || '').normalize('NFC').split(/[\\/]/).filter(Boolean);   // Windows: auch "\" (29.11.2026)
     let stem = (parts.pop() || '').replace(/[.][a-z0-9]{2,4}$/i, '').replace(/[ ]*[(][0-9]{1,2}[)]$/, '').replace(/_pn$/, '').replace(/_/g, ' ').trim();
     const out = {};
     // Tracknummer nur mit Trenner ("03 - ", "3. ", "(03)") oder fuehrender Null ("03 Lied"): "99 Luftballons" bleibt ganz

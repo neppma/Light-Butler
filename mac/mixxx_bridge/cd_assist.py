@@ -315,7 +315,8 @@ def rename_dir(check, d, new):
         if f and fc.nfc(f).startswith(old_n + "/"):
             mine.append(p)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    os.rename(src, dst)
+    import pfad
+    pfad.rename(src, dst)                                    # Windows: wartet kurz, wenn noch eine Datei darin offen ist
     q = fc.FileCheck.queue_path()
     lines = []
     try:

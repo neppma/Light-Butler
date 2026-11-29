@@ -14,6 +14,7 @@ sie erst nach dem Einlesen der Bibliothek dort.
 """
 import os
 import shutil
+import sys
 import subprocess
 import threading
 import time
@@ -29,12 +30,27 @@ class ConvertError(Exception):
     pass
 
 
+def win_ffmpeg_paths(env=None):
+    """Windows (29.11.2026): wo winget und Hand-Installationen ffmpeg ablegen. Nach "winget install" fehlt es im PATH des laufenden
+    Helfers, bis man sich neu anmeldet; so findet er es trotzdem gleich."""
+    import glob
+    env = os.environ if env is None else env
+    la, pf = env.get("LOCALAPPDATA") or "", env.get("ProgramFiles") or "C:\\Program Files"
+    out = []
+    if la:
+        out.append(os.path.join(la, "Microsoft", "WinGet", "Links", "ffmpeg.exe"))
+        out += sorted(glob.glob(os.path.join(la, "Microsoft", "WinGet", "Packages", "Gyan.FFmpeg*", "*", "bin", "ffmpeg.exe")), reverse=True)
+    out += [os.path.join(pf, "ffmpeg", "bin", "ffmpeg.exe"), "C:\\ffmpeg\\bin\\ffmpeg.exe"]
+    return out
+
+
 def find_ffmpeg():
-    """Pfad zu ffmpeg oder '' (die App startet ohne die Homebrew-Pfade im PATH)."""
+    """Pfad zu ffmpeg oder '' (die App startet ohne die Homebrew-Pfade im PATH; Windows: auch die Orte von winget)."""
     p = shutil.which("ffmpeg")
     if p:
         return p
-    return next((x for x in FFMPEG_PATHS if os.path.isfile(x) and os.access(x, os.X_OK)), "")
+    cands = win_ffmpeg_paths() if sys.platform == "win32" else FFMPEG_PATHS
+    return next((x for x in cands if os.path.isfile(x) and (sys.platform == "win32" or os.access(x, os.X_OK))), "")
 
 
 def can_convert(path):

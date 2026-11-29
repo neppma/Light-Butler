@@ -13,6 +13,7 @@ from _common import PI, Clock, build, check, finish
 import dmx
 import scenes
 import show as sw
+import webpanel
 from audio import Simulator
 
 cfg = yaml.safe_load(open(os.path.join(PI, "fixtures.yaml"), encoding="utf-8"))
@@ -52,6 +53,9 @@ chs = {c["p"]: c for c in devs["king_kong"]["chans"]}
 check("laser_red" not in chs and chs["strobe"]["strobe"] and chs["strobe_a"]["strobe"] and not chs["axis_z"]["strobe"] and chs["axis_x"]["desc"],
       "Kanaele mit Beschreibung, Strobe-Kanaele gekennzeichnet, Laser nicht dabei")
 check("pump" not in {c["p"] for c in devs["nebel"]["chans"]}, "Nebel-Pumpe nicht einstellbar")
+check("dimmer" not in chs, "Dimmer kein fester Kanal (macht der Regler Helligkeit)")
+check(chs["tilt1"]["move"] and chs["axis_x"]["move"] and chs["axis_x_speed"]["move"] and not chs["strobe"]["move"],
+      "Arm-, Karussell- und Tempo-Kanaele als Bewegung gekennzeichnet (Hinweis: fest = steht still)")
 
 # ---- Farbe, Helligkeit, feste Kanaele je Geraet ----
 sh.command({"scene_save": {"orig": None, "scene": {"name": "T", "mix": "static", "color": "blau", "move": "home",
@@ -65,7 +69,8 @@ check(g(kk, "strobe") == 0, "Strobe-Kanal ohne Strobe-Erlaubnis: aus")
 check(g(fm, "pump") == 0, "Nebel nie")
 sh.master = 0.5
 clk.run(0.3)
-check(g(kk, "dimmer") in (127, 128), "Licht-Kanal fest: General Dimmer wirkt weiter")
+check(100 <= g(kk, "r") <= 140, f"General Dimmer wirkt weiter (Rot {g(kk, 'r')})")
+check("dimmer" not in next(x for x in sh.scene_defs if x.name == "T").fx["king_kong"]["ch"], "fester Dimmer wird beim Speichern verworfen")
 sh.master = 1.0
 sh.strobe = True
 clk.run(0.3)
@@ -135,5 +140,21 @@ check(max(lz) == 0, "Haken wieder weg: Laser aus, auch wenn die Szene sie noch h
 rig2, sh2 = build()
 check(all(not x.fx for x in sh2.scene_defs), "mitgelieferte Szenen ohne Einstellungen je Geraet")
 check(any(d["name"] == "vega" and d["kind"] == "spot" for d in sh2.scene_devices()), "Moving Head in der Geraeteliste")
+
+# ---- alte Szene mit festem Dimmer 0 (vor dem 29.11.2026 gespeichert) macht das Geraet nicht mehr dunkel ----
+rig3, sh3 = build()
+sh3.pilot = False
+sh3.command({"scene_save": {"orig": None, "scene": {"name": "Alt", "mix": "static", "color": "rot", "move": "home"}}})
+sc_alt = next(x for x in sh3.scene_defs if x.name == "Alt")
+k3 = next(f for f in rig3.fixtures if "dimmer" in f.map and f.zones())
+sc_alt.fx = {k3.name: {"ch": {"dimmer": 0}}}
+sh3.command({"scene": "Alt"})
+Clock(sh3).run(1.0)
+check(k3.values["dimmer"] > 0, f"alte Szene: fester Dimmer 0 wirkt nicht mehr ({k3.name} {k3.values['dimmer']})")
+
+page = webpanel.make_page()
+check("f_mvw" in page and "f_mvc" in page and "fest = steht still" in page, "Editor: Hinweis bei festen Bewegungs-Kanaelen")
+check("let SCKEEP=true" in page and "SCKEEP=false,c({scene_save" in page and "keep.open.indexOf(p.dataset.n)" in page,
+      "Editor: geoeffnete Geraete bleiben nach Testen offen, nach Speichern zu")
 
 finish("test_szenen_je_geraet")

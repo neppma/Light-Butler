@@ -60,7 +60,7 @@
       const opts = [['move', 'Verschieben'], ...(s.dup ? [['replace', 'Ersetzen']] : []), ['trash', 'Papierkorb'], ['skip', 'Liegen lassen']]
         .map(([v, l]) => '<option value="' + v + '"' + (v === d ? ' selected' : '') + '>' + l + '</option>').join('');
       const dup = s.dup ? '<div class="dup"><img class="cvimg dupcv" loading="lazy" alt="" src="' + music + '/cover?p=' + encodeURIComponent(s.dup.path) + '" onerror="this.style.display=&quot;none&quot;">Gibt es schon: ' +
-        esc(s.dup.path.split('/').slice(-3).join('/')) + ' · ' + mmss(s.dup.dur) + (s.dup.kbps ? ' · ' + s.dup.kbps + ' kbit/s' : '') +
+        esc(s.dup.path.split(/[\\/]/).slice(-3).join('/')) + ' · ' + mmss(s.dup.dur) + (s.dup.kbps ? ' · ' + s.dup.kbps + ' kbit/s' : '') +
         ' <button class="pb" data-pd="' + si + '" title="Das vorhandene Lied vorhören">' + (playing === s.dup.path && !audio.paused ? '❚❚' : '▶') + '</button></div>' : '';
       const ex = d === 'move' && s.exists && t === s.target ? '<div class="warn">Am Ziel liegt schon eine Datei mit dem Namen: diese bekommt „(2)“.</div>' : '';
       return '<tr class="' + (d === 'skip' ? 'skip' : d === 'trash' ? 'trash' : '') + '">' +

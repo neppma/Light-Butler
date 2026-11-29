@@ -52,7 +52,7 @@
   function short(p) { return String(p || '').split(/[\\/]/).pop(); }
   const mmss = d => { d = Math.round(d || 0); return d ? Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0') : ''; };
   function nowCover(it) { return gen.get(it.path) ? '<div class="acv"><img class="cvimg" src="' + gen.get(it.path) + '" alt="erzeugtes Cover"></div>' : '<div class="acv none" title="kein Cover">–</div>'; }
-  function dirOf(p) { const a = String(p || '').split('/'); a.pop(); return a.join('/'); }   // ganzer Ordner (Wunsch 07.11.2026)
+  function dirOf(p) { return SM.dirOf(p); }   // ganzer Ordner (Wunsch 07.11.2026)
 
   function row(it) {
     const now = it.now || {}, nw = it.new || {}, i = items.indexOf(it);
@@ -124,7 +124,7 @@
       ba.classList.toggle('on', !!s.auto);
     }
     $('astat').innerHTML = 'erledigt ' + s.done + ' · abgelehnt ' + s.rejected +
-      (s.running && s.current ? ' · <b>sucht:</b> ' + esc(s.current) : s.on ? ' · wartet auf neue Lieder ohne Cover' : ' · angehalten') + (s.shazam ? '' : s.ffmpeg === false ? ' · ohne Shazam (ffmpeg fehlt am Musik-Rechner, Anleitung darunter)' : ' · ohne Shazam');
+      (s.running && s.current ? ' · <b>sucht:</b> ' + esc(s.current) : s.on ? ' · wartet auf neue Lieder ohne Cover' : ' · angehalten') + (s.shazam ? '' : s.ffmpeg === false ? ' · ohne Shazam (ffmpeg fehlt am Musik-Rechner, Anleitung darunter)' : ' · ohne Shazam' + (s.shazam_msg ? ' (' + esc(s.shazam_msg) + '; sucht mit Dateiname und Online-Suche)' : ''));
     SM.ffmpegBox($('astat'), s.os, s.ffmpeg === false);
     $('aerr').textContent = (s.error ? 'Zuletzt: ' + s.error + ' (versucht es später wieder)' : '') + (s.auto && s.auto_err ? ' Automatisch übernehmen ging nicht bei ' + s.auto_err + ' (nächster Versuch in ein paar Minuten).' : '');
   }
@@ -277,7 +277,7 @@
     const it = items[+r.dataset.i];
     if (e.target.classList.contains('adel')) {                // Datei loeschen, ohne Umweg ueber die Musik-Datenbank (Wunsch 07.11.2026)
       if (busy) return;
-      SM.toast('In den Papierkorb: ' + it.path.split(/[\\/]/).pop() + ' (im Finder mit „Zurücklegen“ wieder da)', 3500);   // ohne Nachfrage (Wunsch 08.11.2026)
+      SM.toast('In den Papierkorb: ' + it.path.split(/[\\/]/).pop() + ' (' + SM.trashBack() + ')', 3500);   // ohne Nachfrage (Wunsch 08.11.2026)
       if (playing === it.path) { audio.pause(); playing = ''; }
       try {
         const r = await fetch(music + '/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: it.path, name: short(it.path) }) });
@@ -288,7 +288,7 @@
         items = items.filter(x => x !== it); draw();
         SM.toast('In den Papierkorb gelegt: ' + short(it.path), 4000);
       } catch (err) {
-        $('aerr').textContent = 'Löschen ging nicht (' + short(it.path) + '): ' + err.message + (/Finder|Apple/i.test(err.message) ? ' – beim ersten Mal fragt macOS am Mac, ob die App den Finder steuern darf: dort erlauben.' : '');
+        $('aerr').textContent = 'Löschen ging nicht (' + short(it.path) + '): ' + err.message + SM.trashHelp(err.message).replace(/\n+/g, ' ');
       }
       return;
     }

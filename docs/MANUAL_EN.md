@@ -209,7 +209,7 @@ There are 40 standard scenes, plus special scenes such as **All off**, **RESET**
 1. Tap **✎ Edit** above the scenes.
 2. Tap a scene. You can set name, light mix, tempo, colour, movement, brightness, which lights take part and a preset.
    - "Which lights take part" lists the groups of your rig and below them every device to tick.
-   - **⚙** next to a device sets it individually in this scene: colour (like the scene, like the panel or fixed), brightness, movement and tempo, fixed values for single channels (for example how fast something rotates or how hard a strobe flashes) and, where allowed, lasers.
+   - **⚙** next to a device sets it individually in this scene: colour (like the scene, like the panel or fixed), brightness, movement and tempo, fixed values for single channels (for example how fast something rotates or how hard a strobe flashes) and, where allowed, lasers. A fixed value on arm or carousel channels means the device stands still there. For movement leave the tick off and choose **Movement** above. The overall brightness (dimmer) is set by the **Brightness** slider. What you opened with ⚙ stays open when you **Test**.
    - Strobe channels only work with strobe permission. Lasers in scenes need the setting **Lasers in own scenes** (Safety → Laser, default off) and the tick **Laser allowed in AUTO** at the device.
    - **Test** always switches the scene on, never off.
    - With only a few devices (up to three) the light mix runs inside a device across its parts, on the King Kong for example center beam, LED rings, outer lights and floor dots.
@@ -218,7 +218,7 @@ There are 40 standard scenes, plus special scenes such as **All off**, **RESET**
 
 ### Scene automation
 
-If you like, the show briefly picks a scene by itself in AUTO (**How the light reacts** → **Scene automation**, default off). Calm scenes belong at the front of your list, wild ones at the back. It never picks laser or target scenes.
+If you like, the show briefly picks a scene by itself in AUTO (**How the light reacts** → **Scene automation**, default off). Calm scenes belong at the front of your list, wild ones at the back. In the scene editor you can tick for each scene at which level it comes (Chill, Groove, Party, Peak / build, Drop) or "never automatically"; then its position in the list no longer counts for it. It never picks laser or target scenes. A short guide to editing is in the editor under **ⓘ So funktioniert eine Szene** (how a scene works).
 
 ### Strobe permission
 
@@ -354,7 +354,7 @@ If an album title is missing or the search finds nothing, note the song with **+
 
 - **+ Show** creates a new show for a song and opens the editor.
 - **Play next** (CD with ▶) puts the song in the Auto-DJ directly after the current one.
-- **🗑** moves the file on the music computer to the recycle bin (with confirmation).
+- **🗑** moves the file on the music computer to the recycle bin (with confirmation). On Windows it then lies in the folder **Light-Butler Papierkorb** at the top of the drive, not in the Windows recycle bin.
 - **→ MP3** converts a file that is no MP3 into an MP3. The original stays.
 
 ## Library care

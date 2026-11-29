@@ -42,7 +42,7 @@ def win_check(path, run=subprocess.run, which=None):
         return None, None
     try:
         r = run([ff, "-v", "error", "-i", path, "-map", "0:a:0", "-t", str(WIN_PROBE_S), "-f", "null", "-"],
-                capture_output=True, text=True, timeout=120)
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return False, None
     if r.returncode:
@@ -56,7 +56,7 @@ def afinfo(path, run=subprocess.run, platform=None, ff=""):
     if (platform or PLATFORM) == "win32":
         return win_check(path, run, which=(lambda _n: ff) if ff else None)
     try:
-        r = run(["/usr/bin/afinfo", path], capture_output=True, text=True, timeout=30)
+        r = run(["/usr/bin/afinfo", path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return False, None
     out = (r.stdout or "") + (r.stderr or "")
@@ -70,7 +70,7 @@ def ffprobe_duration(ffmpeg, path, run=subprocess.run):
     probe = os.path.join(os.path.dirname(ffmpeg), "ffprobe")
     try:
         r = run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
-                capture_output=True, text=True, timeout=60)
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         return float((r.stdout or "").strip().splitlines()[0])
     except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
         return None
@@ -205,10 +205,10 @@ class Damaged:
         tmp = os.path.join(d, "." + b + ".lb-tmp.mp3")
         try:
             r = self.run([ff, "-v", "error", "-y", "-i", f, "-map", "0", "-c", "copy", "-id3v2_version", "3", "-write_xing", "0", tmp],
-                         capture_output=True, text=True, timeout=600)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
             if r.returncode or not os.path.isfile(tmp) or os.path.getsize(tmp) < 1024:
                 return "ffmpeg konnte sie nicht lesen" + (": " + (r.stderr or "").strip()[:100] if r.stderr else "")
-            ok, dur = afinfo(tmp, self.run)
+            ok, dur = afinfo(tmp, self.run, ff=ff)          # Windows: dasselbe ffmpeg (nicht immer im PATH)
             if not ok:
                 return "auch die reparierte Fassung ist nicht lesbar" if sys.platform == "win32" else "auch die reparierte Fassung kann macOS nicht öffnen"
             want = ffprobe_duration(ff, f, self.run)

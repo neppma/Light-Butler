@@ -86,7 +86,7 @@
         // gleicher Titel, anderer Interpret (Wunsch 11.11.2026): die vorhandenen Lieder mit Cover, Interpret, Laenge und Vorhoeren
         const riv = (s.rivals || []).map((c, k) => '<div class="dup riv"><img class="cvimg dupcv" loading="lazy" alt="" src="' + music + '/cover?p=' + encodeURIComponent(c.path) + '" onerror="this.style.visibility=&quot;hidden&quot;">' +
           'Gleicher Titel: <b>' + esc(c.artist || '?') + '</b> – ' + esc(String(c.title || '').replace((c.artist || '') + ' - ', '')) + ' · ' + mmss(c.dur) + (c.kbps ? ' · ' + c.kbps + ' kbit/s' : '') +
-          ' <span class="file">' + esc(c.path.split('/').slice(-3, -1).join('/')) + '</span>' +
+          ' <span class="file">' + esc(c.path.split(/[\\/]/).slice(-3, -1).join('/')) + '</span>' +
           ' <button class="pb" data-pr="' + fi + ':' + si + ':' + k + '" title="Dieses vorhandene Lied vorhören">' + (playing === c.path && !audio.paused ? '❚❚' : '▶') + '</button></div>').join('');
         const ex = d === 'move' && s.exists && t === s.target ? '<div class="warn">Am Ziel liegt schon eine Datei mit dem Namen: die neue bekommt „(2)“.</div>' : '';
         return '<tr class="' + (d === 'skip' ? 'skip' : d === 'trash' ? 'trash' : '') + '">' +

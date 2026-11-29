@@ -154,7 +154,7 @@
       const canPlay = music && r.path;
       return '<button class="pb" data-i="' + r._i + '"' + (canPlay ? '' : ' disabled title="Vorhören geht nur, solange die Mixxx-Brücke am Musik-Rechner läuft"') + '>▶</button>' +
         (r.path ? '<button class="pb nx" data-nx="' + r._i + '" title="Als Nächstes spielen (kommt im Auto-DJ als nächstes Lied in die Playlist)" aria-label="Als Nächstes spielen"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.4" fill="currentColor" opacity=".5"/><path d="M6.3 4.9v6.2L11.2 8z" fill="currentColor"/></svg></button>' : '') +
-        '<button class="pb del" data-del="' + r._i + '"' + (canPlay ? ' title="' + fileWord(r) + ' am Musik-Rechner in den Papierkorb legen (sofort, im Finder zurücklegbar)"' : ' disabled title="Löschen geht nur, solange die Mixxx-Brücke am Musik-Rechner läuft"') + ' aria-label="Löschen">🗑</button>' +
+        '<button class="pb del" data-del="' + r._i + '"' + (canPlay ? ' title="' + fileWord(r) + ' am Musik-Rechner in den Papierkorb legen (sofort, wiederherstellbar)"' : ' disabled title="Löschen geht nur, solange die Mixxx-Brücke am Musik-Rechner läuft"') + ' aria-label="Löschen">🗑</button>' +
         (CONV_EXT.includes(String(r.ext || '').toLowerCase()) && (r._cv || !hasMp3(r)) ? '<span class="cvw" data-cvw="' + r._i + '">' + convButton(r, canPlay) + '</span>' : '') +
         (String(r.ext || '').toLowerCase() === 'mp3' ? '<button class="pb tag" data-tag="' + r._i + '"' + (canPlay ? ' title="Tag bearbeiten: alle Felder der MP3 lesen und ändern, Cover und Vorschläge aus dem Internet"' : ' disabled title="Tags gehen nur, solange die Mixxx-Brücke am Musik-Rechner läuft"') + '>Tag</button>' : '');
     } },
@@ -801,8 +801,8 @@
   // schickt fehlende Dateien nicht mehr, nach spaetestens 10 Minuten ist das Lied auch am Pi weg.
   async function trashRow(r) {
     if (busy || !music || !r.path) return;
-    // Wunsch 08.11.2026: ohne Nachfrage-Fenster, ein Klick legt in den Papierkorb (im Finder mit „Zurücklegen“ wieder da)
-    SM.toast('In den Papierkorb: ' + r.path.split(/[\\/]/).pop() + ' (im Finder mit „Zurücklegen“ wieder da)', 3500);
+    // Wunsch 08.11.2026: ohne Nachfrage-Fenster, ein Klick legt in den Papierkorb (wiederherstellbar, Text je System: SM.trashBack)
+    SM.toast('In den Papierkorb: ' + r.path.split(/[\\/]/).pop() + ' (' + SM.trashBack() + ')', 3500);
     if (cur && cur._i === r._i) closeBar();
     try {
       const resp = await fetch(music + '/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -814,7 +814,7 @@
       findDups(); apply(true);
       $('hint').textContent = 'In den Papierkorb gelegt: ' + r.path.split(/[\\/]/).pop() + '. Mixxx zeigt das Lied noch, bis es die Bibliothek neu einliest.';
     } catch (e) {
-      SM.ask('Löschen ging nicht: ' + e.message + (/Finder|Apple/i.test(e.message) ? '\n\nBeim ersten Mal fragt macOS am Mac, ob die App den Finder steuern darf: dort erlauben.' : ''));
+      SM.ask('Löschen ging nicht: ' + e.message + SM.trashHelp(e.message));
     }
   }
 
@@ -857,15 +857,15 @@
   // ---- Doppelte: gleicher Dateiname (dieselbe MP3 in mehreren Ordnern; die Analyse am Mac findet dann oft nur eine) ----
   // Musikordner, der in der Spalte Ordner wegfaellt: aus den Einstellungen (root), sonst der haeufigste Anfang (/Volumes/Stick/musik/)
   function topPrefix(paths, root) {
-    if (root) return root.replace(/\/+$/, '') + '/';
+    if (root) return root.replace(/[\\/]+$/, '') + (root.indexOf('\\') >= 0 ? '\\' : '/');   // Windows: G:\Musik\
     const cnt = {};
-    for (const p of paths) { const k = p.split('/').slice(0, 4).join('/') + '/'; cnt[k] = (cnt[k] || 0) + 1; }
+    for (const p of paths) { const m = /^(?:[^\\/]*[\\/]){4}/.exec(p); const k = m ? m[0] : SM.dirOf(p); cnt[k] = (cnt[k] || 0) + 1; }
     let best = '', n = 0;
     for (const k in cnt) if (cnt[k] > n) { best = k; n = cnt[k]; }
     return best;
   }
   const extOf = p => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(String(p || '')); return m ? m[1].toUpperCase() : ''; };   // Typ: MP3, MP4, WAV ...
-  const dirOf = p => (p.startsWith(prefix) ? p.slice(prefix.length) : p).replace(/\/[^\/]*$/, '');
+  const dirOf = p => SM.dirOf(p.startsWith(prefix) ? p.slice(prefix.length) : p);
   function findDups() {
     const parent = all.map((_, i) => i);
     const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };

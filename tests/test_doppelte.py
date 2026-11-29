@@ -112,7 +112,7 @@ check("pageItems().shown.forEach(({ g, pl }) => out.push(...markedIn(g, pl)));" 
 check("const PAGE = 20;" in dj and "'<div class=\"pager\">" in dj, "lange Liste in Seiten zu 20 Gruppen (Wunsch 07.11.2026)")
 check("<button class=\"gdel\"" in dj and "<button class=\"gkeep\"" in dj and "const todo = markedIn(g, pl);" in dj,
       "je Gruppe: markierte loeschen oder alle behalten, danach erledigt")
-check("dir = parts.join('/')" in dj, "voller Ordnerpfad (Wunsch 07.11.2026)")
+check("dir = f.path.slice(0, Math.max(f.path.lastIndexOf('/'), f.path.lastIndexOf('\\\\')" in dj, "voller Ordnerpfad (Wunsch 07.11.2026), auch mit Windows-Pfad")
 check("fetch(music + '/trash'" in dj and "SM.ask(todo.length + ' Dateien in den Papierkorb des Musik-Rechners legen?" in dj, "Loeschen nur nach Rueckfrage, in den Papierkorb")
 srv = ms.MusicServer([a, b], port=0, trash=lambda f: None)
 srv.dupes = D

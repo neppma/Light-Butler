@@ -57,6 +57,7 @@ class Scene:
     special: str = ""             # blackout | auto | laser | aim:<ziel>
     mixbtn: str = ""              # zuletzt gedruckter Licht-Mix-Knopf (bleibt im Panel markiert)
     fx: dict = field(default_factory=dict)   # je Geraet (29.11.2026): {Name: {color, level, move, mspeed, ch, laser}}, siehe FX_KEYS
+    auto: tuple = ()              # Szenen-Automatik (29.11.2026): bei welchen Stufen (AUTO_STAGES), leer = nach der Stelle in der Liste
 
     def copy(self, **kw):
         kw.setdefault("fx", {n: {k: (dict(v) if isinstance(v, dict) else v) for k, v in e.items()} for n, e in self.fx.items()})
@@ -111,7 +112,12 @@ SCENES = {s.name: s for page in PAGES.values() for s in page}
 
 # ---- Eigene Szenenliste (Reihenfolge, Namen, Eigenschaften) -------------------------------------------
 SCENE_FIELDS = ("name", "mix", "speed", "color", "move", "mspeed", "level", "hz", "narrow", "rate", "decay",
-                "names", "kinds", "preset", "vega_pos", "special", "fx")
+                "names", "kinds", "preset", "vega_pos", "special", "fx", "auto")
+# Stufen fuer die Szenen-Automatik je Szene (29.11.2026, Wunsch von Markus): "0".."3" = Chillen, Groove, Party, Vollgas/Aufbau,
+# "drop" = beim Drop, "never" = nie automatisch (geht vor). Show._sa_pick nimmt zuerst angehakte Szenen, sonst die ohne Haken
+# nach ihrer Stelle in der Liste wie bisher.
+AUTO_STAGES = [("0", "Chillen"), ("1", "Groove"), ("2", "Party"), ("3", "Vollgas / Aufbau"), ("drop", "Drop"),
+               ("never", "Nie automatisch")]
 SPEEDS = [("slow", "Langsam"), ("mid", "Mittel"), ("fast", "Schnell")]
 MIX_LABELS = [("static", "Statisch (dauerhaft an)"), ("pulse", "Pulsieren"), ("grow", "Wachsen (von der Mitte)"),
               ("shrink", "Wachsen und Schrumpfen"), ("backforth", "Hin und Her"), ("scanner", "Scanner (ein Geraet nach dem anderen)"),
@@ -149,8 +155,10 @@ def default_scenes():
 
 def scene_to_dict(s):
     d = {k: getattr(s, k) for k in SCENE_FIELDS}
-    for k in ("names", "kinds", "vega_pos"):
+    for k in ("names", "kinds", "vega_pos", "auto"):
         d[k] = list(d[k])
+    if not d["auto"]:
+        del d["auto"]                     # ohne Haken bleibt scenes.json wie bisher
     d["fx"] = {n: {k: (dict(v) if isinstance(v, dict) else v) for k, v in e.items()} for n, e in s.fx.items()}
     if not d["fx"]:
         del d["fx"]                       # Szenen ohne Einstellungen je Geraet bleiben in scenes.json wie bisher
@@ -253,7 +261,19 @@ def scene_from_dict(d, base=None):
         s.special = str(d["special"])
     if "fx" in d:
         s.fx = fx_from_dict(d["fx"])
+    if "auto" in d:
+        s.auto = auto_from_list(d["auto"])
     return s
+
+
+def auto_from_list(raw):
+    """Stufen der Szenen-Automatik pruefen: nur bekannte, in fester Reihenfolge; "nie" allein."""
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    got = {str(x) for x in raw}
+    if "never" in got:
+        return ("never",)
+    return tuple(k for k, _ in AUTO_STAGES if k in got and k != "never")
 
 
 def load_scenes(path):

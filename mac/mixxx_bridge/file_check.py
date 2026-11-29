@@ -383,9 +383,10 @@ def rename_any(src, dst):
     except ImportError:
         pass
     err = None
+    import pfad
     for v in cands:
         try:
-            os.rename(v, dst)
+            pfad.rename(v, dst)                          # Windows: wartet kurz, wenn die Datei noch offen ist
         except FileNotFoundError as e:
             err = e
             continue

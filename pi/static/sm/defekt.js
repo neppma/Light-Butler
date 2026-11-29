@@ -8,7 +8,7 @@
   const audio = new Audio();
   const bar = SM.playBar(audio, { onclose: () => { audio.pause(); playing = ''; drawPlay(); } });
   const name = p => String(p).split(/[\\/]/).pop();
-  const dir = p => String(p).split('/').slice(0, -1).join('/');
+  const dir = p => SM.dirOf(p);
   const msg = (t, cls) => { $('msg').className = cls || ''; $('msg').textContent = t || ''; };
 
   async function load() {
@@ -80,7 +80,7 @@
     if (b.dataset.fix != null) { repair([items[+b.dataset.fix].path]); return; }
     if (b.dataset.trash != null) {
       const x = items[+b.dataset.trash];
-      if (!await SM.ask('„' + name(x.path) + '“ in den Papierkorb des Musik-Rechners legen? Im Finder holt „Zurücklegen“ sie zurück, bis du den Papierkorb leerst. Mixxx zeigt sie, bis es die Bibliothek neu einliest.', undefined, 'In den Papierkorb')) return;
+      if (!await SM.ask('„' + name(x.path) + '“ in den Papierkorb des Musik-Rechners legen? ' + SM.trashWhere() + ' Mixxx zeigt sie, bis es die Bibliothek neu einliest.', undefined, 'In den Papierkorb')) return;
       try { await post({ op: 'trash', path: x.path }); msg('In den Papierkorb gelegt: ' + name(x.path), 'ok'); load(); }
       catch (err) { msg('Papierkorb: ' + err.message, 'bad'); }
     }

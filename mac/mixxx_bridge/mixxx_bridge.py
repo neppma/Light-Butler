@@ -1632,7 +1632,7 @@ def setup_library(fw, args, lib, pm):
                 from convert_mp3 import find_ffmpeg
                 from music_serve import find_cover
                 fw.autotag = AutoTagger(fw.autotag_songs, pi_url=f"http://{args.send}:{getattr(args, 'pi_web', 8080)}", log=fw.log,
-                                        has_cover=lambda f: find_cover(f) is not None, ffmpeg=find_ffmpeg())
+                                        has_cover=lambda f: find_cover(f) is not None, ffmpeg=find_ffmpeg)
                 ms.autotag = fw.autotag
                 fw.autotag.on_applied = fw.tags_written              # automatisch uebernommene gleich in die Liste am Pi
                 fw.autotag.resume()

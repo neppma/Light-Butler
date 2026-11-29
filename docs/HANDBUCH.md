@@ -209,7 +209,7 @@ Es gibt 40 Standardszenen, dazu Spezialszenen wie **All off**, **RESET**, **Lase
 1. Über den Szenen **✎ Bearbeiten** antippen.
 2. Eine Szene antippen. Einstellbar sind Name, Licht-Mix, Tempo, Farbe, Bewegung, Helligkeit, welche Lichter mitmachen und ein Preset.
    - Bei „Welche Lichter machen mit“ stehen die Gruppen deiner Anlage und darunter jedes Gerät zum Anhaken.
-   - **⚙** neben einem Gerät stellt es in dieser Szene einzeln ein: Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Werte für einzelne Kanäle (zum Beispiel wie schnell sich etwas dreht oder wie stark ein Strobe blitzt) und, wo erlaubt, Laser.
+   - **⚙** neben einem Gerät stellt es in dieser Szene einzeln ein: Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Werte für einzelne Kanäle (zum Beispiel wie schnell sich etwas dreht oder wie stark ein Strobe blitzt) und, wo erlaubt, Laser. Ein fester Wert bei Arm- oder Karussell-Kanälen heißt: dort steht das Gerät still. Für Bewegung den Haken weglassen und oben **Bewegung** wählen. Die Gesamthelligkeit (Dimmer) regelt der Regler **Helligkeit**. Was du mit ⚙ geöffnet hast, bleibt beim **Testen** offen.
    - Strobe-Kanäle wirken nur mit Strobe-Erlaubnis. Laser in Szenen brauchen die Einstellung **Laser in eigenen Szenen** (Sicherheit → Laser, Standard aus) und beim Gerät den Haken **Laser darf in AUTO**.
    - **Testen** schaltet die Szene immer ein, nie aus.
    - Hast du nur wenige Geräte (bis drei), wandert der Licht-Mix innerhalb eines Geräts über seine Teile, beim King Kong zum Beispiel Center-Beam, LED-Ringe, äußere Lichter und Bodenpunkte.
@@ -218,7 +218,7 @@ Es gibt 40 Standardszenen, dazu Spezialszenen wie **All off**, **RESET**, **Lase
 
 ### Szenen-Automatik
 
-Auf Wunsch wählt die Show in AUTO ab und zu selbst kurz eine Szene (**Wie das Licht reagiert** → **Szenen-Automatik**, Standard aus). Vorne in deiner Liste stehen ruhige, hinten wilde Szenen. Laser- und Ziel-Szenen wählt sie nie.
+Auf Wunsch wählt die Show in AUTO ab und zu selbst kurz eine Szene (**Wie das Licht reagiert** → **Szenen-Automatik**, Standard aus). Vorne in deiner Liste stehen ruhige, hinten wilde Szenen. Im Szenen-Editor kannst du bei jeder Szene anhaken, bei welcher Stufe sie kommt (Chillen, Groove, Party, Vollgas / Aufbau, Drop) oder „Nie automatisch“; dann zählt für sie die Stelle in der Liste nicht mehr. Laser- und Ziel-Szenen wählt sie nie. Eine Kurzanleitung zum Bearbeiten steht im Editor unter **ⓘ So funktioniert eine Szene**.
 
 ### Strobe-Erlaubnis
 
@@ -354,7 +354,7 @@ Fehlt ein Titel eines Albums oder findet die Suche nichts, merkst du das Lied mi
 
 - **+ Show** legt zu einem Lied eine neue Show an und öffnet den Editor.
 - **Als Nächstes spielen** (CD mit ▶) setzt das Lied im Auto-DJ direkt hinter das laufende.
-- **🗑** legt die Datei am Musik-Rechner in den Papierkorb (mit Rückfrage).
+- **🗑** legt die Datei am Musik-Rechner in den Papierkorb (mit Rückfrage). Unter Windows liegt sie danach im Ordner **Light-Butler Papierkorb** oben auf dem Laufwerk, nicht im Papierkorb von Windows.
 - **→ MP3** wandelt eine Datei, die keine MP3 ist, in eine MP3 um. Das Original bleibt.
 
 ## Datenpflege

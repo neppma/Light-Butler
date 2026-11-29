@@ -196,7 +196,7 @@ details.sg{background:#181a22;border-radius:10px;margin:6px 0;overflow:hidden}de
 .sceditor label{display:block;font-size:13px;color:#aab;margin:8px 0 0}.sceditor label b{color:#eee;float:right}
 .sceditor input[type=text],.sceditor select{width:100%;box-sizing:border-box;margin-top:3px;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px}
 .sceditor input[type=range]{width:100%;margin-top:4px}.sceditor .chk{display:flex;align-items:center;gap:8px;color:#dde}.sceditor .chk input{width:auto;margin:0}
-.sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}.kinds .kmem{font-size:11px;color:#889;display:block;margin-left:24px}
+.sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}.kinds .kmem{font-size:11px;color:#889;display:block;margin-left:24px}.schelp{margin:4px 0 10px;background:#1d2030;border-radius:8px;padding:6px 10px}.schelp>summary{cursor:pointer;color:#9fd0ff;font-size:14px}.schelp p{font-size:13px;color:#ccd;margin:6px 0;line-height:1.4}#scenegrid .sab{display:block;font-size:10px;color:#9ab;font-weight:400;margin-top:2px}
 .devs .dgrp{margin:10px 0 2px;font-size:13px;color:#cfd3e6}.devs .drow{display:flex;align-items:center;gap:8px;margin:2px 0 2px 18px}
 .devs .drow label{margin:0;flex:1}.devs .dset{min-height:30px;padding:2px 10px;font-size:13px}.devs .dset.on{border-color:#f0a030}
 .fxset{margin:4px 0 10px 18px;padding:8px 10px;border-left:2px solid #3a3f58;background:#1c1f2a;border-radius:0 8px 8px 0}
@@ -1478,14 +1478,23 @@ let SC=[],SCO={},SCREV=-1,EDIT=false,SEL=null;
 async function loadScenes(){
  try{const r=await fetch('/api/scenes');const D=await r.json();SC=D.scenes;SCO=D.options;SCREV=D.rev;
  if(SEL&&!SC.find(s=>s.name===SEL))SEL=null;renderScenes()}catch(e){}}
+const AUTO_SHORT={'0':'C','1':'G','2':'P','3':'V',drop:'D',never:'nie'};
+const SCHELP='<details class="schelp"><summary>ⓘ So funktioniert eine Szene</summary><p><b>Grundsätzlich:</b> Eine Szene ist ein festes Lichtbild. Antippen = Szene an, nochmal antippen = zurück zu AUTO. Solange der Autopilot (AUTO) an ist, sind die Szenen gesperrt: zuerst AUTO ausschalten.</p><p><b>Bearbeiten:</b> Oben „Bearbeiten“ drücken, dann eine Szene antippen. „+“ legt eine neue an, „Kopie“ verdoppelt die gewählte. „Speichern“ merkt die Einstellungen, „Testen“ speichert und schaltet die Szene gleich ein, damit man sie sieht. „nach vorn / nach hinten“ verschiebt sie in der Liste.</p><p><b>Licht-Mix und Tempo:</b> Das Muster, wie die Lichter an- und ausgehen (Statisch, Pulsieren, Scanner, Karussell …), und wie schnell.</p><p><b>Farbe:</b> Eine feste Farbe für die ganze Szene, oder „Wie im Panel“: dann gilt die Farbe, die oben im Bereich Farbe gewählt ist (sonst nach Stimmung der Musik).</p><p><b>Bewegung:</b> Für bewegte Arme und Moving Heads, mit eigenem Tempo. „Stop (Mitte)“ = stehen still. Eine Szene mit Bewegung gibt ein aktives Ziel (Tisch, Bank …) frei.</p><p><b>Welche Lichter:</b> Haken bei den Gruppen oder einzelnen Geräten, die mitmachen; nichts angehakt = alle. Mit ⚙ stellst du ein Gerät einzeln ein: eigene Farbe, Helligkeit, Bewegung, feste Kanalwerte (Strobe-Kanäle wirken nur mit Strobe-Erlaubnis) und Laser (nur mit der Einstellung „Laser in eigenen Szenen“ und beim Gerät dem Haken „Laser darf in AUTO“).</p><p><b>Nur ein bis drei Geräte:</b> Machen höchstens drei Geräte mit, wandert der Licht-Mix über die Teile des Geräts (beim Spider zum Beispiel Center-Beam, LED-Ringe, Farbe und Bodenpunkte), damit sich auch ein einzelnes Gerät bewegt.</p><p><b>Szenen-Automatik:</b> Ist unter Einstellungen die Szenen-Automatik an, wählt die Show in AUTO ab und zu selbst kurz eine Szene. Mit den Haken bestimmst du, bei welcher Stufe diese Szene kommt: Chillen, Groove, Party, Vollgas / Aufbau oder Drop. „Nie automatisch“ = nur von Hand. Ohne Haken zählt die Stelle in der Liste: vorne ruhige Musik, hinten wilde. Beim Bearbeiten zeigt jede Szene ihre Kürzel (C G P V D). Laser- und Ziel-Szenen kommen nie automatisch, Strobe-Szenen nur mit Strobe-Erlaubnis.</p></details>';   // Kurzanleitung im Szenen-Editor (29.11.2026)
+let SCKEEP=true;   // nach Speichern zu, sonst (Testen, neu geladen) bleiben offene Geraete und die Anleitung offen (29.11.2026)
 function renderScenes(){
+ const old=document.getElementById('sceditor');let keep=null;
+ if(old&&SCKEEP&&old.dataset.sc===SEL)keep={open:[...old.querySelectorAll('.fxset')].filter(p=>p.style.display!=='none').map(p=>p.dataset.n),
+  help:!!(old.querySelector('.schelp')||{}).open,y:window.scrollY};
+ SCKEEP=true;
  const pg=document.getElementById('pages');pg.innerHTML='';
  const h=document.createElement('div');h.className='schead';h.innerHTML='<h2 style="margin:0" data-tx="h_scenes">'+tr('h_scenes')+'</h2>';
  const eb=document.createElement('button');eb.className='sedit'+(EDIT?' on':'');eb.dataset.tx=EDIT?'done':'edit';eb.innerHTML=tr(eb.dataset.tx);
  eb.onclick=()=>{EDIT=!EDIT;if(!EDIT)SEL=null;renderScenes()};h.appendChild(eb);pg.appendChild(h);
  if(EDIT){const n=document.createElement('div');n.className='scnote';n.textContent='Szene antippen = bearbeiten. Mit + neue Szene anlegen.';pg.appendChild(n)}
  const g=document.createElement('div');g.className='grid';g.id='scenegrid';
- SC.forEach(s=>{const b=document.createElement('button');b.textContent=s.name;b.dataset.scene=s.name;b.dataset.special=s.special||'';
+ SC.forEach(s=>{const b=document.createElement('button');b.textContent=s.name;
+  if(EDIT&&s.auto&&s.auto.length){const k=document.createElement('small');k.className='sab';k.textContent=s.auto.map(a=>AUTO_SHORT[a]||'').join(' ');b.appendChild(k)}   // Kuerzel der Stufen
+  b.dataset.scene=s.name;b.dataset.special=s.special||'';
   if(EDIT&&SEL===s.name)b.classList.add('sel');
   b.onclick=()=>{if(EDIT){SEL=s.name;renderScenes()}else c({scene:s.name})};g.appendChild(b)});
  if(EDIT){const add=document.createElement('button');add.className='sadd';add.textContent='+';add.title='Neue Szene';add.onclick=addScene;g.appendChild(add)}   // nur beim Bearbeiten
@@ -1493,7 +1502,9 @@ function renderScenes(){
  if(EDIT){const rs=document.createElement('div');rs.style.margin='6px 0';
   rs.innerHTML='<button class="sedit" id="sc_reset" style="min-height:38px;padding:6px 12px;background:#3a2a2a" data-tx="sc_reset">'+tr('sc_reset')+'</button>';
   rs.firstChild.onclick=resetScenes;pg.appendChild(rs)}
- if(EDIT&&SEL){const s=SC.find(x=>x.name===SEL);if(s)pg.appendChild(editorFor(s))}
+ if(EDIT&&SEL){const s=SC.find(x=>x.name===SEL);if(s){const ed=editorFor(s);pg.appendChild(ed);
+  if(keep){ed.querySelectorAll('.fxset').forEach(p=>{if(keep.open.indexOf(p.dataset.n)>=0)p.style.display=''});
+   const hp=ed.querySelector('.schelp');if(hp)hp.open=keep.help;window.scrollTo(0,keep.y)}}}
  markScenes()}
 function markScenes(){document.querySelectorAll('#scenegrid button[data-scene]').forEach(b=>{const sp=b.dataset.special||'';let on=false;
  if(sp.indexOf('aim:')===0)on=(S.aim===sp.slice(4));else if(sp==='blackout')on=(S.mode==='blackout');else on=(S.mode==='scene'&&S.scene===b.dataset.scene);
@@ -1508,13 +1519,13 @@ function devEditor(s){const D=SCO.devices||[],F=s.fx||{},opt=(list,val,first)=>'
   h+='<div class="dgrp"><label class="chk"><input type="checkbox" class="e_dg" data-k="'+k+'"> <b>'+esc(l)+'</b></label></div>';
   L.forEach(dv=>{const e=F[dv.name]||{},set=Object.keys(e).length>0,i=D.indexOf(dv);
    h+='<div class="drow"><label class="chk"><input type="checkbox" class="e_dv" data-k="'+k+'" value="'+esc(dv.name)+'"'+(devOn(s,dv)?' checked':'')+'> '+esc(dv.label)+'</label><button class="dset'+(set?' on':'')+'" data-i="'+i+'">⚙'+(set?' eigene':'')+'</button></div>';
-   h+='<div class="fxset" data-i="'+i+'" style="display:none">';
+   h+='<div class="fxset" data-i="'+i+'" data-n="'+esc(dv.name)+'" style="display:none">';
    if(dv.color)h+='<label>Farbe<select class="f_col">'+opt(SCO.colors,e.color||'','wie die Szene')+'</select></label>';
    const lv=Math.round((e.level||1)*100);h+='<label>Helligkeit <b class="f_lvv">'+lv+' %</b><input class="f_lv" type="range" min="5" max="100" step="5" value="'+lv+'"></label>';
    if(dv.moves)h+='<label>Bewegung<select class="f_mv">'+opt(SCO.moves,e.move||'','wie die Szene')+'</select></label><label>Bewegungstempo<select class="f_ms">'+opt(SCO.speeds,e.mspeed||'','wie die Szene')+'</select></label>';
-   if(dv.chans.length){h+='<div class="klabel">Kanäle fest einstellen (Haken = fester Wert, sonst macht es die Szene)</div>';
+   if(dv.chans.length){h+='<div class="klabel">Kanäle fest einstellen (Haken = fester Wert, sonst macht es die Szene)</div><div class="warn f_mvw" style="display:none">Fester Wert bei Arm-, Karussell- oder Schwenk-Kanal: diese Bewegung steht still, dort fährt er nur einmal auf den Wert. Für Bewegung den Haken weg und oben „Bewegung“ wählen.</div>';
     dv.chans.forEach(ch=>{const has=(e.ch||{})[ch.p]!==undefined,v=has?e.ch[ch.p]:0;
-     h+='<div class="chr"><input type="checkbox" class="f_chk" data-p="'+esc(ch.p)+'"'+(has?' checked':'')+'><input class="f_ch" data-p="'+esc(ch.p)+'" type="range" min="0" max="255" value="'+v+'"><b>'+v+'</b><small>'+ch.ch+' '+esc(ch.p)+(ch.desc?': '+esc(ch.desc):'')+(ch.strobe?' · nur mit Strobe-Erlaubnis':'')+'</small></div>'})}
+     h+='<div class="chr"><input type="checkbox" class="f_chk'+(ch.move?' f_mvc':'')+'" data-p="'+esc(ch.p)+'"'+(has?' checked':'')+'><input class="f_ch" data-p="'+esc(ch.p)+'" type="range" min="0" max="255" value="'+v+'"><b>'+v+'</b><small>'+ch.ch+' '+esc(ch.p)+(ch.desc?': '+esc(ch.desc):'')+(ch.strobe?' · nur mit Strobe-Erlaubnis':'')+(ch.move?' · fest = steht still':'')+'</small></div>'})}
    if(dv.laser.length){h+='<div class="klabel">Laser (0 = aus)</div>'+(SCO.laser_scene?'':'<div class="warn">Wirkt erst mit Einstellungen → Sicherheit → Laser → „Laser in eigenen Szenen“.</div>');
     dv.laser.forEach(L2=>{const v=(e.laser||{})[L2.p]||0;h+='<div class="chr"><span>🔴</span><input class="f_la" data-p="'+esc(L2.p)+'" type="range" min="0" max="100" step="5" value="'+v+'"><b>'+v+' %</b><small>'+esc(L2.desc)+'</small></div>'})}
    else if(dv.laser_hint)h+='<div class="warn">Laser: erst in den Fixtures bei diesem Gerät „Laser darf in AUTO“ anhaken.</div>';
@@ -1525,7 +1536,9 @@ function devWire(d){const sync=()=>d.querySelectorAll('.e_dg').forEach(g=>{const
  d.querySelectorAll('.e_dv').forEach(x=>x.onchange=sync);sync();
  d.querySelectorAll('.dset').forEach(b=>b.onclick=()=>{const p=d.querySelector('.fxset[data-i="'+b.dataset.i+'"]');p.style.display=p.style.display==='none'?'':'none'});
  d.querySelectorAll('.fxset').forEach(p=>{const lv=p.querySelector('.f_lv');lv.oninput=()=>{p.querySelector('.f_lvv').textContent=lv.value+' %'};
-  p.querySelectorAll('.f_ch').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value;p.querySelector('.f_chk[data-p="'+r.dataset.p+'"]').checked=true});
+  const mw=()=>{const w=p.querySelector('.f_mvw');if(w)w.style.display=p.querySelector('.f_mvc:checked')?'':'none'};mw();   // Hinweis: feste Bewegungs-Kanaele
+  p.querySelectorAll('.f_chk').forEach(x=>x.onchange=mw);
+  p.querySelectorAll('.f_ch').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value;p.querySelector('.f_chk[data-p="'+r.dataset.p+'"]').checked=true;mw()});
   p.querySelectorAll('.f_la').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value+' %'})})}
 function devCollect(d){const D=SCO.devices||[],all=[...d.querySelectorAll('.e_dv,.e_dk')],on=all.filter(x=>x.checked),fx={};
  d.querySelectorAll('.fxset').forEach(p=>{const dv=D[+p.dataset.i],e={},g=c2=>p.querySelector(c2);if(!dv)return;
@@ -1537,10 +1550,11 @@ function devCollect(d){const D=SCO.devices||[],all=[...d.querySelectorAll('.e_dv
  if(on.length===all.length||!on.length)return {names:[],kinds:[],fx};   // alle (oder keine gewaehlt) = alle Lichter
  return {names:on.filter(x=>x.classList.contains('e_dv')).map(x=>x.value),kinds:on.filter(x=>x.classList.contains('e_dk')).map(x=>x.value),fx}}
 function editorFor(s){
- const d=document.createElement('div');d.className='sceditor';d.id='sceditor';
+ const d=document.createElement('div');d.className='sceditor';d.id='sceditor';d.dataset.sc=s.name;
  const sp=!!s.special,dis=sp?' disabled':'';
  const sel=(id,list,val)=>'<select id="'+id+'"'+dis+'>'+list.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(val)?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
  let h='<div class="edt">Szene bearbeiten'+(sp?' <small>(Spezialszene: nur Name und Position)</small>':'')+'</div>';
+ h+=SCHELP;
  h+='<label>Name<input id="e_name" type="text" maxlength="32" value="'+esc(s.name)+'"></label>';
  if(!sp){
   h+='<label>Licht-Mix'+sel('e_mix',SCO.mixes,s.mix)+'</label><label>Tempo des Licht-Mix'+sel('e_speed',SCO.speeds,s.speed)+'</label>';
@@ -1553,19 +1567,23 @@ function editorFor(s){
   h+='<label class="mo mo_sweep chk"><input id="e_narrow" type="checkbox"'+(s.narrow?' checked':'')+'> schmaler Lichtstreifen</label>';
   h+=devEditor(s);   // Welche Geraete machen mit, je Geraet einstellbar (29.11.2026)
   h+='<label>Effektband-Preset'+sel('e_preset',SCO.presets,s.preset)+'</label>';
+  const A=s.auto||[];   // Szenen-Automatik je Szene (29.11.2026): leer = nach der Stelle in der Liste
+  h+='<div class="kinds" id="e_auto"><div class="klabel">Szenen-Automatik: kommt bei <small>(nichts angehakt = nach der Stelle in der Liste)</small></div>'
+   +(SCO.stages||[]).map(([v,l])=>'<label class="chk"><input type="checkbox" class="e_au" value="'+esc(v)+'"'+(A.indexOf(v)>=0?' checked':'')+'> '+esc(l)+'</label>').join('')+'</div>';
  }
  h+='<div class="ebtn"><button id="e_save" class="ok">Speichern</button><button id="e_test">Testen</button>'+(sp?'':'<button id="e_dup">Kopie</button>')+'<button id="e_prev">\u25C0 nach vorn</button><button id="e_next">nach hinten \u25B6</button><button id="e_del" class="del">L\u00F6schen</button><button id="e_close">Schlie\u00DFen</button></div>';
  d.innerHTML=h;
  const q=id=>d.querySelector('#'+id);
  const vis=()=>{if(sp)return;const m=q('e_mix').value;d.querySelectorAll('.mo').forEach(e=>e.style.display=e.className.indexOf('mo_'+(m==='strobe'||m==='lightning'?'strobe':m==='random'?'random':m==='sweep'?'sweep':'x'))>=0?'':'none')};
  if(!sp){q('e_mix').onchange=vis;vis();devWire(d);
+  d.querySelectorAll('.e_au').forEach(x=>{x.onchange=()=>{if(!x.checked)return;d.querySelectorAll('.e_au').forEach(y=>{if(y!==x&&(x.value==='never'||y.value==='never'))y.checked=false})}});   // Nie automatisch schliesst die Stufen aus
   [['e_level','e_levv',v=>Math.round(v)+' %'],['e_hz','e_hzv',v=>v],['e_rate','e_ratev',v=>v],['e_decay','e_decayv',v=>v]].forEach(([i,o,f])=>{q(i).oninput=()=>{q(o).textContent=f(+q(i).value)}})}
  const collect=()=>{const v={name:q('e_name').value};
   if(!sp){v.mix=q('e_mix').value;v.speed=q('e_speed').value;v.color=q('e_color').value;v.move=q('e_move').value;v.mspeed=q('e_mspeed').value;
    v.level=+q('e_level').value/100;v.hz=+q('e_hz').value;v.rate=+q('e_rate').value;v.decay=+q('e_decay').value;v.narrow=q('e_narrow').checked;
-   Object.assign(v,devCollect(d));v.preset=+q('e_preset').value}
+   Object.assign(v,devCollect(d));v.preset=+q('e_preset').value;v.auto=[...d.querySelectorAll('.e_au')].filter(x=>x.checked).map(x=>x.value)}
   return v};
- q('e_save').onclick=()=>c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;loadScenes()});
+ q('e_save').onclick=()=>(SCKEEP=false,c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;loadScenes()}));
  q('e_test').onclick=()=>c({scene_save:{orig:s.name,scene:collect()}}).then(()=>{SEL=S.scene_last||s.name;return (S.mode==='scene'&&S.scene===SEL)?null:c({scene:SEL})}).then(loadScenes);   // Testen schaltet nie aus
  if(!sp)q('e_dup').onclick=()=>{const v=collect();v.name=v.name+' Kopie';c({scene_save:{orig:null,after:s.name,scene:v}}).then(()=>{SEL=S.scene_last;loadScenes()})};
  q('e_prev').onclick=()=>c({scene_move:{name:s.name,delta:-1}}).then(loadScenes);

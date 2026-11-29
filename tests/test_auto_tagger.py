@@ -268,7 +268,7 @@ check("gen.set(it.path, await SM.coverFor(music, it.path))" in js and "fields: {
 _tj2 = open(os.path.join(ROOT, "pi", "static", "sm", "tagedit.js"), encoding="utf-8").read()
 check("SM.coverFor = async (music, path)" in _tj2 and "const t = await fetch(music + '/tags?' + q)" in _tj2, "coverFor liest die Tags der Datei selbst")
 check("at.prune_soon()" in open(os.path.join(BRIDGE, "music_serve.py"), encoding="utf-8").read(), "beim Oeffnen der Seite wird aufgeraeumt")
-check("function dirOf(p) { const a = String(p || '').split('/'); a.pop(); return a.join('/'); }" in js, "voller Ordnerpfad (Wunsch 07.11.2026)")
+check("function dirOf(p) { return SM.dirOf(p); }" in js, "voller Ordnerpfad (Wunsch 07.11.2026), auch mit Windows-Pfad")
 check("b.textContent = 'Speichere …';" in js and "b.textContent = '✓ Gespeichert';" in js, "Speichern zeigt, dass es laeuft und fertig ist (Fehlerbericht 07.11.2026)")
 check(js.count('<img class="cvimg"') == 2, "Cover in der Liste vergroessern sich beim Darueberfahren")
 check('<button class="agedit"' in js and "SM.tagEdit({ path: it.path, dur: it.dur || 0 }, music, async d =>" in js,

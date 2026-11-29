@@ -13,12 +13,20 @@ Erst ein Probelauf (rsync --dry-run, Zahlen je Ordner, Platz am Ziel), dann Spie
 schreibgeschuetztes Laufwerk nie als Ziel, zu wenig Platz oder Dateien ab 4 GB auf FAT32 halten an, ab 20 Dateien, die am Ziel
 wegkommen, eigene Bestaetigung. Schreibt das Spiegeln auf den Musik-Stick, ruhen Analyse, Ordner-Liste und Vorhoeren
 (stick_hold, Sperre "spiegeln"); wird ein beteiligter Stick ausgeworfen, hoert es auf.
+
+Windows (29.11.2026, Surface eines Freundes): kein rsync. Laufwerke aus den Laufwerksbuchstaben (Wechseldatentraeger und weitere
+Platten "usb", Netzlaufwerke "net", "Dieser PC" = Benutzerordner). Probelauf: Python vergleicht beide Seiten wie rsync -rt
+(Groesse, Zeit auf 2 s; tree_plan). Spiegeln: was am Ziel ersetzt oder geloescht wird, kommt zuerst in den Papierkorb des Ziels,
+dann kopiert robocopy (in Windows eingebaut) das Neue; leere Ordner, die es an der Quelle nicht gibt, fallen weg.
 """
+import fnmatch
 import json
 import os
 import posixpath
+import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -101,12 +109,16 @@ def lookup_mac(host, run=subprocess.run):
     import socket
     try:
         ip = socket.gethostbyname(host)
-        run(["/sbin/ping", "-c", "1", "-t", "2", ip], capture_output=True, timeout=5)
-        out = run(["/usr/sbin/arp", "-n", ip], capture_output=True, text=True, timeout=5).stdout
+        if WIN:                                           # Windows: ping -n, arp -a (MAC mit "-")
+            run(["ping", "-n", "1", "-w", "2000", ip], capture_output=True, timeout=5)
+            out = run(["arp", "-a", ip], capture_output=True, text=True, timeout=5).stdout
+        else:
+            run(["/sbin/ping", "-c", "1", "-t", "2", ip], capture_output=True, timeout=5)
+            out = run(["/usr/sbin/arp", "-n", ip], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
-    import re
-    m = re.search(r" at ([0-9a-f:]+) ", out or "")
+    m = (re.search(r"((?:[0-9a-f]{2}-){5}[0-9a-f]{2})", (out or "").lower()) if WIN
+         else re.search(r" at ([0-9a-f:]+) ", out or ""))
     try:
         return norm_mac(m.group(1)) if m else ""
     except ValueError:
@@ -147,12 +159,23 @@ def save_conf(d):
     os.replace(p + ".tmp", p)
 
 
+WIN = sys.platform == "win32"                           # Windows: robocopy statt rsync, Laufwerksbuchstaben (Tests setzen es)
+
+
 def find_rsync():
-    """rsync 3 (Homebrew): kann --backup-dir mit --delete sicher; das rsync von macOS ist dafuer zu alt."""
+    """rsync 3 (Homebrew): kann --backup-dir mit --delete sicher; das rsync von macOS ist dafuer zu alt.
+    Windows: robocopy (in Windows eingebaut)."""
+    if WIN:
+        sysroot = os.environ.get("SystemRoot") or "C:\\Windows"
+        return shutil.which("robocopy") or next((x for x in (os.path.join(sysroot, "System32", "robocopy.exe"),) if os.path.isfile(x)), "")
     for p in ("/opt/homebrew/bin/rsync", "/usr/local/bin/rsync"):
         if os.path.isfile(p):
             return p
     return ""
+
+
+def tool_missing():
+    return ("robocopy fehlt (gehoert eigentlich zu Windows)" if WIN else "rsync 3 fehlt am Mac (Terminal: brew install rsync)")
 
 
 MUSIC = "@musik"                                        # Platzhalter in den Vorlagen: der Musikordner (aus dem Panel), wo er gerade liegt
@@ -171,13 +194,50 @@ MAC_DIR = "Musik-Spiegel"
 HOME_SKIP = ("Library", ".Trash", "Applications")
 
 
+HOME_SKIP_WIN = ("AppData", "$Recycle.Bin")
+
+
+def real(p):
+    """Windows: abspath (realpath machte aus G:\\ eines Netzlaufwerks \\\\server\\freigabe); Mac: realpath wie bisher."""
+    return os.path.abspath(p) if WIN else os.path.realpath(p)
+
+
 def home():
-    return nfc(os.path.realpath(os.path.expanduser("~")))
+    return nfc(real(os.path.expanduser("~")))
+
+
+def _k(p):
+    """Vergleichsform eines Pfads: Windows mit "/" und ohne Gross/klein, sonst wie er ist (ohne "/" am Ende)."""
+    p = str(p or "")
+    if WIN:
+        p = p.replace("\\", "/").lower()
+        return p if re.match(r"^[a-z]:/$", p) else p.rstrip("/")
+    return p.rstrip("/")
+
+
+def system_drive():
+    return (os.environ.get("SystemDrive") or "C:").upper()
+
+
+def win_vol(path):
+    """Windows: Laufwerk eines Pfads ("G:\\" bzw. "\\\\server\\freigabe"), ohne die Systemplatte; sonst ""."""
+    s = str(path or "")
+    m = re.match(r"^([A-Za-z]):(?:[\\/]|$)", s)
+    if m:
+        return "" if m.group(1).upper() + ":" == system_drive() else m.group(1).upper() + ":\\"
+    m = re.match(r"^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)", s)
+    return "\\\\" + m.group(1) + "\\" + m.group(2) if m else ""
 
 
 def allowed(p):
     """Ordner, die Quelle oder Ziel sein duerfen: auf einem Laufwerk unter /Volumes oder im Benutzerordner (nicht er selbst,
-    nicht Library, Papierkorb, Programme)."""
+    nicht Library, Papierkorb, Programme). Windows: auf einem Laufwerk ausser der Systemplatte, auf einer Netzfreigabe oder im
+    Benutzerordner (nicht AppData)."""
+    if WIN:
+        if win_vol(p):
+            return True
+        h, k = _k(home()), _k(p)
+        return k.startswith(h + "/") and k[len(h) + 1:].split("/", 1)[0] not in [x.lower() for x in HOME_SKIP_WIN]
     p = str(p or "").rstrip("/")
     if p.startswith("/Volumes/") and p.count("/") >= 2:
         return True
@@ -189,9 +249,62 @@ PRESETS = (("stick-nas", "Stick → NAS"), ("nas-stick", "NAS → Stick"), ("sti
 STICK_MAC = {"id": "stick-mac", "name": "Stick → Mac", "src": "@musik", "dst": "@mac", "preset": True}
 
 
+def win_drive_info(root):
+    """Windows: (Art, Name, Dateisystem, Freigabe) eines Laufwerks "G:\\" ueber die Windows-Schnittstelle; ohne sie ("usb", "", "", "")."""
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        t = k32.GetDriveTypeW(root)
+        name, fs = ctypes.create_unicode_buffer(261), ctypes.create_unicode_buffer(261)
+        k32.GetVolumeInformationW(root, name, 261, None, None, None, fs, 261)
+        unc = ""
+        if t == 4:
+            buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+            if ctypes.windll.mpr.WNetGetConnectionW(root[:2], buf, ctypes.byref(n)) == 0:
+                unc = buf.value
+        kind = {2: "usb", 3: "usb", 4: "net"}.get(t, "")           # 5 = CD/DVD, 6 = RAM-Disk: nicht anbieten
+        return kind, name.value, fs.value, unc
+    except (AttributeError, OSError, ValueError):
+        return "usb", "", "", ""
+
+
+def win_drives(music_root="", info=win_drive_info, isdir=os.path.isdir, with_mac=True, letters="DEFGHIJKLMNOPQRSTUVWXYZAB"):
+    """Windows: Laufwerke aus den Laufwerksbuchstaben (ohne die Systemplatte; Netzlaufwerke mit Freigabe als host)."""
+    res = []
+    for L in letters:
+        root = L + ":\\"
+        if L + ":" == system_drive() or not isdir(root):
+            continue
+        kind, label, fs, unc = info(root)
+        if not kind:
+            continue
+        try:
+            du_ = shutil.disk_usage(root)
+            total, free = du_.total, du_.free
+        except OSError:
+            total = free = None
+        host = unc.lstrip("\\/").split("\\", 1)[0].split(".", 1)[0] if unc else ""
+        res.append({"path": root, "name": f"{label or ('Netzlaufwerk' if kind == 'net' else 'Laufwerk')} ({L}:)", "kind": kind,
+                    "fs": fs.lower(), "fs_name": {"fat32": "FAT32"}.get(fs.lower(), fs or ""), "ro": False, "total": total, "free": free,
+                    "host": host, "src": unc, "music": bool(music_root) and _k(music_root).startswith(_k(root))})
+    res = sorted(res, key=lambda d: (not d["music"], d["kind"] != "net", d["name"].casefold()))
+    if with_mac:
+        h = home()
+        try:
+            du_ = shutil.disk_usage(h)
+            total, free = du_.total, du_.free
+        except OSError:
+            total = free = None
+        res.append({"path": h, "name": "Dieser PC", "kind": "int", "fs": "ntfs", "fs_name": "interne Festplatte", "ro": False,
+                    "total": total, "free": free, "host": "", "src": "", "music": False})
+    return res
+
+
 def drives(music_root="", run=None, isdir=os.path.isdir, with_mac=True):
     """Laufwerke am Mac fuer die Auswahl: [{path, name, kind ("net"|"usb"), fs, fs_name, ro, total, free, host, music, system}].
     Systemplatte, Recovery und versteckte (nobrowse) fehlen; schreibgeschuetzte (ro) duerfen nur Quelle sein."""
+    if WIN and run is None:
+        return win_drives(music_root, isdir=isdir, with_mac=with_mac)
     try:
         out = (run or (lambda: subprocess.run(["/sbin/mount"], capture_output=True, text=True, timeout=5).stdout))()
     except (OSError, subprocess.SubprocessError):
@@ -238,27 +351,30 @@ def volume_of(path):
 
 
 def stick_vol(path):
+    if WIN:
+        return win_vol(path)
     parts = [x for x in str(path or "").split("/") if x]
     return "/" + "/".join(parts[:2]) if len(parts) >= 2 and parts[0] == "Volumes" else ""
 
 
 def inside(a, b):
-    """Liegt a in b (oder ist a gleich b)?"""
-    a, b = a.rstrip("/"), b.rstrip("/")
-    return a == b or a.startswith(b + "/")
+    """Liegt a in b (oder ist a gleich b)? Windows: "\\" wie "/", Gross/klein egal."""
+    a, b = _k(a), _k(b)
+    return a == b or a.startswith(b if b.endswith("/") else b + "/")
 
 
 def check_pair(src, dst, volumes_only=True):
     """Quelle und Ziel pruefen: beide da, unter /Volumes, nicht dasselbe und keines im anderen."""
-    s = os.path.realpath(nfc(src or "").rstrip("/")) if src else ""
-    d = os.path.realpath(nfc(dst or "").rstrip("/")) if dst else ""
+    s = real(nfc(src or "").rstrip("/")) if src else ""
+    d = real(nfc(dst or "").rstrip("/")) if dst else ""
     if not s:
         raise ValueError("Bitte die Quelle wählen")
     if not d:
         raise ValueError("Bitte das Ziel wählen")
     for x, what in ((s, "Quelle"), (d, "Ziel")):
         if volumes_only and not allowed(x):
-            raise ValueError(f"{what} bitte auf einem Laufwerk unter /Volumes oder in einem Ordner im Benutzerordner des Musik-Rechners wählen")
+            raise ValueError(f"{what} bitte auf einem Laufwerk (Stick, Platte, Netzlaufwerk) oder in einem Ordner im Benutzerordner des Musik-Rechners wählen"
+                             if WIN else f"{what} bitte auf einem Laufwerk unter /Volumes oder in einem Ordner im Benutzerordner des Musik-Rechners wählen")
     if not os.path.isdir(s):
         raise ValueError("Quelle nicht erreichbar (Laufwerk verbunden?)")
     if not os.path.isdir(d) and not os.path.isdir(os.path.dirname(d)) and not inside(d, home()):
@@ -270,12 +386,12 @@ def check_pair(src, dst, volumes_only=True):
 
 def check_dest(dest, root, volumes_only=True):
     """Frueheres Ziel (Stick -> NAS): geprueft wie ein Paar mit dem Musikordner als Quelle."""
-    d = os.path.realpath(nfc(dest or "").rstrip("/"))
-    if volumes_only and (not d.startswith("/Volumes/") or d.count("/") < 2):
-        raise ValueError("Ziel bitte auf einem Laufwerk unter /Volumes wählen")
+    d = real(nfc(dest or "").rstrip("/"))
+    if volumes_only and not (win_vol(d) if WIN else (d.startswith("/Volumes/") and d.count("/") >= 2)):
+        raise ValueError("Ziel bitte auf einem Laufwerk wählen" if WIN else "Ziel bitte auf einem Laufwerk unter /Volumes wählen")
     if not os.path.isdir(d):
         raise ValueError("Ziel nicht erreichbar (Laufwerk verbunden?)")
-    vol = (stick_vol(os.path.realpath(root)) or os.path.dirname(os.path.realpath(root).rstrip("/"))) if root else ""
+    vol = (stick_vol(real(root)) or os.path.dirname(real(root).rstrip("/"))) if root else ""
     if vol and inside(d, vol):
         raise ValueError("Das Ziel liegt auf dem Stick selbst")
     return d
@@ -344,6 +460,99 @@ def parse(out):
     return r
 
 
+# ---- Windows: Vergleich in Python, Kopieren mit robocopy (29.11.2026) ----
+MTIME_TOL_S = 2.0                                       # wie rsync --modify-window=2 (FAT32 speichert Zeiten auf 2 s genau)
+ROBOCOPY_FAIL = 8                                       # robocopy: 0-7 = geklappt (kopiert, nichts zu tun, Extras), ab 8 Fehler
+
+
+def excluded(name):
+    return any(fnmatch.fnmatchcase(name, e) for e in EXCLUDES)
+
+
+def tree(root):
+    """({relativer Pfad mit "/": (Groesse, Zeit)}, {relative Ordner}) ohne EXCLUDES; fehlt root: leer."""
+    files, dirs = {}, set()
+    if not os.path.isdir(root):
+        return files, dirs
+    for d, ds, fs in os.walk(root):
+        ds[:] = [x for x in ds if not excluded(x)]
+        rd = os.path.relpath(d, root).replace(os.sep, "/")
+        rd = "" if rd == "." else rd + "/"
+        for x in ds:
+            dirs.add(nfc(rd + x))
+        for f in fs:
+            if excluded(f):
+                continue
+            try:
+                st = os.stat(os.path.join(d, f))
+            except OSError:
+                continue
+            files[nfc(rd + f)] = (st.st_size, st.st_mtime)
+    return files, dirs
+
+
+def tree_plan(src, dst):
+    """Was Spiegeln aendern wuerde (wie rsync -rt --delete): Ergebnis wie parse(), dazu intern _copy (neu oder ersetzt), _away
+    (am Ziel ersetzt oder zu viel: vorher in den Papierkorb) und _rmdirs (Ordner nur am Ziel, tiefste zuerst)."""
+    sf, sd = tree(src)
+    tf, td = tree(dst)
+    r = {"new": 0, "replace": 0, "delete": 0, "bytes": 0, "deleted": [], "_copy": [], "_away": [], "_rmdirs": []}
+    for rel, (size, mt) in sorted(sf.items()):
+        o = tf.get(rel)
+        if o is None:
+            r["new"] += 1
+        elif o[0] != size or abs(o[1] - mt) > MTIME_TOL_S:
+            r["replace"] += 1
+            r["_away"].append(rel)
+        else:
+            continue
+        r["bytes"] += size
+        if size > FAT_MAX:
+            r["big"] = r.get("big", 0) + 1
+        r["_copy"].append(rel)
+    for rel in sorted(tf):
+        if rel not in sf:
+            r["delete"] += 1
+            r["_away"].append(rel)
+            if len(r["deleted"]) < MAX_LIST:
+                r["deleted"].append(rel)
+    r["_rmdirs"] = sorted((d for d in td if d not in sd), key=lambda d: (-d.count("/"), d))
+    return r
+
+
+def public(r):
+    """Ergebnis fuer die Seite (ohne die internen Listen)."""
+    return {k: v for k, v in r.items() if not k.startswith("_")}
+
+
+def robocopy_cmd(robocopy, src, dst):
+    """Kopiert Neues und Fehlendes (Ersetztes liegt schon im Papierkorb), Ordner mit, Zeiten bleiben, ohne EXCLUDES.
+    /FFT: Zeiten auf 2 s wie FAT32, /XJ: keine Verknuepfungen, /R /W: kurz wiederholen (Netz)."""
+    files = [e for e in EXCLUDES if "*" in e or "." in e]
+    dirs = [e for e in EXCLUDES if e not in files]
+    return ([robocopy, src.rstrip("\\/") if len(src.rstrip("\\/")) > 2 else src, dst.rstrip("\\/") if len(dst.rstrip("\\/")) > 2 else dst,
+             "/E", "/COPY:DAT", "/DCOPY:T", "/FFT", "/XJ", "/R:2", "/W:3", "/NP", "/NJH", "/NJS", "/NDL", "/NFL", "/XF"]
+            + files + ["/XD"] + dirs)
+
+
+def move_away(dst_root, rel, backup_root):
+    """Datei am Ziel in den Papierkorb des Ziels (gleiche Ordner wie am Ziel). Windows: wartet kurz, wenn sie offen ist."""
+    src = os.path.join(dst_root, *rel.split("/"))
+    tgt = os.path.join(backup_root, *rel.split("/"))
+    os.makedirs(os.path.dirname(tgt), exist_ok=True)
+    base, k = tgt, 2
+    while os.path.lexists(tgt):
+        stem, ext = os.path.splitext(base)
+        tgt, k = f"{stem} ({k}){ext}", k + 1
+    try:
+        _pfad.rename(src, tgt)
+    except OSError as e:
+        if isinstance(e, (FileNotFoundError, _pfad.FileBusy)):
+            raise
+        shutil.move(src, tgt)                                 # anderes Laufwerk (sollte nicht vorkommen): kopieren und weg
+    return tgt
+
+
 class Mirror:
     def __init__(self, root, log=None, run=subprocess.Popen, now=time.time, on_done=None):
         self.root, self.log, self.popen, self.now = root, log or (lambda t: None), run, now
@@ -363,6 +572,7 @@ class Mirror:
         self.size_lock = threading.Lock()
         self.size_thread = None
         self.du = du                                          # Tests: eigene Groessen
+        self.copier = None                                    # Tests (Windows-Weg am Mac): Kopieren ohne robocopy (src, dst)
 
     SIZE_KEEP_S = 600.0
 
@@ -397,7 +607,7 @@ class Mirror:
     # ---- Vorlagen (Quelle -> Ziel) ----
     def music(self):
         r = (self.root() or "").rstrip("/")
-        return nfc(os.path.realpath(r)) if r else ""
+        return nfc(real(r)) if r else ""
 
     def resolve(self, p):
         if p == MAC:
@@ -499,7 +709,12 @@ class Mirror:
         t, v = self._mx
         if time.time() - t > 10.0:
             try:
-                v = subprocess.run(["/usr/bin/pgrep", "-xi", "mixxx"], capture_output=True, timeout=3).returncode == 0
+                if WIN:
+                    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq mixxx.exe", "/NH"], capture_output=True, text=True,
+                                         timeout=5).stdout or ""
+                    v = "mixxx.exe" in out.lower()
+                else:
+                    v = subprocess.run(["/usr/bin/pgrep", "-xi", "mixxx"], capture_output=True, timeout=3).returncode == 0
             except (OSError, subprocess.SubprocessError):
                 v = False
             self._mx = (time.time(), v)
@@ -567,6 +782,7 @@ class Mirror:
         st["mirrored"] = pair.get("mirrored") or []
         st["last"] = pair.get("last") or 0
         st["rsync"] = bool(find_rsync())
+        st["os"] = sys.platform                               # Seite: Texte je System (Explorer statt Finder, robocopy statt rsync)
         nas = bool(src and dst) and "net" in route
         st["nas"] = nas
         st["off_at"] = c.get("off_at", OFF_DEFAULT)
@@ -670,7 +886,8 @@ class Mirror:
             else:
                 self.wake_st.update(state="err", error="Die NAS antwortet nach 4 Minuten nicht")
                 return
-            if share and not os.path.isdir(share) and smb:        # Freigabe wieder verbinden (Passwort aus dem Schluesselbund)
+            if share and not os.path.isdir(share) and smb and not WIN:   # Freigabe wieder verbinden (Passwort aus dem Schluesselbund);
+                # Windows verbindet ein Netzlaufwerk beim naechsten Zugriff von selbst
                 try:
                     run(["/usr/bin/osascript", "-e", f'mount volume "{smb}"'], capture_output=True, timeout=90)
                 except (OSError, subprocess.SubprocessError):
@@ -699,9 +916,10 @@ class Mirror:
         return self.status()
 
     def _check_path(self, p, side):
-        d = os.path.realpath(nfc(p or "").rstrip("/"))
+        d = real(nfc(p or "").rstrip("/"))
         if self.volumes_only and not allowed(d):
-            raise ValueError("Bitte einen Ordner auf einem Laufwerk unter /Volumes oder im Benutzerordner wählen (nicht den Benutzerordner selbst, nicht Library)")
+            raise ValueError("Bitte einen Ordner auf einem Laufwerk oder im Benutzerordner wählen (nicht den Benutzerordner selbst, nicht AppData)" if WIN
+                             else "Bitte einen Ordner auf einem Laufwerk unter /Volumes oder im Benutzerordner wählen (nicht den Benutzerordner selbst, nicht Library)")
         if not os.path.isdir(d) and not (side == "dst" and (os.path.isdir(os.path.dirname(d)) or inside(d, home()))):
             raise ValueError("Ordner nicht erreichbar (Laufwerk verbunden?)")
         if side == "dst":
@@ -816,8 +1034,8 @@ class Mirror:
     # ---- Probelauf und Spiegeln ----
     def start(self, op, gone=(), confirm_del=False):
         rsync = find_rsync()
-        if not rsync:
-            raise ValueError("rsync 3 fehlt am Mac (Terminal: brew install rsync)")
+        if not rsync and not (WIN and self.copier is not None):
+            raise ValueError(tool_missing())
         c = load_conf()
         pair = self._cur(c)
         src, dst = check_pair(self.resolve(pair.get("src")), self.resolve(pair.get("dst")), self.volumes_only)
@@ -905,6 +1123,30 @@ class Mirror:
         done.set()
         return self.proc.returncode, out or "", err or ""
 
+    def _win_run(self, robocopy, s, t, backup, paths):
+        """Windows: einen Ordner spiegeln. Erst kommt, was am Ziel ersetzt wird oder zu viel ist, in den Papierkorb des Ziels,
+        dann kopiert robocopy das Neue, zuletzt fallen leere Ordner weg, die es an der Quelle nicht gibt. (rc, Meldung) wie rsync."""
+        r = tree_plan(s, t)
+        os.makedirs(t, exist_ok=True)
+        for rel in r["_away"]:
+            if self._blocked(paths):
+                raise InterruptedError
+            move_away(t, rel, backup)
+        for d in r["_rmdirs"]:
+            try:
+                os.rmdir(os.path.join(t, *d.split("/")))      # nur leere (darin liegt sonst Ausgeschlossenes)
+            except OSError:
+                pass
+        if not r["_copy"]:
+            return 0, ""
+        if self.copier is not None:                           # Tests
+            self.copier(s, t)
+            return 0, ""
+        rc, out, err = self._rsync(robocopy_cmd(robocopy, s, t), paths)
+        if rc >= ROBOCOPY_FAIL:
+            return rc, (err.strip() or out.strip() or f"robocopy Fehler {rc}").splitlines()[-1][:200]
+        return 0, ""
+
     def _work(self, op, pid, src, dst, todo, names, rsync, gone_sel, route):
         import stick_hold
         day = time.strftime("%Y-%m-%d", time.localtime(self.now()))
@@ -921,6 +1163,11 @@ class Mirror:
                         self.st.update(cur=name, i=k, n=len(todo))
                     if self._blocked(paths):
                         raise InterruptedError
+                    if WIN:                                       # Windows: in Python vergleichen (kein rsync)
+                        r = public(tree_plan(s, t))
+                        r.update(name=name, exists=os.path.isdir(t), rc=0, err="")
+                        folders.append(r)
+                        continue
                     tt = t
                     if not os.path.isdir(os.path.dirname(t)):        # Ziel-Ordner gibt es noch nicht: gegen einen leeren rechnen
                         if not tmp_empty:
@@ -953,7 +1200,10 @@ class Mirror:
                     self.st.update(cur=name, i=k, n=len(todo))
                 if self._blocked(paths):
                     raise InterruptedError
-                rc, _out, err = self._rsync(rsync_cmd(rsync, s, t, self.backup_for(dst, t, day), False), paths)
+                if WIN:
+                    rc, err = self._win_run(rsync, s, t, self.backup_for(dst, t, day), paths)
+                else:
+                    rc, _out, err = self._rsync(rsync_cmd(rsync, s, t, self.backup_for(dst, t, day), False), paths)
                 if self._blocked(paths):
                     raise InterruptedError
                 if rc not in (0, 24):                        # 24 = Datei verschwunden (Umlaut-Reste auf der NAS): kein Fehler
@@ -965,7 +1215,7 @@ class Mirror:
             backup_base = os.path.join(self.trash_dir(dst), "Spiegel-" + day)
             for g in gone_sel:                               # aufgeloeste Ordner: am Ziel in den Papierkorb (nur mit Haken)
                 src_g = os.path.join(dst, g)
-                if g not in mirrored or g in names or "/" in g or g.startswith(".") or not os.path.isdir(src_g):   # nur frueher gespiegelte
+                if g not in mirrored or g in names or "/" in g or "\\" in g or g.startswith(".") or not os.path.isdir(src_g):   # nur frueher gespiegelte
                     continue
                 tgt = self.backup_for(dst, src_g, day)
                 os.makedirs(os.path.dirname(tgt), exist_ok=True)

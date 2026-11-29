@@ -87,7 +87,7 @@
     // Auswerfen je Seite (Wunsch 12.11.2026): fester Platz, ausgegraut, wenn es nicht geht
     for (const side of ['src', 'dst']) {
       const d = drv(side === 'src' ? st.src_drive : st.dst_drive), b = $('ej' + side);
-      const why = !d ? 'nicht verbunden' : d.kind === 'net' ? 'Netzlaufwerk: trennt der Finder' : d.kind === 'int' ? 'interne Festplatte' : busy ? 'erst nach dem Spiegeln' : ejecting ? 'werfe aus …' : '';
+      const why = !d ? 'nicht verbunden' : d.kind === 'net' ? (st.os === 'win32' ? 'Netzlaufwerk: trennt der Explorer' : 'Netzlaufwerk: trennt der Finder') : d.kind === 'int' ? 'interne Festplatte' : busy ? 'erst nach dem Spiegeln' : ejecting ? 'werfe aus …' : '';
       b.disabled = !!why;
       b.title = why || '„' + d.name + '“ am Musik-Rechner auswerfen';
       $('ejt' + side).textContent = why && why !== 'nicht verbunden' ? why : d ? d.name + (d.music ? ' (Musik-Stick)' : '') : '';
@@ -108,7 +108,7 @@
     if (planned && st.big) warn.push('<div class="bad">⚠ ' + st.big + ' Dateien sind 4 GB oder größer: das Ziel ist FAT32 und kann sie nicht speichern.</div>');
     if (planned && !st.fits) warn.push('<div class="bad">⚠ Zu wenig Platz am Ziel: es braucht etwa ' + GB(need) + ', frei sind ' + GB(free) + '. Weniger Ordner wählen oder am Ziel Platz schaffen (Papierkorb leeren).</div>');
     if (planned && (st.del_total || 0) >= 20) warn.push('<div class="bad">⚠ Am Ziel kommen ' + st.del_total + ' Dateien weg (in den Papierkorb). Stimmt die Richtung ' + esc(sn) + ' ➜ ' + esc(dn) + '?</div>');
-    if (st.trash && st.trash.bytes) warn.push('<div class="dim">Papierkorb am Ziel: ' + esc(st.trash.path) + ' (' + GB(st.trash.bytes) + '). Leeren im Finder, wenn du das alte nicht mehr brauchst.</div>');
+    if (st.trash && st.trash.bytes) warn.push('<div class="dim">Papierkorb am Ziel: ' + esc(st.trash.path) + ' (' + GB(st.trash.bytes) + '). Leeren im ' + (st.os === 'win32' ? 'Explorer' : 'Finder') + ', wenn du das alte nicht mehr brauchst.</div>');
     // nicht angehakte Ordner deutlich zeigen (Fehlerbericht 13.11.2026: "ausgeglichen", obwohl Screenshots fehlte; die Liste war zu)
     const off = av.filter(f => !f.sel);
     if (off.length && !$('foldbox').dataset.auto) { $('foldbox').open = true; $('foldbox').dataset.auto = '1'; }   // Kaestchen gleich zeigen
@@ -135,7 +135,8 @@
     $('bar').hidden = !busy;
     if (busy) $('bar').querySelector('i').style.width = (st.n ? 100 * (st.i || 0) / st.n : 0) + '%';
     const m = $('msg');
-    if (!st.rsync) m.innerHTML = '<span class="bad">Am Musik-Rechner fehlt rsync 3. Im Terminal einmal: brew install rsync</span>';
+    if (!st.rsync) m.innerHTML = st.os === 'win32' ? '<span class="bad">Am Musik-Rechner fehlt robocopy (gehört zu Windows).</span>'
+      : '<span class="bad">Am Musik-Rechner fehlt rsync 3. Im Terminal einmal: brew install rsync</span>';
     else if (st.state === 'plan') m.textContent = 'Probelauf: ' + (st.cur || '') + ' … (' + ((st.i || 0) + 1) + ' von ' + (st.n || '?') + ')';
     else if (st.state === 'run') m.textContent = 'Spiegle ' + (st.cur || '') + ' … (' + ((st.i || 0) + 1) + ' von ' + (st.n || '?') + ')';
     else if (planned && st.sel_changed) m.innerHTML = '<span class="warn">Die Ordner-Auswahl hat sich geändert: bitte noch einmal den Probelauf.</span>';

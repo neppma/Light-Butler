@@ -11,7 +11,9 @@ sonst nichts lesen darf (nicht /tmp und keine versteckten Ordner direkt im Home)
 import json
 import os
 import shlex
+import shutil
 import subprocess
+import sys
 import threading
 import wave
 
@@ -65,20 +67,77 @@ TAG_MAX_BYTES = 3 * 1024 * 1024
 _tag_lock = threading.Lock()
 
 
-def recognize_wav(cmd, wav_file, runner=subprocess.run):
-    """SongRec auf eine WAV-Datei: (Art, Lied, Meldung). Art: ok, nomatch, offline, missing, error."""
+WIN = sys.platform == "win32"
+NO_SHAZAM_MSG = ("Titelerkennung fehlt: SongRec gibt es nur unter Linux; unter Windows und am Mac das Python-Paket "
+                 "shazamio installieren (pip install shazamio)")
+
+
+def shazamio_ok():
+    """Python-Paket shazamio da? (Titelerkennung ohne SongRec, 29.11.2026, vom Nutzer erlaubt: Windows beim Freund)"""
+    try:
+        import importlib.util
+        return importlib.util.find_spec("shazamio") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def recognize_shazamio(wav_file, timeout=RUN_TIMEOUT_S):
+    """Dieselbe Erkennung ueber das Python-Paket shazamio (es rechnet den Fingerabdruck wie SongRec und fragt Shazam).
+    Die Antwort hat dieselbe Form wie `songrec --json`. (Art, Lied, Meldung) wie recognize_wav."""
+    import asyncio
+    try:
+        from shazamio import Shazam
+    except ImportError as e:
+        return ("missing", None, NO_SHAZAM_MSG + f" ({e})"[:80])
+
+    async def go():
+        async with Shazam() as sh:
+            return await asyncio.wait_for(sh.recognize(wav_file), timeout)
+    try:
+        res = asyncio.run(go())
+    except asyncio.TimeoutError:
+        return ("error", None, "Zeitueberschreitung")
+    except Exception as e:                                # noqa: BLE001  aiohttp: keine Verbindung, Shazam antwortet nicht
+        name = type(e).__name__
+        if isinstance(e, OSError) or "Connect" in name or "Connection" in name:
+            return ("offline", None, f"{name}: {e}"[:160])
+        return ("error", None, f"{name}: {e}"[:160])
+    song = parse_result(json.dumps(res)) if isinstance(res, dict) else None
+    if song:
+        return ("ok", song, "")
+    return ("nomatch", None, "")
+
+
+def songrec_found(cmd):
+    """Gibt es das SongRec-Programm? (Windows: nie da, ausser jemand gibt einen eigenen Befehl an.)"""
+    try:
+        first = shlex.split(cmd, posix=not WIN)[0]
+    except (ValueError, IndexError):
+        return False
+    return bool(shutil.which(first) or os.path.isfile(first.strip('"')))
+
+
+def recognize_wav(cmd, wav_file, runner=subprocess.run, use_shazamio=None):
+    """Titel einer WAV-Datei: (Art, Lied, Meldung). Art: ok, nomatch, offline, missing, error. SongRec, wo es das gibt (Pi);
+    sonst (Windows, Mac, Pi ohne SongRec) das Python-Paket shazamio, wenn installiert (29.11.2026)."""
+    if use_shazamio is None:                    # eigener runner (Tests): immer der SongRec-Weg
+        use_shazamio = runner is subprocess.run and (WIN or not songrec_found(cmd)) and shazamio_ok()
+    if use_shazamio:
+        return recognize_shazamio(wav_file)
+    if WIN and not songrec_found(cmd):
+        return ("missing", None, NO_SHAZAM_MSG)
     env = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="en")    # Meldungen auf Englisch, sonst passt der Vergleich unten nicht
-    args = ["nice", "-n", "15"] + shlex.split(cmd) + ["recognize", "--json", wav_file]
+    args = ([] if WIN else ["nice", "-n", "15"]) + shlex.split(cmd, posix=not WIN) + ["recognize", "--json", wav_file]
     try:
         r = runner(args, capture_output=True, text=True, timeout=RUN_TIMEOUT_S, env=env)
     except subprocess.TimeoutExpired:
         return ("error", None, "Zeitueberschreitung")
     except OSError as e:
-        return ("missing", None, str(e)[:120])
+        return ("missing", None, (str(e)[:80] + " – " + NO_SHAZAM_MSG)[:240])
     out = f"{r.stdout or ''}\n{r.stderr or ''}"      # SongRec schreibt auch Harmloses dazu (PulseAudio, Proxy)
     last = error_line(out)
     if r.returncode in (126, 127):              # nice findet das Programm nicht
-        return ("missing", None, last)
+        return ("missing", None, last or NO_SHAZAM_MSG)
     song = parse_result(r.stdout or "")
     if song:
         return ("ok", song, "")

@@ -162,7 +162,7 @@ def _variants(path):
 
 
 def _move_into(d, path):
-    os.makedirs(d, exist_ok=True)
+    os.makedirs(_pf.io(d), exist_ok=True)
     base, ext = os.path.splitext(os.path.basename(path))
     dest, i = os.path.join(d, base + ext), 2
     while os.path.lexists(dest):
@@ -170,7 +170,7 @@ def _move_into(d, path):
     err = None
     for v in _variants(path):
         try:
-            os.rename(v, dest)
+            _pf.rename(v, dest)                              # Windows: wartet kurz, wenn die Datei noch offen ist (FileBusy)
             ad_dest = os.path.join(os.path.dirname(dest), "._" + os.path.basename(dest))
             for ad in _variants(os.path.join(os.path.dirname(path), "._" + os.path.basename(path))):   # Begleitdatei vom Mac mit
                 try:
@@ -226,10 +226,27 @@ def set_mixxx_off(off, log=None):
     return True
 
 
+def _win_drive(path):
+    p = str(path)
+    for pre in ("\\\\?\\UNC\\", "\\\\?\\"):                # lange Pfade: Vorsatz weg, sonst stimmt das Laufwerk nicht
+        if p.startswith(pre):
+            p = ("\\\\" if "UNC" in pre else "") + p[len(pre):]
+    return os.path.splitdrive(os.path.abspath(p))
+
+
 def win_trash_dir(path):
     """Windows: Ordner "Light-Butler Papierkorb" ganz oben auf dem Laufwerk der Datei (C:\\, E:\\, Stick ...)."""
-    drive = os.path.splitdrive(os.path.abspath(path))[0]
+    drive = _win_drive(path)[0]
     return os.path.join(drive + os.sep, OWN_TRASH)
+
+
+def win_trash_fallback(path):
+    """Windows, Laufwerk oben nicht beschreibbar (Netzfreigabe, 29.11.2026): im obersten Ordner der Datei (G:\\Musik\\...).
+    Die Ordner-Liste ueberspringt diesen Namen."""
+    drive, rest = _win_drive(path)
+    parts = [x for x in re.split(r"[\\/]", rest) if x]
+    top = parts[0] if len(parts) > 1 else ""
+    return os.path.join(drive + os.sep, top, OWN_TRASH) if top else win_trash_dir(path)
 
 
 def to_trash(path, run=subprocess.run, platform=None):
@@ -239,7 +256,12 @@ def to_trash(path, run=subprocess.run, platform=None):
     Windows (15.11.2026): immer in den Ordner "Light-Butler Papierkorb" oben auf dem Laufwerk. Den Windows-Papierkorb nicht:
     Sticks haben keinen, und zu grosse Dateien loescht Windows dort ohne Rueckfrage endgueltig."""
     if ((platform) or sys.platform) == "win32":        # Klammern: test_musik_datenbank sucht Loesch-Befehle im Quelltext
-        return _move_into(trash_dir_for(path) if _pf.WIN else win_trash_dir(path), path)
+        try:
+            return _move_into(trash_dir_for(path) if _pf.WIN else win_trash_dir(path), path)
+        except (FileNotFoundError, _pf.FileBusy):
+            raise
+        except OSError:                                  # oben auf dem Laufwerk darf man nicht schreiben (Netzfreigabe)
+            return _move_into(win_trash_fallback(path), path)
     if not str(path).isascii():
         try:
             trash_move(path)
@@ -492,8 +514,21 @@ def folder_image(d):
     return (data, "image/png" if best[2] == ".png" else "image/jpeg", best[1]) if looks_like_image(data) else None
 
 
+def thumb_cmd(src, dst, px, platform=None, ffmpeg=None):
+    """Befehl zum Verkleinern: macOS sips; Windows (29.11.2026, kein sips) ffmpeg, das der Musik-Teil ohnehin braucht."""
+    if ((platform) or sys.platform) == "win32":
+        if ffmpeg is None:
+            from convert_mp3 import find_ffmpeg
+            ffmpeg = find_ffmpeg()
+        if not ffmpeg:
+            return None
+        return [ffmpeg, "-v", "error", "-y", "-i", src, "-vf",
+                f"scale='min({px},iw)':'min({px},ih)':force_original_aspect_ratio=decrease", "-q:v", "4", "-frames:v", "1", dst]
+    return ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", str(px), src, "--out", dst]
+
+
 def thumb(img, px=COVER_PX):
-    """Verkleinern mit sips (macOS) auf hoechstens px, als JPEG. Ohne sips oder bei Fehler: das Bild wie es ist."""
+    """Verkleinern auf hoechstens px, als JPEG (macOS sips, Windows ffmpeg). Ohne Werkzeug oder bei Fehler: das Bild wie es ist."""
     import subprocess
     import tempfile
     try:
@@ -501,8 +536,10 @@ def thumb(img, px=COVER_PX):
             src, dst = os.path.join(d, "in"), os.path.join(d, "out.jpg")
             with open(src, "wb") as f:
                 f.write(img)
-            r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", str(px), src, "--out", dst],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            cmd = thumb_cmd(src, dst, px)
+            if not cmd:
+                return img, None
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
             if r.returncode == 0 and os.path.getsize(dst) > 0:
                 with open(dst, "rb") as f:
                     return f.read(), "image/jpeg"
@@ -711,7 +748,8 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                         if dv is None:
                             raise ValueError("Dieses Laufwerk ist nicht (mehr) verbunden")
                         if dv["kind"] == "net":
-                            raise ValueError("Netzlaufwerke trennt der Finder (Auswerfen-Symbol neben der Freigabe)")
+                            raise ValueError("Netzlaufwerke trennt der Explorer (Rechtsklick auf das Laufwerk → Trennen)" if _pf.WIN
+                                             else "Netzlaufwerke trennt der Finder (Auswerfen-Symbol neben der Freigabe)")
                         if dv["kind"] != "usb":
                             raise ValueError("Die interne Festplatte lässt sich nicht auswerfen")
                         mst = server.mirror.status() if getattr(server, "mirror", None) is not None else {}
@@ -1248,6 +1286,7 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
                     st = dict(fn()) if fn is not None else {"off": True}
                     root = loc.root or ""                      # Musikordner erreichbar? (Stick abgezogen, Wunsch 12.11.2026)
                     st["root"], st["root_ok"] = root, bool(root) and os.path.isdir(root)
+                    st.setdefault("os", sys.platform)          # Seiten: Texte je System (Papierkorb, 29.11.2026)
                     self._json(200, st)
                 except Exception as e:                      # noqa: BLE001
                     self._json(500, {"error": str(e)})
@@ -1480,15 +1519,16 @@ def make_handler(loc, log, trash=to_trash, marks=None, jobs=None, meta=None, ser
             if head:
                 return
             try:
-                with open(f, "rb") as fh:
-                    fh.seek(a)
-                    left = b - a + 1
-                    while left > 0:
+                pos, left = a, b - a + 1
+                while left > 0:                              # je Stueck oeffnen und schliessen (29.11.2026): Windows kann eine
+                    with open(f, "rb") as fh:                # offene Datei nicht loeschen, das Vorhoeren hielte sie sonst fest
+                        fh.seek(pos)
                         chunk = fh.read(min(CHUNK, left))
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
-                        left -= len(chunk)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    pos += len(chunk)
+                    left -= len(chunk)
             except (OSError, BrokenPipeError, ConnectionResetError):
                 self.close_connection = True
     return H

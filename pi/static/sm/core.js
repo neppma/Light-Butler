@@ -10,9 +10,12 @@
   // Gibt es das Lied schon als MP3? (Wunsch 08.11.2026: WAV/MP4 nur bemaengeln, wenn dasselbe Lied nicht auch als MP3 da ist.)
   // Gleich = gleicher Ordner und Dateiname ohne Endung, oder gleicher Interpret und Titel (ohne Gross/klein und Satzzeichen).
   // tracks wie /api/musik (path, artist, name); Rueckgabe: Funktion r -> true, wenn r eine MP3 ist oder eine MP3-Schwester hat.
+  // Ordner und Dateiname eines Pfads, mit "/" (Mac) oder "\" (Windows, 29.11.2026); der Ordner bleibt in seiner Schreibweise
+  SM.dirOf = p => { p = String(p || ''); return p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'), 0)); };
+  SM.baseOf = p => String(p || '').split(/[\\/]/).pop();
   SM.mp3Twin = tracks => {
     const nk = s => String(s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-    const pk = p => String(p || '').normalize('NFC').toLowerCase().replace(/\.[^./]+$/, '');
+    const pk = p => String(p || '').normalize('NFC').toLowerCase().replace(/\\/g, '/').replace(/\.[^./]+$/, '');   // Windows: "\" wie "/" 
     const isMp3 = r => /\.mp3$/i.test(r.path || '');
     const dir = p => pk(p).replace(/\/[^/]*$/, '');
     const keys = new Set();
@@ -954,6 +957,14 @@
     }
     return SM._hostName || 'Musik-Rechner';
   };
+  // Wo geloeschte Dateien wieder zu finden sind (29.11.2026, Windows beim Freund): am Mac im Papierkorb ("Zuruecklegen" im Finder),
+  // unter Windows im Ordner "Light-Butler Papierkorb" oben auf dem Laufwerk (nicht im Windows-Papierkorb). SM.musicOs aus /status.
+  SM.trashBack = () => SM.musicOs === 'win32' ? 'wieder da im Ordner „Light-Butler Papierkorb“ oben auf dem Laufwerk (Explorer)'
+    : SM.musicOs === 'darwin' ? 'im Finder mit „Zurücklegen“ wieder da' : 'wiederherstellbar aus dem Papierkorb';
+  SM.trashWhere = () => SM.musicOs === 'win32' ? 'Sie liegen dann im Ordner „Light-Butler Papierkorb“ oben auf dem Laufwerk: von dort zurückholen oder endgültig löschen.'
+    : SM.musicOs === 'darwin' ? 'Im Finder holt „Zurücklegen“ sie zurück, bis du den Papierkorb leerst.' : 'Sie lassen sich wiederherstellen, bis du den Papierkorb leerst.';
+  SM.trashHelp = (msg) => /Finder|Apple/i.test(msg || '') && SM.musicOs !== 'win32'
+    ? '\n\nBeim ersten Mal fragt macOS am Mac, ob die App den Finder steuern darf: dort erlauben.' : '';
   SM.sourceCheck = async () => {
     let msg = '';
     const H = await SM.hostName();
@@ -962,6 +973,7 @@
       if (!m) msg = '⚠ ' + H + ' nicht erreichbar: Der Light-Butler erreicht den ' + H + ' (Light-Butler Helfer bzw. Mixxx-App) nicht. Vorhören, Tags, Cover, Import und Auto-DJ gehen erst wieder, wenn er läuft.';
       else {
         const st = await (await fetch(m + '/status')).json();
+        if (st && st.os) SM.musicOs = st.os;
         if (st && st.root_ok === false) msg = '⚠ Musik-Datenquelle nicht erreichbar: Der Musikordner ' + (st.root || '') + ' ist am ' + H + ' nicht da (Stick nicht angesteckt?). Vorhören, Tags, Cover, Import und Auto-DJ gehen erst wieder, wenn er da ist.';
       }
     } catch (e) { msg = '⚠ ' + H + ' nicht erreichbar: Die Musik-Daten am ' + H + ' antworten gerade nicht.'; }

@@ -75,6 +75,8 @@ else
 "$VENV/bin/python3" -m pip install -q numpy pyyaml sounddevice mido python-rtmidi pyserial
 "$VENV/bin/python3" -m pip install -q aubio >/dev/null 2>&1 \
   || echo "Hinweis: aubio liess sich nicht installieren, die Beat-Erkennung nimmt den Ersatz tempo_np (geht auch)."
+  "$VENV/bin/python3" -m pip install -q shazamio >/dev/null 2>&1 \
+    || echo "Hinweis: shazamio fehlt, die Titelerkennung (Shazam) geht dann nicht (SongRec gibt es nur unter Linux)."
 fi
 
 echo "== 2/4 Programme nach $DEST =="

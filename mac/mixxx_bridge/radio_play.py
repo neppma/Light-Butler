@@ -38,7 +38,11 @@ def find_ffmpeg():
     for p in (shutil.which("ffmpeg"),) + FFMPEG_PATHS:
         if p and os.path.isfile(p):
             return p
-    return None
+    try:                                                  # Windows: auch die Orte von winget (29.11.2026)
+        from convert_mp3 import find_ffmpeg as _ff
+        return _ff() or None
+    except ImportError:
+        return None
 
 
 def parse_meta(raw):

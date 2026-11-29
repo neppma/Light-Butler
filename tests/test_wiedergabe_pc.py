@@ -167,7 +167,7 @@ check("PLAT==='win32'?'Für MP3 fehlt am Licht-Rechner ffmpeg" in js and "winget
       "MP3-Hinweis: Windows und Mac ohne ssh/apt-get")
 for f, what in ((os.path.join(PI, "install_windows.ps1"), "pip install -q soundcard"),
                 (os.path.join(ROOT, ".github", "workflows", "windows-setup.yml"), "soundcard"),
-                (os.path.join(ROOT, "windows", "build_exe.py"), '"soundcard")')):
+                (os.path.join(ROOT, "windows", "build_exe.py"), '"soundcard",')):
     check(what in open(f, encoding="utf-8").read(), "soundcard dabei: " + os.path.basename(f))
 check("soundcard" not in open(os.path.join(ROOT, ".github", "workflows", "mac-dmg.yml"), encoding="utf-8").read(), "Mac-App braucht es nicht")
 
