@@ -112,6 +112,9 @@ page = webpanel.make_page()
 check('id="syncbox"' in page and 'src="/eichen/testbeat.mp3"' in page and "c({sync_test:true})" in page and "avStep(-10)" in page,
       "Einstellungen: Testbeat, Testpuls, Regler mit Plus/Minus")
 check("av_offset_ms:'ton'" in page, "Regler in Ton und Musik")
+check('id="avin"' in page and "Ton kommt gerade über" in page and "← jetzt" in page,
+      "Panel zeigt den Audio-Eingang, fuer den der Versatz gilt, und die gemerkten Werte (Wunsch von Markus 29.11.2026)")
+check("+v<0?" not in page, "Fehler behoben: der Hinweis zum Eingang erschien wegen einer Klammer nie")
 api = open(os.path.join(PI, "showman", "api.py"), encoding="utf-8").read()
 check('if path == "/eichen/testbeat.mp3":' in api, "Testbeat wird ausgeliefert")
 

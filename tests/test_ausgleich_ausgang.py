@@ -122,7 +122,11 @@ for t in wled:                                      # jedes WLED, auch Ambiente 
 sh.command({"sync_only": ""})
 sh._render_sync_test(0.02)
 frames = rig.render_all()
-check(frames[w] != dark[w] and frames[dmx_t] != dark[dmx_t], "Testpuls alle: DMX und WLED blitzen")
+check(all(frames[t] != dark[t] for t in wled) and frames[dmx_t] != dark[dmx_t],
+      "Testpuls alle: DMX und jedes WLED blitzen, auch Theke und Couchtisch (Fehlerbericht Markus)")
+par = rig["par"]
+check(all(frames[dmx_t][par.address - 1 + i] == dark[dmx_t][par.address - 1 + i] for i in range(par.n)),
+      "Barlicht (Arbeitslicht an der Bar) bleibt beim Testpuls ruhig")
 sh.command({"sync_test": False})
 
 # levels.json merkt es

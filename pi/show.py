@@ -4709,13 +4709,13 @@ class Show:
                 fx.set("dimmer", 255 if flash else 0)
         if not flash:
             return
-        if only:                                            # Ambiente-WLEDs (Theke, Couchtisch) blitzen nur, wenn genau ihr
-            for fx in self.rgb_amb:                         # Ausgang gewaehlt ist: zum Einstellen des Ausgleichs
-                if fx.target and fx.target in sel and not fx.locked:
+        amb = wl if sel is None else sel                    # Ambiente-Streifen ueber WLED (Theke, Couchtisch) blitzen beim Abgleich
+        self._full = True                                   # mit (Fehlerbericht Markus: bei "alle" blieb der Couchtisch dunkel);
+        try:                                                # das Barlicht (DMX, Arbeitslicht) bleibt ruhig
+            for fx in self.rgb_amb:
+                if fx.target and fx.target in amb and not fx.locked:
                     for zi in range(len(fx.zones())):
                         self.paint(fx, zi, 1, 1, 1, w=1.0)
-        self._full = True
-        try:
             for fx, zi in self.bars + self.wash + self.nano:
                 if ok(fx):
                     self.paint(fx, zi, 1, 1, 1, w=1.0)
