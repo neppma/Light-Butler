@@ -179,6 +179,30 @@ ns.send(bytes(512))
 check(len(ns.sock.sent) == 2 and all(p[-1] == 0 for p in ns.sock.sent) and ns.sock.sent[0][-5:-2] == bytes([255] * 3),
       "Testpuls: Nanoleaf ein und aus sofort, ohne Ueberblendung, voll hell")
 
+# Ganzer Bildablauf mit Musik (Fehlerbericht Markus 29.11.2026: das Effektband leuchtete beim Testpuls dauernd, weil danach die
+# Effektband-Automatik ihr Preset und volle Helligkeit setzte): Preset bleibt Solid weiss, die Helligkeit nur im Blitz
+rig5, sh5 = build()
+eb = next(fx for fx in rig5.fixtures if "preset" in fx.map)
+t = 5000.0
+for i in range(400):                                  # 10 s Musik im Simulator, AUTO laeuft
+    sh5.update(t)
+    t += 0.025
+sh5.command({"sync_test": True})
+dims, pres, flashes = [], set(), 0
+for i in range(400):
+    sh5.update(t)
+    t += 0.025
+    if i < 4:
+        continue
+    fl = t - 0.025 - sh5.sync_t < sh5.SYNC_FLASH_S
+    flashes += fl
+    dims.append((fl, eb.values["dimmer"]))
+    pres.add(eb.values["preset"])
+check(flashes > 5, f"Testpuls blitzt im Simulator ({flashes} Blitz-Bilder)")
+check(pres == {35}, f"Effektband: immer Solid weiss ({pres})")
+check(all(d == 255 for f, d in dims if f) and all(d == 0 for f, d in dims if not f),
+      "Effektband: hell nur im Blitz, sonst dunkel (scharfe Kanten)")
+
 # Pixel-Matrix: eigener Regler, Verzoegerung, Testpuls
 import wled_matrix  # noqa: E402
 

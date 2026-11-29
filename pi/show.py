@@ -703,7 +703,7 @@ class Show:
         frozen = self.freeze and self.override is None        # Blackout und Sonnenbrille gehen immer vor
         building = self.build_t0 is not None and self.override is None
         cfrozen = self.color_freeze and self.override is None and not frozen and not building and not sm_on
-        manual = self.override is not None or self.sc is not None or frozen or building or cfrozen or sm_on
+        manual = self.override is not None or self.sc is not None or frozen or building or cfrozen or sm_on or self.sync_test
         if not manual or (cfrozen and self.sc is None):   # STOP in AUTO: Bewegung laeuft wie in AUTO weiter
             self.mo = None
             if self.auto_move:                                 # Bewegung per Knopf vorgegeben: die Muster der Szenen nutzen
@@ -811,15 +811,16 @@ class Show:
             if self.override != "blackout":
                 self._solo_update(now, new_steps, bl, burst,
                                   self.sc is None and self.override is None and not frozen and not building
-                                  and not cfrozen and not self.blitz and not self.aim and not sm_on)
+                                  and not cfrozen and not self.blitz and not self.aim and not sm_on and not self.sync_test)
             if burst and not manual:
                 self._render_burst(burst_on, age=self.burst_f, hz=snap_blitz(self.strobe_hz), own=True)
-            if self.blitz and self.override != "blackout":     # Blitz: alles weiss im Takt des Reglers, nach Bildzaehler
+            if self.blitz and self.override != "blackout" and not self.sync_test:   # Blitz: alles weiss im Takt, nach Bildzaehler
                 self._render_burst(strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"]), age=self.blitz_f,
                                    hz=self._blitz_rate(), own=True)
                 self.blitz_f += 1
             if (c["laser_auto"] > 0.5 and self.override is None and not frozen and not building and not cfrozen and not sm_on
-                    and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")):
+                    and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")
+                    and not self.sync_test):
                 self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
             else:
                 self._la_on, self._la_gate = False, self._laser_gate(now, "mid")
