@@ -54,5 +54,6 @@ if subprocess.run(["node", "--version"], capture_output=True).returncode == 0:
     check(subprocess.run(["node", "--check", os.path.join(sm, "room.js")], capture_output=True).returncode == 0, "room.js fehlerfrei")
 check("isDisp(" in js and "d.size" in js and "Breite des Bildschirms" in js, "Editor zeichnet Anzeigen als Bildschirm mit Breite")
 eng = open(os.path.join(PI, "showman", "engine.py"), encoding="utf-8").read() + open(os.path.join(PI, "show.py"), encoding="utf-8").read()
-check("api_anzeige" not in eng and "DISPLAY_NAMES" not in eng, "aufs Licht wirken die Anzeigen nicht")
+check(eng.count("api_anzeige") == 1 and 'rr.levels("api_anzeige"' in eng and "DISPLAY_NAMES" not in eng,
+      "aufs Licht wirken die Anzeigen nicht (nur das Radar meldet dem Fernseher seine Helligkeit)")
 finish("test_raum_anzeigen")

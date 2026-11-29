@@ -33,6 +33,7 @@ G_SCAUTO = "Szenen-Automatik"
 G_FOG = "Nebel"
 G_VEGA = "Moving-Head-Strahl"
 G_MATRIX = "Pixel-Matrix"
+G_RADAR = "Radar"
 
 DEFS = [
     # ---- Eingang und Stille -----------------------------------------------------------------
@@ -411,6 +412,8 @@ DEFS = [
     P(G_AMB, "amb_idle", "Ambiente: Grundhelligkeit", "Theke, Couchtisch und Barlicht (Gruppe ambient) leuchten nie dunkler als das, auch in Stille und Pausen. Sie blinken nie mit; beim Strobe gehen sie fuer den Kontrast aus. 0 = Ambiente darf ganz dunkel werden.",
       0.25, 0.0, 0.6, 0.05, ""),
     # ---- Pixel-Matrix (WLED, DDP) ----------------------------------------------------------------
+    P(G_RADAR, "radar_s", "Radar: eine Umdrehung", "So lange braucht der Radar-Strahl (Knopf Radar im Raumplan) fuer eine Runde.", 4.0, 1.0, 20.0, 0.5, "s"),
+    P(G_RADAR, "radar_glow", "Radar: Nachleuchten", "So schnell glimmt ein Geraet ab, nachdem der Strahl es ueberstrichen hat (Zeit, bis es auf gut ein Drittel abgeklungen ist).", 1.5, 0.2, 6.0, 0.1, "s"),
     P(G_MATRIX, "pm_on", "Pixel-Matrix ansteuern", "An: Der Light-Butler rechnet eigene Muster fuer eine WLED-Matrix (Adresse auf der Seite Pixel-Matrix) und schickt sie 40-mal pro Sekunde per DDP (UDP 4048). Aufs uebrige Licht wirkt das nie. Aus: nichts wird gesendet, WLED zeigt nach kurzer Zeit wieder sein eigenes Programm.",
       0.0, 0.0, 1.0, 1.0, "switch:aus|an"),
     P(G_MATRIX, "pm_pattern", "Pixel-Matrix: Muster", "Auto waehlt nach der Musik (Ruhe: Plasma, Break: Kaleidoskop, Aufbau: Scanner ueber dem Tunnel, Drop: Explosion und Strobo-Raster, je Phrase ein anderes Muster). Schlange: Tunnel mit Kurven. Raster: Kacheln blitzen auf den Beat. Scanner: Balken schiessen durchs Bild. Explosion: Funkenring bei jedem Kick. Kaleidoskop: gespiegelte Blume, dreht sich im Takt. Glitch: Bild wird kurz gestoert. Testbild: oben links rot, oben rechts gruen, unten links blau, Pfeil nach oben, damit Drehung und Reihenfolge stimmen.",

@@ -548,6 +548,8 @@ Die Seite **Fixtures** (**⚙** → **Fixtures**) zeigt jedes Gerät mit Name, N
 
 Auf der Seite **Raumplan** (Menü **☰**) zeichnest du ein, wo deine Geräte im Raum stehen. Aufs Licht wirkt der Plan nicht direkt, aber der Show-Assistent nutzt ihn.
 
+**Radar:** Der Knopf **Radar** lässt von der Raummitte einen Strahl im Uhrzeigersinn kreisen, wie auf dem Radarschirm im Tower. Jedes Gerät, über das er streicht, leuchtet grün auf (kann es kein Grün, weiß) und glimmt dann ab; Streifen leuchten Stück für Stück, das Nanoleaf Panel für Panel, die Pixel-Matrix zeigt einen Radarschirm, ein Fernseher am Takt bekommt Winkel und Helligkeit. Es zählt der gespeicherte Plan. Noch einmal tippen oder AUTO beendet es, BLACKOUT geht vor, Laser und Nebel bleiben aus. Umdrehung und Nachleuchten stellst du in den Einstellungen unter Radar ein.
+
 1. Raumgröße in Metern eintragen.
 2. Geräte aus **Noch nicht im Plan** antippen und an ihren Platz ziehen.
 3. Ein Gerät antippen, um Lage, Blickrichtung und Länge (bei LED-Streifen) genau einzustellen. **+ Stück** fügt einem Streifen ein weiteres Stück hinzu.

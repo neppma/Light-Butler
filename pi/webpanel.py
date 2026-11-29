@@ -890,7 +890,7 @@ function renderGenres(D){const box=document.getElementById('gsed');if(!box||box.
  box.querySelectorAll('select').forEach(sel=>sel.onchange=()=>{const r=D.rows[+sel.dataset.i];sel.blur();
   c({genre_style:{genre:r.genre,style:sel.value}}).then(loadGenres)})}
 // Einstellungsseite in Bereichen (27.11.2026): Gruppe aus settings.py -> Bereich, einzelne Schluessel koennen abweichen, sonst 'licht'
-const SETCAT_G={'Ausgabe':'dev','Pixel-Matrix':'dev','Eingang und Stille':'ton','Titelerkennung':'ton','Mixxx-Vorhersage':'ton','Laser':'sicher','Nebel':'sicher','Haus':'haus','Panel':'bed'};
+const SETCAT_G={'Radar':'licht','Ausgabe':'dev','Pixel-Matrix':'dev','Eingang und Stille':'ton','Titelerkennung':'ton','Mixxx-Vorhersage':'ton','Laser':'sicher','Nebel':'sicher','Haus':'haus','Panel':'bed'};
 const SET_CONFIRM={};   // Rueckfragen beim Einschalten (Laser: nur noch beim Haken am Geraet, Regel 2 vereinfacht 29.11.2026)
 const SETCAT_T={'Ausgabe|ton':'set_g_show','Ausgabe|sicher':'set_g_safe'};   // eigener Titel fuer abgespaltene Teile einer Gruppe
 const SETCAT_K={sm_laser:'sicher',sm_fog:'sicher',light_delay_ms:'sicher',av_offset_ms:'ton',sm_stems_max_min:'ton',sm_mixxx_auto:'ton'};

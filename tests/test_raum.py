@@ -63,8 +63,12 @@ if os.path.isfile(_cm):
     check("raum.json" in open(_cm, encoding="utf-8").read(), "raum.json steht bei den Zustandsdateien")
 check("pi/*.json" in open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read(), "raum.json kommt nicht ins Git")
 check("'*.json'" in open(os.path.join(ROOT, "deploy.sh"), encoding="utf-8").read(), "deploy.sh ueberschreibt raum.json nicht")
-eng = open(os.path.join(PI, "showman", "engine.py"), encoding="utf-8").read() + open(os.path.join(PI, "show.py"), encoding="utf-8").read()
-check("raum.json" not in eng and "import room" not in eng and "room_path" not in eng, "aufs Licht wirkt der Plan nicht")
+eng = open(os.path.join(PI, "showman", "engine.py"), encoding="utf-8").read()
+_sh = open(os.path.join(PI, "show.py"), encoding="utf-8").read()
+_rad = _sh[_sh.index("    def _radar_set("):_sh.index("    def _radar_green(")]
+_rest = _sh.replace(_rad, "")
+check("raum.json" not in eng + _rest and "import room" not in eng + _rest and "room_path" not in eng + _rest and "room_path" in _rad,
+      "aufs Licht wirkt der Plan nur ueber das Radar (Knopf im Raumplan, 29.11.2026)")
 _rj = open(js, encoding="utf-8").read()
 _rh = open(os.path.join(sm, "room.html"), encoding="utf-8").read()
 check("svg.style.aspectRatio = (W + 2 * m) + ' / ' + (H + 2 * m);" in _rj and "#plan { display: block; flex: 1 1 560px; min-width: 300px; width: 100%; height: auto;" in _rh,

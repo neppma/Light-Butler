@@ -208,6 +208,61 @@
     $('hint').textContent = room.guess ? 'Das ist ein erster Vorschlag aus deiner Beschreibung. Bitte die Geräte an ihren richtigen Platz ziehen und speichern.' : '';
   }
 
+  // Radar (29.11.2026, Idee von Markus): Strahl und Leuchten wie am Licht, aus denselben Angaben gerechnet (radar.py)
+  let radar = null, radarRaf = 0;
+  const TAU = Math.PI * 2;
+  const angOf = (x, y) => (Math.atan2(x - room.w / 2, -(y - room.h / 2)) % TAU + TAU) % TAU;
+  function pts(it) {
+    if (!(it.len > 0)) return [[it.x, it.y]];
+    const k = Math.max(2, Math.floor(it.len / 0.25) + 1), r = it.rot * Math.PI / 180, out = [];
+    for (let i = 0; i < k; i++) { const f = (i / (k - 1) - 0.5) * it.len; out.push([it.x + Math.cos(r) * f, it.y + Math.sin(r) * f]); }
+    return out;
+  }
+  function radarFrame() {
+    radarRaf = 0;
+    const svg = $('plan');
+    let g = svg.querySelector('#radarg');
+    if (!radar) { if (g) g.remove(); return; }
+    if (!g) { g = el('g', { id: 'radarg', 'pointer-events': 'none' }, svg); }
+    g.innerHTML = '';
+    const cx = room.w / 2, cy = room.h / 2, R = Math.hypot(room.w, room.h) / 2;
+    for (let r = R / 4; r <= R + 0.01; r += R / 4) el('circle', { cx, cy, r, fill: 'none', stroke: '#3cff78', 'stroke-opacity': 0.18, 'stroke-width': 0.02 }, g);
+    const t = Date.now() / 1000, a = (((t - radar.t0 / 1000) / radar.s) * TAU) % TAU;
+    for (let i = 0; i < 14; i++) {                          // Strahl mit Nachzieher
+      const aa = a - i * 0.03 - Math.PI / 2;
+      el('line', { x1: cx, y1: cy, x2: cx + Math.cos(aa) * R, y2: cy + Math.sin(aa) * R, stroke: '#3cff78', 'stroke-opacity': 0.5 * (1 - i / 14), 'stroke-width': 0.04 }, g);
+    }
+    const noRadar = new Set(devs.filter(d => d.radar === false).map(d => d.name));   // Laser, Nebel: am Licht nie
+    for (const k of Object.keys(room.items)) {
+      if (noRadar.has(k.split('#')[0])) continue;
+      for (const [x, y] of pts(room.items[k])) {
+        const since = (((a - angOf(x, y)) % TAU + TAU) % TAU) / TAU * radar.s;
+        const v = t - radar.t0 / 1000 < since ? 0 : Math.exp(-since / radar.glow);
+        if (v > 0.03) el('circle', { cx: x, cy: y, r: 0.22, fill: '#3cff78', 'fill-opacity': 0.75 * v }, g);
+      }
+    }
+    radarRaf = requestAnimationFrame(radarFrame);
+  }
+  function radarShow() {
+    $('bradar').textContent = radar ? 'Radar aus' : 'Radar';
+    $('bradar').classList.toggle('on', !!radar);
+    if (radar && !radarRaf) radarRaf = requestAnimationFrame(radarFrame);
+    if (!radar) radarFrame();
+  }
+  async function radarPoll() {
+    try { const st = await (await fetch('/api/state', { cache: 'no-store' })).json(); radar = st.radar || null; } catch (e) { /* weiter versuchen */ }
+    radarShow();
+    setTimeout(radarPoll, 1500);
+  }
+  async function radarToggle() {
+    if (!radar && dirty) await save();                     // Radar rechnet mit dem gespeicherten Plan
+    try {
+      const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ radar: !radar }) });
+      if (!r.ok) throw new Error(r.statusText);
+      const st = await (await fetch('/api/state', { cache: 'no-store' })).json(); radar = st.radar || null; radarShow();
+    } catch (e) { SM.toast('Radar: ' + e.message, 5000); }
+  }
+
   async function main() {
     const r = await SM.cmd('room', {});
     room = r.room; devs = r.devices;
@@ -215,6 +270,8 @@
     hint();
     bind();
     draw();
+    $('bradar').onclick = radarToggle;
+    radarPoll();
   }
   main().catch(e => { $('hint').textContent = 'Raumplan nicht ladbar: ' + e.message; });
 })();

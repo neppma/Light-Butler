@@ -26,7 +26,7 @@ groups = {d.group for d in settings.DEFS}
 check(set(gmap) <= groups, "zugeordnete Gruppen gibt es in settings.py")
 LICHT = {settings.G_AUDIO, settings.G_KICK, settings.G_ENERGY, settings.G_COLOR, settings.G_PHASE, settings.G_TIER, settings.G_FLASH,
          settings.G_METER, settings.G_VEGA, settings.G_SCAUTO, settings.G_AMB, settings.G_MIXXX, settings.G_SONG, settings.G_LASER,
-         settings.G_FOG, settings.G_HOME, settings.G_PANEL, settings.G_OUT, settings.G_MATRIX}
+         settings.G_FOG, settings.G_HOME, settings.G_PANEL, settings.G_OUT, settings.G_MATRIX, settings.G_RADAR}
 check(groups <= LICHT, "keine neue Gruppe ohne Entscheidung, wohin sie gehoert (sonst landet sie unter 'Wie das Licht reagiert')")
 kmap = dict(re.findall(r"(\w+):'(dev|ton|licht|sicher|haus|bed|sys)'", js[js.index("const SETCAT_K="):js.index("const CATS=")]))
 keys = {d.key for d in settings.DEFS}

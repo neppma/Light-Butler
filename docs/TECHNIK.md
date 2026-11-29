@@ -1093,6 +1093,8 @@ Im aufklappbaren Bereich **Haus** (unter Verbindungen) schaltest du Geräte dein
 - Im Simulator ist die Anbindung aus.
 ## Raumplan
 
+- **Radar (29.11.2026, Idee von Markus):** `pi/radar.py` (`Radar`: Punkte aus `raum.json`, Streifen alle 0,25 m entlang `len`, Nanoleaf-Panels einzeln aus ihrer Lage 0..1 um den Platz des Nanoleaf (`NANO_SIZE_M`), Winkel von der Raummitte, 0 = oben, im Uhrzeigersinn; Helligkeit nur aus der Zeit seit dem Überstreichen, `exp(-t / Nachleuchten)`). Befehl `radar` (Knopf im Raumplan, `room.js` zeichnet Strahl und Leuchten aus Status `radar`: `t0`, `s`, `glow`), AUTO beendet es. `Show._render_radar` nach BLACKOUT/ALLES HELL/Testpuls: alles dunkel, getroffene Zellen grün (Zelle mit gesundem Grün-Kanal, sonst Weiß-LED, sonst RGB weiß), Effektband als Ganzes (Solid grün, sonst `preset_blitz`), Moving Head über Dimmer und Farbrad grün; nie gesperrte Geräte, Laser, Nebel (`locked`, `locked_params`, `laser_params`, `manual_ok`), nie Strobe-Kanäle; Automatik ruht wie beim Testpuls. Matrix: `wled_matrix.radar_frame` (Ringe, Strahl, Punkte). TV-API: `radar` mit `winkel` (zur Zeit `zeit`, mit TV-Versatz), `umdrehungS`, `nachleuchtenS`, `hell` (Helligkeit der API-Anzeige, wenn sie im Plan steht). Einstellungen `radar_s` (4 s), `radar_glow` (1,5 s), Gruppe Radar. Test `tests/test_radar.py`.
+
 Der runde Knopf mit dem Grundriss oben im Panel (am Handy in den Einstellungen **Raumplan →** oder im Menü **☰**) führt zur Seite `/raum`. Dort zeichnest du ein, wo die Geräte deiner Anlage im Raum stehen. Aufs Licht wirkt der Plan nicht direkt, er ist die Grundlage für Regeln des Show-Assistenten.
 
 - **Verschieben:** Ein Gerät mit Finger oder Maus ziehen. Mit dem Hakerl rastet es auf 10 cm ein.

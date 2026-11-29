@@ -548,6 +548,8 @@ The page **Fixtures** (**⚙** → **Fixtures**) shows every device with name, n
 
 On the page **Room plan** (menu **☰**) you draw where your devices stand in the room. The plan does not affect the light directly, but the show assistant uses it.
 
+**Radar:** the button **Radar** lets a beam circle clockwise from the middle of the room, like on a radar screen in the tower. Every device it sweeps over lights up green (white if it cannot do green) and then fades; strips light up piece by piece, the Nanoleaf panel by panel, the pixel matrix shows a radar screen, a TV following the beat gets the angle with its brightness. The saved plan counts. Tap again or AUTO ends it, BLACKOUT wins, laser plus fog stay off. Set the rotation time plus the afterglow in the settings under Radar.
+
 1. Enter the room size in metres.
 2. Tap devices in the list of those missing from the plan and drag them to their place.
 3. Tap a device to set position, direction and length (for LED strips) exactly. **+ Stück** (add piece) adds another piece to a strip.

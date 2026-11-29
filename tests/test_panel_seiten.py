@@ -14,7 +14,7 @@ cats = {k: sec.index('data-cat="%s"' % k) for k in ("dev", "ton", "licht", "sich
 check(list(cats) == sorted(cats, key=cats.get), "Einstellungen in sieben Bereichen (27.11.2026)")
 check(all(i in sec for i in ('id="sysbox"', 'id="homebox"', 'id="bkbox"', 'id="midibox"', 'id="audiobox"', 'id="musbox"', 'class="catset"')),
       "Verbindungen, Haus, Sicherung, MIDI, Audio, Musikordner und Platz fuer die Gruppen aus settings.py")
-check("const SETCAT_G={'Ausgabe':'dev','Pixel-Matrix':'dev'" in p and "'Haus':'haus','Panel':'bed'" in p, "Gruppen aus settings.py stehen in ihrem Bereich")
+check("'Ausgabe':'dev','Pixel-Matrix':'dev'" in p and "'Radar':'licht'" in p and "'Haus':'haus','Panel':'bed'" in p, "Gruppen aus settings.py stehen in ihrem Bereich")
 import settings
 groups = {getattr(settings, n) for n in ("G_OUT", "G_HOME", "G_FOG", "G_PANEL")}
 check(groups == {"Ausgabe", "Haus", "Nebel", "Panel"}, "Gruppennamen passen zu settings.py")

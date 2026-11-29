@@ -900,6 +900,32 @@ def to_bytes(frame, bright, rot=0, serp=False, gamma=1.0):
     return (np.clip(f * bright, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes()
 
 
+RADAR_GREEN = np.array([0.15, 1.0, 0.35])
+
+
+def radar_frame(rd, w, h):
+    """Radarschirm (29.11.2026): Ringe, Strahl mit Nachzieher, Punkte der Geraete aus dem Raumplan. Die Matrix zeigt den Raum
+    gestreckt; Winkel werden im Raum gerechnet, damit Strahl und Punkte zusammenpassen."""
+    A = float(rd.get("aspect", 1.0)) or 1.0
+    ys, xs = np.mgrid[0:h, 0:w]
+    X, Y = (xs + 0.5) / w * A, (ys + 0.5) / h
+    cx, cy = rd.get("cx", 0.5) * A, rd.get("cy", 0.5)
+    ang = np.arctan2(X - cx, -(Y - cy)) % (2 * math.pi)
+    behind = (rd["a"] - ang) % (2 * math.pi)
+    beam = np.exp(-behind / 0.45) * 0.55                    # Strahl mit Nachzieher
+    dist = np.hypot(X - cx, Y - cy)
+    step = max(A, 1.0) / 4.0
+    ring = (np.abs((dist / step) - np.round(dist / step)) * step < 0.6 / max(w, h) * max(A, 1.0)) * 0.12
+    frame = (np.maximum(beam, ring))[..., None] * RADAR_GREEN
+    for bx, by, v in rd.get("blips", []):
+        if v <= 0.02:
+            continue
+        px, py = int(bx * w), int(by * h)
+        if 0 <= px < w and 0 <= py < h:
+            frame[py, px] = np.maximum(frame[py, px], np.array([0.6, 1.0, 0.7]) * v)
+    return np.clip(frame, 0, 1)
+
+
 class Matrix:
     """Verbindet MatrixFx mit der Show: Einstellungen, Adresse (matrix.json), Versand, Vorschau fuers Panel."""
 
@@ -971,6 +997,14 @@ class Matrix:
                 self.last = np.full((h, w, 3), 255 if s["sync"] else 0, np.uint8)
             if on:
                 self._send(data, s)
+            return
+        if "radar" in s:                                        # Radar (Raumplan): Radarschirm statt der Muster
+            frame = radar_frame(s["radar"], w, h)
+            bright = cfg["pm_bright"] * s.get("master_raw", s.get("master", 1.0))
+            with self.lock:
+                self.last = (np.clip(frame * bright, 0, 1) * 255 + 0.5).astype(np.uint8)
+            if on:
+                self._send(to_bytes(frame, bright, cfg["pm_rot"], cfg["pm_serp"] > 0.5, cfg["pm_gamma"]), s)
             return
         frame = self.fx.render(s)
         frame = self._pictures(s, cfg, frame, w, h)

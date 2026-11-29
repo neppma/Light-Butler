@@ -336,6 +336,7 @@ class Show:
         self.takt_polled = -1e9                             # letzte Abfrage von /api/takt (monotonic)
         self.out_delays = {}                                # Ausgleich je Ausgang in ms (29.11.2026), Ziel -> ms, in levels.json
         self.sync_only = ""                                 # Testpuls nur auf diesem Ausgang ("" = alle)
+        self.radar = None                                   # Radar (Raumplan, 29.11.2026): radar.Radar, solange es laeuft
         self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
         self.warn_hide = []                                 # Hinweise oben, die das Panel nicht zeigen soll (29.11.2026), in levels.json
         self._levels_load()                                 # Hauptdimmer, Gruppen-Dimmer, Blitze pro Sekunde, Beam (levels.json)
@@ -717,7 +718,8 @@ class Show:
         frozen = self.freeze and self.override is None        # Blackout und Sonnenbrille gehen immer vor
         building = self.build_t0 is not None and self.override is None
         cfrozen = self.color_freeze and self.override is None and not frozen and not building and not sm_on
-        manual = self.override is not None or self.sc is not None or frozen or building or cfrozen or sm_on or self.sync_test
+        manual = (self.override is not None or self.sc is not None or frozen or building or cfrozen or sm_on or self.sync_test
+                  or self.radar is not None)
         if not manual or (cfrozen and self.sc is None):   # STOP in AUTO: Bewegung laeuft wie in AUTO weiter
             self.mo = None
             if self.auto_move:                                 # Bewegung per Knopf vorgegeben: die Muster der Szenen nutzen
@@ -758,6 +760,8 @@ class Show:
                 self._render_allbright()
             elif self.sync_test:                              # Testpuls: alles dunkel, kurzer weisser Blitz auf jedem Schlag
                 self._render_sync_test(now)
+            elif self.radar is not None:                      # Radar: Strahl dreht, getroffene Geraete leuchten und glimmen ab
+                self._render_radar(now)
             elif frozen:
                 for fx in self.presets:                       # Effektband: laeuft selbst, deshalb dunkel
                     fx.set("dimmer", 0)
@@ -1340,6 +1344,9 @@ class Show:
             s["song"] = {"title": rs["artist"] + " - " + rs["title"] + ("" if rs.get("done") else " (sucht)"), "radio": rs}   # Cover kommt nach
         if self.cfg["pm_lyrics"] > 0.5:
             s["lyric"] = self._matrix_lyric(now)
+        if self.radar is not None and self.override is None:                    # Radarschirm auf der Matrix
+            s["radar"] = {"a": self.radar.angle(now), "blips": self.radar.blips(now), "cx": self.radar.cx / self.radar.w,
+                          "cy": self.radar.cy / self.radar.h, "aspect": self.radar.w / self.radar.h}
         s["delay"] = 0 if self.override == "blackout" else self._delay_frames() + int(round(self.out_delays.get("matrix", 0) / 25.0))
         if self.sync_test and self.override not in ("blackout", "allbright") and self.sync_only in ("", "matrix"):
             s["sync"] = now - self.sync_t < self.SYNC_FLASH_S       # Testpuls: weiss, voll hell, hart (29.11.2026)
@@ -1419,6 +1426,69 @@ class Show:
                 self.beam_man = False                  # Start immer im Autopilot, die Werte bleiben gemerkt
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"Hinweis: levels.json nicht lesbar ({e}), Dimmer auf Startwerten")
+
+    def _radar_set(self, on):
+        """Radar starten (Raumplan wie gespeichert, sonst der Vorschlag) oder beenden."""
+        if not on:
+            if self.radar is not None:
+                self.note = "Radar aus"
+            self.radar = None
+            return
+        import radar as _radar
+        from showman import room as _rm
+        names = {x["name"] for x in _rm.devices(self.rig)}
+        room = _rm.load(_rm.room_path(), names)
+        self.radar = _radar.Radar(room, self.rig, self.cfg["radar_s"], self.cfg["radar_glow"], t0=self._t_now or time.time())
+        self.note = "Radar an: der Strahl dreht von der Raummitte im Uhrzeigersinn" + (" (Raumplan noch nicht gespeichert: Vorschlag)" if room.get("guess") else "")
+
+    def _radar_green(self, fx):
+        """Effektband: ein Preset Solid gruen, sonst Solid weiss."""
+        for pid, name in self._eb_names():
+            n = str(name).lower()
+            if "solid" in n and ("gruen" in n or "grün" in n or "green" in n):
+                return pid
+        return fx.extra.get("preset_blitz", 35)
+
+    def _render_radar(self, now):
+        """Radar: alle Lichter dunkel, wer vom Strahl getroffen wird, leuchtet gruen (sonst weiss) und glimmt ab. Laser, Nebel
+        und gesperrte Geraete nie; Strobe-Kanaele nie (jedes Geraet leuchtet nur einmal pro Umdrehung auf, Umdrehung >= 1 s)."""
+        self._render_blackout()
+        r = self.radar
+        if r.period != self.cfg["radar_s"] or r.glow != self.cfg["radar_glow"]:   # Regler verstellt: weiter an derselben Stelle
+            a = r.angle(now)
+            r.period, r.glow = self.cfg["radar_s"], self.cfg["radar_glow"]
+            r.t0 = now - a / (2 * math.pi) * r.period
+        for fx in self.rig.fixtures:
+            if fx.locked or fx.locked_params or fx.laser_params or fx.manual_ok:
+                continue
+            lv = r.levels(fx.name, now)
+            if not lv:
+                continue
+            zs = fx.zones()
+            if "preset" in fx.map:                           # Effektband (Preset-Modus): als Ganzes, so hell wie sein hellster Punkt
+                fx.set("preset", self._radar_green(fx))
+                if "dimmer" in fx.map:
+                    fx.set("dimmer", 255 * max(lv) * self.master)
+                continue
+            if zs:
+                for zi, z in enumerate(zs):
+                    v = lv[min(len(lv) - 1, zi * len(lv) // len(zs))] if len(lv) > 1 else lv[0]
+                    green = "g" in z and z["g"] not in fx.dead
+                    if green:
+                        self.paint(fx, zi, 0, v, 0)
+                    elif "w" in z:
+                        self.paint(fx, zi, 0, 0, 0, w=v)
+                    else:
+                        self.paint(fx, zi, v, v, v)
+            elif "dimmer" in fx.map:                         # ohne Farbzellen (Moving Head): weiss bzw. gruenes Farbrad
+                fx.set("dimmer", 255 * max(lv) * self.master)
+                if "shutter" in fx.map:
+                    fx.set("shutter", 255)
+                if "colorwheel" in fx.map:
+                    try:
+                        fx.preset("colorwheel", "green")
+                    except (KeyError, ValueError):
+                        fx.preset("colorwheel", "white")
 
     def _update_restart(self):
         """Nach dem Aktualisieren neu starten. Den Musik-Teil (Helfer) nur in der Light-Butler.exe beenden: deren Neustart startet
@@ -2485,7 +2555,10 @@ class Show:
                     self.sa = None
             if "scene" in d:
                 self._set_scene(d["scene"])
+            if "radar" in d:                                   # Radar aus dem Raumplan (29.11.2026): an/aus
+                self._radar_set(bool(d["radar"]))
             if "auto" in d:                                    # AUTO: True/False oder "toggle" (Knopf)
+                self.radar = None                              # AUTO beendet auch das Radar
                 on = (not self.pilot) if d["auto"] == "toggle" else bool(d["auto"])
                 if on:
                     self._pilot_on()
@@ -3719,6 +3792,7 @@ class Show:
                 "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "warn_hide": self.warn_hide, "av_offset_ms": round(self.cfg["av_offset_ms"]),
                 "av_input": self._av_key or "", "av_offsets": self.av_offsets, "version": self.version_text,
                 "update": self.updater.status() if self.updater is not None else None,
+                "radar": self.radar.info() if self.radar is not None else None,
                 "out_list": self.out_list(), "sync_only": self.sync_only,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
@@ -4006,6 +4080,11 @@ class Show:
         if sg is not None and sg["pos"] is not None and tv:
             d["liedPosition"] = round(sg["pos"] - tv, 2)     # Liedtext am Fernseher ebenso verschoben
         d["testpuls"] = bool(self.sync_test and self.override is None and self.sync_only in ("", "tv"))   # Dashboard: weiss auf jedem Schlag
+        if self.radar is not None and self.override is None:   # Radar (29.11.2026): Winkel zur Zeit zeit, Umdrehung, Helligkeit des TV
+            rr = self.radar
+            tvl = rr.levels("api_anzeige", wall - tv)
+            d["radar"] = {"winkel": round(math.degrees(rr.angle(wall - tv)), 1), "umdrehungS": rr.period, "nachleuchtenS": rr.glow,
+                          "hell": round(max(tvl), 3) if tvl else None}
         if self.blitz:                                     # Blitze pro Sekunde, genau wie das Licht blitzt (mit der Grenze ohne Erlaubnis)
             d["strobeHz"] = round(float(self._blitz_rate()), 2)
         if self.build_t0 is not None:                      # Stand der WOW!-Steigerung, derselbe Wert, mit dem das Licht rechnet

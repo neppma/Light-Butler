@@ -2,7 +2,7 @@
 """
 room.py - Raumplan: wo die Geraete im Partyraum stehen (Seite /raum, Beschreibung in docs/RAUM.md).
 
-Nur Anzeige und Grundlage fuer spaetere Regeln, aufs Licht wirkt der Plan nicht. Auch Anzeigen (Pixel-Matrix, API-Anzeige) stehen darin.
+Nur Anzeige und Grundlage fuer Regeln; aufs Licht wirkt der Plan nur ueber das Radar (Knopf im Raumplan, radar.py, 29.11.2026). Auch Anzeigen (Pixel-Matrix, API-Anzeige) stehen darin.
 Gespeichert in raum.json im Programmordner (Zustandsdatei: deploy.sh schliesst *.json aus, die Sicherung nimmt sie mit).
 
 Ein Eintrag je Geraet, Schluessel = Name aus der Anlage. Weitere Stuecke desselben Geraets (zum Beispiel das zweite Segment des
@@ -53,7 +53,8 @@ def devices(rig):
         short = SHORT_NAME.get(fx.name) or SHORT_GROUP.get(fx.group) or label.split(" (")[0][:16]
         if fx.group in ("bars", "wash") and fx.extra.get("nr"):
             short += " " + str(fx.extra["nr"])                   # mehrere gleiche: mit Nummer
-        out.append({"name": fx.name, "label": label, "short": short, "nr": fx.extra.get("nr"), "group": fx.group, "line": line})
+        out.append({"name": fx.name, "label": label, "short": short, "nr": fx.extra.get("nr"), "group": fx.group, "line": line,
+                    "radar": not (fx.locked or fx.locked_params or fx.laser_params or fx.manual_ok)})   # Radar: Laser und Nebel nie
     taken = {f.name for f in rig.fixtures}
     return out + [dict(e) for e in EXTRA + DISPLAYS if e["name"] not in taken]
 
