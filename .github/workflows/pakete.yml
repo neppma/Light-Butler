@@ -1,0 +1,46 @@
+# Download-Pakete (29.11.2026, Wunsch von Markus: das Pi-ZIP musste nach jeder Veroeffentlichung von Hand ins Release):
+# bei jedem git push auf main baut GitHub light-butler-pi.zip, light-butler-mac.zip, light-butler-mac-voll.zip und
+# light-butler-windows.zip (pi/pakete.py) und ersetzt sie im Release v1.0. Von Hand: Actions -> Pakete -> Run workflow.
+name: Pakete
+
+on:
+  push:
+    branches: [main]
+    paths: ["pi/**", "mac/**", "docs/**", ".github/workflows/pakete.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-Tag, an das die Pakete kommen"
+        required: false
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  zips:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || 'v1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pakete bauen
+        run: |
+          python -m pip install pyyaml
+          mkdir -p dist
+          for k in pi mac musik-mac pegelkurven; do python pi/pakete.py "$k" dist; done
+          ls -l dist
+
+      - name: Ins Release (ersetzt die alten)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.zip --clobber
