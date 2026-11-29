@@ -1579,7 +1579,7 @@ class MusicServer:
 
     def apply_conf(self, d):
         """Antwort des Pi (/api/musik/conf) uebernehmen: der Ordner aus dem Panel geht vor, leer = Reserve aus config.sh."""
-        root = str(d.get("root") or "").strip() if isinstance(d, dict) else ""
+        root = str(d.get("root") or "").strip().strip('"\'“”„«»').strip() if isinstance(d, dict) else ""   # Gaensefuesschen (Windows) weg
         self.energy_write = bool(isinstance(d, dict) and d.get("ew") is True)   # Einstellung energy_write am Pi (Standard aus)
         self.key_write = bool(isinstance(d, dict) and d.get("kw") is True)      # Einstellung key_write am Pi (Standard aus)
         self.rg_write = bool(isinstance(d, dict) and d.get("rw") is True)       # Einstellung rg_write am Pi (Standard aus)

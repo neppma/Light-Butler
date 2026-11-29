@@ -12,6 +12,6 @@ for rule, what in (("#speed button.on{box-shadow:" + O, "Speed"), ("#beam button
                    (".cb.on{box-shadow:" + O, "Farbe"), ("#ebgrid button.on{box-shadow:" + O, "Effektband")):
     check(rule in p, f"{what}: gewaehlt orange umrandet")
 check("inset 0 0 0 4px #fff" not in p and "inset 0 0 0 3px #fff" not in p, "keine weissen Umrandungen mehr")
-check('#b_auto,#beam button{background:linear-gradient(90deg,#1c7a3a,#2b8a4a)!important;color:#fff;font-weight:600;' in p,
-      "AUTO und Beam: gleicher Verlauf und Schrift")
+check('#beam button{background:linear-gradient(90deg,#1c7a3a,#2b8a4a)!important;color:#fff;font-weight:600;' in p,
+      "Beam: gruener Verlauf (der AUTO-Knopf selbst nach Ampel, test_auto_knopf)")
 finish("test_auto_orange")

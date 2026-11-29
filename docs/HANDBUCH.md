@@ -99,7 +99,7 @@ Der Light-Butler startet beim Einschalten des Licht-Rechners von selbst. Du brau
 
 1. Licht-Rechner, Art-Net-Gateway (falls vorhanden), Mischpult und Lichter einschalten. Nach etwa einer Minute ist der Licht-Rechner bereit.
 2. Panel öffnen. Oben links blinkt das **Beat-Lamperl** im Takt, sobald Musik läuft.
-3. **AUTO** ist der Normalfall: Das Licht folgt der Musik von allein.
+3. **AUTO** ist der Normalfall: Das Licht folgt der Musik von allein. Der Knopf ist **grün** mit „● läuft“, wenn AUTO an ist, **grau** mit „aus · von Hand“, wenn du selbst bedienst, und **blau**, solange eine programmierte Show läuft.
 4. Mit dem **General Dimmer** die Gesamthelligkeit einstellen.
 5. **BLACKOUT** gedrückt halten schaltet alles aus, solange du drückst. Hältst du ihn mindestens 5 Sekunden, bleibt er nach dem Loslassen an; nochmal tippen schaltet ihn aus.
 6. Die **Hinweiszeile** unten im Statusbereich warnt, wenn ein Gerät fehlt.
@@ -209,8 +209,8 @@ Es gibt 40 Standardszenen, dazu Spezialszenen wie **All off**, **RESET**, **Lase
 1. Über den Szenen **✎ Bearbeiten** antippen.
 2. Eine Szene antippen. Einstellbar sind Name, Licht-Mix, Tempo, Farbe, Bewegung, Helligkeit, welche Lichter mitmachen und ein Preset.
    - Bei „Welche Lichter machen mit“ stehen die Gruppen deiner Anlage und darunter jedes Gerät zum Anhaken.
-   - **⚙** neben einem Gerät stellt es in dieser Szene einzeln ein: Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Werte für einzelne Kanäle (zum Beispiel wie schnell sich etwas dreht oder wie stark ein Strobe blitzt) und, wo erlaubt, Laser. Ein fester Wert bei Arm- oder Karussell-Kanälen heißt: dort steht das Gerät still. Für Bewegung den Haken weglassen und oben **Bewegung** wählen. Die Gesamthelligkeit (Dimmer) regelt der Regler **Helligkeit**. Was du mit ⚙ geöffnet hast, bleibt beim **Testen** offen.
-   - Strobe-Kanäle wirken nur mit Strobe-Erlaubnis. Laser in Szenen brauchen die Einstellung **Laser in eigenen Szenen** (Sicherheit → Laser, Standard aus) und beim Gerät den Haken **Laser darf in AUTO**.
+   - **⚙** neben einem Gerät stellt es in dieser Szene einzeln ein: Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Werte für einzelne Kanäle (zum Beispiel wie schnell sich etwas dreht oder wie stark ein Strobe blitzt) und, wo erlaubt, Laser. Ein fester Wert bei Arm- oder Karussell-Kanälen heißt: dort steht das Gerät still. Für Bewegung den Haken weglassen und oben **Bewegung** wählen. Hat ein Gerät eigene Programme (King Kong: Kanal 26), kannst du sie dort wählen: 51–150 Zufall, 151–250 nach dem Mikrofon des Geräts. Die Gesamthelligkeit (Dimmer) regelt der Regler **Helligkeit**. Was du mit ⚙ geöffnet hast, bleibt beim **Testen** offen.
+   - Strobe-Kanäle wirken nur mit Strobe-Erlaubnis. Laser in Szenen brauchen beim Gerät den Haken **Laser freigegeben** (Fixtures). Sie leuchten dann mit der eingestellten Stärke, solange die Szene läuft. Nicht in Augenhöhe richten.
    - **Testen** schaltet die Szene immer ein, nie aus.
    - Hast du nur wenige Geräte (bis drei), wandert der Licht-Mix innerhalb eines Geräts über seine Teile, beim King Kong zum Beispiel Center-Beam, LED-Ringe, äußere Lichter und Bodenpunkte.
 3. Mit **+** legst du eine neue Szene an. Kopieren, verschieben und löschen gehen ebenso.
@@ -534,7 +534,7 @@ Die Seite **Fixtures** (**⚙** → **Fixtures**) zeigt jedes Gerät mit Name, N
 4. Für ein ganz neues Gerät: unter **+ Fixture** → **Aus der Fixture-Datenbank oder Datei …** in der freien Open Fixture Library im Internet suchen (zum Beispiel „Spot 60“) oder einen Hersteller wählen, dann Gerät und Modus oder eine Gerätedatei (.json, QLC+ .qxf) laden, dann **Als Gerätetyp übernehmen**. Oder unter **Gerätetypen** selbst einen Typ anlegen, am besten mit **Kopie von** einem ähnlichen.
 5. Name und Beschreibungen gelten sofort. Adresse, Gruppe, neue und entfernte Geräte nach einem Neustart: Tippe auf **Jetzt neu starten** (das Licht ist etwa 5 Sekunden aus).
 
-- **Laser in AUTO (Ausnahme):** Normalerweise laufen Laser nur in der Szene Laser. Unter Einstellungen → Sicherheit → Laser gibt es **Laser in AUTO**, Standard aus. Eingeschaltet laufen die Laser der Geräte, bei denen du in den Fixtures **Laser darf in AUTO** anhakst, auch in der normalen Show: mit Musik ab Stufe Groove, bei Party und Vollgas öfter, beim Drop durchgehend, im Takt gepulst. Während die Laser laufen, sind die anderen Lichter dunkel, abwechselnd ganz und gemischt. BLACKOUT, Freeze und Stille schalten sie sofort aus. Mit **Gerätemodi beim Drop** und Strobe-Erlaubnis läuft beim Drop das eigene Programm des Geräts. Nur einschalten, wenn niemand in die Strahlen schauen kann.
+- **Laser freigeben:** Ein Laser leuchtet nur bei Geräten, bei denen du in den Fixtures **Laser freigegeben** anhakst (einmal mit Rückfrage). Dann darf er in eigenen Szenen leuchten, mit **Laser in AUTO** (Einstellungen → Sicherheit → Laser) auch in AUTO und mit **Laser in Shows** in Shows. **Laser in AUTO:** Die Laser der freigegebenen Geräte laufen auch in der normalen Show: mit Musik ab Stufe Groove, bei Party und Vollgas öfter, beim Drop durchgehend, im Takt gepulst. Während die Laser laufen, sind die anderen Lichter dunkel, abwechselnd ganz und gemischt. BLACKOUT, Freeze und Stille schalten sie sofort aus. Mit **Gerätemodi beim Drop** und Strobe-Erlaubnis läuft beim Drop das eigene Programm des Geräts. Nur einschalten, wenn niemand in die Strahlen schauen kann.
 - **DIP-Schalter am Gerät:** Hat ein Gerät statt einer Anzeige kleine Tippschalter für die Startadresse, klappe beim Gerät (oder beim Anlegen unter **+ Fixture** unter der Adresse) **DIP-Schalter am Gerät** auf. Das Bild zeigt, welche Schalter auf ON müssen, beim Bearbeiten passend zur eingetippten Adresse.
 - Mitgeliefert sind unter anderem Spider, Wash, Moving Head, PAR, Derby, UV-Leiste, Laser, Hazer, ein Effektlicht mit sechs Armen und Laser (Typ „Six-armed King Kong“: Karussell und Arme folgen der Bewegung, etwa Kreis, Rechts-Links oder Zufall, Center-Beam, Bodenpunkte und LED-Ringe leuchten mit der Musik; seine Strobe-LED blitzt bei STROBE mit Strobe-Erlaubnis mit), ein weißer Strobe-Cluster (Typ „Eurolite SMD 48“) und eine Nebelmaschine mit farbigen LEDs (Typ „FM-1500“): ihre LEDs sind ein normales Farblicht (Gruppe wählen, zum Beispiel Ambiente oder Effekt), beim Nebelschub leuchten sie in der Farbe der Show; nebeln tut sie nur über SMOKE. Neue mitgelieferte Typen kommen mit jeder Aktualisierung dazu, deine eigenen Geräte bleiben dabei stehen.
 - Geräte aus der Datenbank: Laser und Nebelmaschinen bleiben gesperrt, Strobe- und Programmkanäle stehen fest auf „aus“. Die Daten werden von Hand gepflegt und können Fehler haben: vor dem ersten Einsatz am Gerät prüfen.
@@ -595,6 +595,16 @@ Mit dem **DMX-Debugger** (**⚙** → **Technik**) setzt du jeden DMX-Kanal einz
 - Teste keine Strobe-Kanäle, wenn empfindliche Menschen im Raum sind.
 - Der Taster **Kurz dunkel** (oder die Leertaste) setzt alle Kanäle auf 0, solange du hältst.
 - BLACKOUT geht immer vor. Der Debugger geht beim Schließen der Seite und nach 2 Sekunden ohne Verbindung aus.
+
+### Ton und Licht abgleichen
+
+Kommt das Licht nicht genau auf dem Schlag, gleichst du es unter Einstellungen → Ton und Musik → **Ton und Licht abgleichen** ab:
+
+1. Den **Testbeat** (100 BPM) über die Anlage abspielen, am besten auf demselben Weg wie sonst die Musik. Er lässt sich dort abspielen oder herunterladen.
+2. **Testpuls an:** Alle Lichter sind dunkel und blitzen kurz weiß auf jedem Schlag.
+3. Den **Ton-Licht-Versatz** verschieben (Regler oder −10/+10), bis Kick und Blitz für dein Ohr zusammenfallen. Kommt der Blitz nach dem Kick: nach minus. Kommt er davor: nach plus.
+
+Der Wert gilt für den gerade gewählten Audio-Eingang. Wechselst du den Eingang (zum Beispiel auf Bluetooth), gilt dessen eigener Wert. Ein neuer Eingang beginnt bei 0. Minus wirkt nur bei gleichmäßigem Takt, sonst kommt das Licht wie gehört. Der Testpuls geht nach 10 Minuten von selbst aus.
 
 ### Eichstück
 

@@ -9,6 +9,7 @@ from _common import ROOT, check, finish
 
 sys.path.insert(0, os.path.join(ROOT, "windows"))
 import light_butler_exe as lbe  # noqa: E402
+lbe.local_light_butler = lambda timeout=1.0: False   # Tests: nie ein laufender Light-Butler auf diesem Rechner
 
 base = tempfile.mkdtemp(prefix="s2l_exe_")
 prog = os.path.join(base, "lichtshow")

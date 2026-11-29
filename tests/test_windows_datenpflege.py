@@ -268,4 +268,9 @@ check(ms.thumb_cmd("in", "out.jpg", 300, platform="darwin")[0] == "sips", "Mac: 
 check("fpcalc.exe" in kf.missing_text("win32") and "brew" not in kf.missing_text("win32") and "brew" in kf.missing_text("darwin"),
       "Chromaprint: Anleitung je System")
 
+sys.path.insert(0, PI)
+from showman import api as sm_api  # noqa: E402
+check('"C:\\Musik"'.strip().strip(sm_api.PATH_QUOTES) == "C:\\Musik" and "strip(PATH_QUOTES)" in open(sm_api.__file__, encoding="utf-8").read(),
+      "Panel: Gaensefuesschen um den Musikordner werden beim Speichern entfernt")
+
 finish("test_windows_datenpflege")

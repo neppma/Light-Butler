@@ -48,7 +48,7 @@ from scenes import (AUTO_STAGES, CYCLE_BEATS, COLOR_LABELS, KIND_LABELS, MIX_BUT
 from fine import FineStore
 from health import FrameStats
 from settings import DEFS as SETTING_DEFS, G_HOME, Settings
-from dmx import ArtNetSender, Output, PrintSender, Rig, slew
+from dmx import MODE_SCENE_MAX, ArtNetSender, Output, PrintSender, Rig, slew
 
 # Eine Farbe gilt fuer den ganzen Raum. Sie wechselt bei Phrase/Drop. Die Stimmung (Arousal = Energie,
 # Valence = froh/duester) waehlt eine Farbfamilie, darin wird der Reihe nach gewechselt.
@@ -251,7 +251,6 @@ class Show:
         self.nano = [(f, 0) for f in rig.group("nano")]        # Nanoleaf-Panels (leer ohne nanoleaf.json)
         self.scenes = None
         self.scene_parts = set()                 # Geraete, deren Teile (Center-Beam, Punkte, Ringe) gerade die Szene setzt
-        self._ls_on, self._ls_gate, self._ls_t = False, False, -9.0   # Laser in eigenen Szenen: Puls (wie Laser in AUTO)
         self.zone_fx = [f for f in rig.fixtures if not f.locked and f.zones() and f.type != "wled_drgb"]
         # Moving Heads: der Vega und jedes Geraet in der Gruppe spot (zum Beispiel aus der Open Fixture Library)
         self.spot = [f for f in rig.fixtures if f.type == "vega_spot_60" or (f.group == "spot" and not f.locked)]
@@ -277,6 +276,9 @@ class Show:
         self.auto_color = None                           # im AUTO-Modus gewaehlte Farbe (Panel/Controller), None = nach Stimmung
         self.auto_colors = []                            # im Panel gewaehlte Farbtoene (Mehrfachauswahl), ab 2 wechseln sie sich ab
         self.takt_mark = None                            # (Schlag, Zeit) des letzten Beats fuer /api/takt
+        self.lead_t = 0.0                                # Ton-Licht-Versatz minus: bis hier zaehlt ein gehoerter Schlag nicht doppelt
+        self.av_lead_on = False                          # Vorhersage gerade aktiv (Anzeige im Panel)
+        self.sync_test, self.sync_t, self.sync_until = False, -9.0, 0.0   # Testpuls (Ton und Licht abgleichen)
         self.takt_enter = None                           # Schlag, ab dem der Abschnitt gilt (/api/takt)
         self.takt_ev = 0                                 # Zaehler der Abschnittswechsel (/api/takt)
         self.takt_clock = TaktClock()                    # gleichmaessige Takt-Uhr (/api/takt), nur Anzeige
@@ -316,6 +318,7 @@ class Show:
         self.dc_mask, self.dc_vega = None, 1.0
         self._dc_rng = random.Random(7)                      # eigener Zufall: die uebrige Show bleibt unberuehrt
         self.beam_used = False                              # Beam hat Kanaele gesetzt, die beim Zurueck wiederhergestellt werden
+        self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
         self._levels_load()                                 # Hauptdimmer, Gruppen-Dimmer, Blitze pro Sekunde, Beam (levels.json)
         self.solo = None                                           # Einzel-Strobe: {"fx", "until", "rate", "test"} oder None
         self.solo_last, self.solo_next_t = "", 0.0
@@ -336,7 +339,8 @@ class Show:
         self.hold_t0 = {}                      # Beginn des Haltens je Taster
         self.bo_latched = self.bo_unlatch = False   # BLACKOUT eingerastet (5 s gehalten) / naechstes Loslassen hebt es auf
         self._full = False                     # True = Master ignorieren (Sonnenbrille)
-        self.lasers = [f for f in rig.fixtures if f.laser_params]   # 21 Eyes und Derby (KTV-Laser bleibt gesperrt)
+        self.lasers = [f for f in rig.fixtures if f.laser_params]
+        self.prog_fx = [f for f in rig.fixtures if f.allowed_modes]   # Geraete mit eigenen Programmen (King Kong Kanal 26)   # 21 Eyes und Derby (KTV-Laser bleibt gesperrt)
         self.laser_on = False
         self.beat_t = None                     # Zeitpunkt des letzten erkannten Beats (fuer das Beat-Lamperl im Panel)
         self.reach = {}                        # Erreichbarkeit: Name -> True/False/None (vom Panel-Thread)
@@ -536,6 +540,7 @@ class Show:
         self.bpm = f.bpm
         self.f = f
         c = self.cfg
+        self._av_track()                                    # Ton-Licht-Versatz je Audio-Eingang
 
         count = self.mx_beat_count if self.mx_tempo_on else f.beat_count             # Beat-Zaehler aus Mixxx oder aubio
         src = "mixxx" if self.mx_tempo_on else "audio"
@@ -553,6 +558,18 @@ class Show:
             self.last_act = now
         if self.bpm_unsure:                       # Tempo noch nicht sicher: die Schlaege von aubio zaehlen nicht, der Kick fuehrt
             new_beats = 0
+        lead = max(0.0, -c["av_offset_ms"]) / 1000.0           # Ton-Licht-Versatz minus (29.11.2026): Schlag aus der Takt-Uhr
+        lead_on = lead > 0 and f.bpm > 0 and self.takt_clock.stable(now)   # vorausrechnen, nur bei gleichmaessigem Takt
+        self.av_lead_on = lead_on
+        if lead_on:
+            if new_beats:                                       # gehoerter Schlag: nur die Uhr nachfuehren (Nummer aus der Uhr)
+                self.takt_clock.beat(int(round(self.takt_clock.at(now))), now, self.manual_bpm or f.bpm)
+            ahead = self.takt_clock.at(now + min(lead, 0.45 * 60.0 / f.bpm) + 0.5 * dt)   # + halbes Bild: auf das naechste runden
+            new_beats = max(0, min(2, int(math.floor(ahead + 1e-6)) - self.step)) if ahead is not None else 0
+            if new_beats:
+                self.lead_t = now + lead + 0.1                  # faellt die Vorhersage weg: den gleich folgenden gehoerten nicht doppelt
+        elif new_beats and now < self.lead_t:
+            new_beats -= 1                                      # eben vorausgezaehlt
         for _ in range(new_kicks):
             self.kick_times.append(now)
             if now - self.last_flash > c["kick_flash_gap"]:  # Kick-Hell, begrenzt das Flackern
@@ -566,9 +583,12 @@ class Show:
             self.beat_t = now
         self.step += new_beats if f.bpm > 0 else new_kicks
         if new_beats and f.bpm > 0:
-            self.takt_mark = (self.step, now)                  # /api/takt: Schlag self.step lag genau hier (nur Anzeige)
-            self.takt_clock.beat(self.step, now, self.manual_bpm or f.bpm)
+            self.takt_mark = (self.step, now + (lead if lead_on else 0.0))   # /api/takt: Schlag self.step liegt hier (nur Anzeige)
+            if not lead_on:
+                self.takt_clock.beat(self.step, now, self.manual_bpm or f.bpm)
         new_steps = new_beats if f.bpm > 0 else new_kicks
+        if new_beats and self.sync_test and (self.strobe or now - self.sync_t >= 0.5):   # Testpuls: ohne Strobe-Erlaubnis
+            self.sync_t = now                                   # hoechstens 2 Blitze pro Sekunde
         self.kick_env *= math.exp(-dt / c["kick_env_decay"])
         self.beat_env *= math.exp(-dt / c["beat_env_decay"])
         self.white_env *= math.exp(-dt / 0.06)
@@ -704,6 +724,8 @@ class Show:
                 self._render_blackout()
             elif self.override == "allbright":
                 self._render_allbright()
+            elif self.sync_test:                              # Testpuls: alles dunkel, kurzer weisser Blitz auf jedem Schlag
+                self._render_sync_test(now)
             elif frozen:
                 for fx in self.presets:                       # Effektband: laeuft selbst, deshalb dunkel
                     fx.set("dimmer", 0)
@@ -764,6 +786,8 @@ class Show:
                 self._render_motion(now, dt)
             scene_live = (self.sc is not None and not self.sc.special and self.override is None and not frozen and not building
                           and not cfrozen and not sm_on and not self.aim)
+            for fx in self.prog_fx:
+                fx.mode_scene = False                         # Geraete-Programm aus der Szene gilt nur fuer dieses Bild
             if scene_live and self.sc.fx:
                 self._scene_fx_apply()                        # feste Kanalwerte je Geraet (29.11.2026)
             if self.override != "blackout":
@@ -781,14 +805,11 @@ class Show:
                 self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
             else:
                 self._la_on, self._la_gate = False, self._laser_gate(now, "mid")
-            if (scene_live and self.sc.fx and c["laser_scene"] > 0.5 and not self.talk
-                    and self.state not in ("idle", "gap")):
-                self._scene_laser(now)                        # Ausnahme Laser in eigenen Szenen (vom Nutzer freigegeben 29.11.2026)
-            else:
-                self._ls_on, self._ls_gate = False, self._laser_gate(now, "mid")
+            if scene_live and self.sc.fx:
+                self._scene_laser(now)                        # Laser in eigenen Szenen (Regel 2 vereinfacht 29.11.2026: Geraete-Haken)
         self._own_strobe_end()
         if self.output is not None:                            # Ausgabe sendet genau dieses Bild (kein Doppeln oder Auslassen)
-            self.output.delay_frames = int(round(c["light_delay_ms"] / 25.0))   # Licht-Verzoegerung (25.11.2026)
+            self.output.delay_frames = self._delay_frames()   # Licht-Verzoegerung plus Ton-Licht-Versatz plus
             self.output.delay_now = self.override == "blackout"
             self.output.notify()
         if self.matrix is not None:                            # Pixel-Matrix (wled_matrix.py): eigenes Ziel, liest nur den Zustand
@@ -1340,11 +1361,38 @@ class Show:
                     self.glevel[k] = max(0.0, min(1.0, float(v)))
             if "blitz_hz" in d:
                 self.blitz_hz = snap_blitz(float(d["blitz_hz"]))
+            if isinstance(d.get("av_offsets"), dict):          # Ton-Licht-Versatz je Audio-Eingang
+                self.av_offsets = {str(k)[:80]: int(max(-300, min(300, round(float(v))))) for k, v in list(d["av_offsets"].items())[:20]}
             if isinstance(d.get("beam"), dict):
                 self.beam = self._beam_merge(None, d["beam"])
                 self.beam_man = False                  # Start immer im Autopilot, die Werte bleiben gemerkt
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"Hinweis: levels.json nicht lesbar ({e}), Dimmer auf Startwerten")
+
+    def _delay_frames(self):
+        """Ausgabe so viele Licht-Bilder spaeter: Licht-Verzoegerung (25.11.2026) plus positiver Ton-Licht-Versatz (29.11.2026)."""
+        return int(round((self.cfg["light_delay_ms"] + max(0.0, self.cfg["av_offset_ms"])) / 25.0))
+
+    def _av_track(self):
+        """Ton-Licht-Versatz je Audio-Eingang (29.11.2026, Wunsch von Markus: Bluetooth, LAN, Line-In haben verschiedene
+        Verzoegerungen): beim Wechsel des Eingangs gilt der fuer ihn gemerkte Wert (neuer Eingang: 0 zum Einpegeln), wer den Regler
+        verstellt, aendert den Wert dieses Eingangs. Beim ersten Bild nach dem Start gilt der eingestellte Wert fuer den Eingang."""
+        key = str(getattr(self.src, "dev_name", "") or "")[:80]
+        if not key:
+            return
+        v = int(round(self.cfg["av_offset_ms"]))
+        if key != self._av_key:
+            first, self._av_key = self._av_key is None, key
+            nv = self.av_offsets.get(key, v if first else 0)
+            if self.av_offsets.get(key) != nv:
+                self.av_offsets[key] = nv
+                self.levels_dirty_t = time.monotonic()
+            if nv != v:
+                self.cfg.set("av_offset_ms", nv)
+            return
+        if self.av_offsets.get(key) != v:
+            self.av_offsets[key] = v
+            self.levels_dirty_t = time.monotonic()
 
     def _levels_save(self):
         self.levels_dirty_t = None
@@ -1355,7 +1403,7 @@ class Show:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"master": round(self.master, 3), "glevel": {k: round(v, 3) for k, v in self.glevel.items()},
                            "blitz_hz": self.blitz_hz, "beam": self.beam,
-                           "beam_man": self.beam_man}, f, indent=1)
+                           "beam_man": self.beam_man, "av_offsets": self.av_offsets}, f, indent=1)
             os.replace(tmp, self.levels_path)
         except OSError:
             pass
@@ -2341,6 +2389,11 @@ class Show:
                 self.override = "blackout" if d["blackout"] else None
             if "allbright" in d:
                 self.override = "allbright" if d["allbright"] else None
+            if "sync_test" in d:                               # Ton und Licht abgleichen: Testpuls an/aus (geht nach 10 min aus)
+                self.sync_test = bool(d["sync_test"])
+                self.sync_until = -1.0 if self.sync_test else 0.0   # Ende setzt das naechste Bild (Zeit der Show)
+                self.note = ("Testpuls an: alles dunkel, ein kurzer weisser Blitz auf jedem Schlag. Testbeat abspielen und den "
+                             "Ton-Licht-Versatz einstellen." if self.sync_test else "Testpuls aus")
             if "rec" in d or d.get("rec_del"):                 # Debug-Aufnahme des Eingangs (12.11.2026)
                 rec = getattr(self, "recorder", None)
                 if rec is None:
@@ -3194,7 +3247,7 @@ class Show:
         presets = [[0, "automatisch (nach Tempo)"]] + [[int(k), f"{k}: {v}"] for k, v in sorted(names.items(), key=lambda kv: int(kv[0]))]
         return {"rev": self.scene_rev, "scenes": [scene_to_dict(s) for s in self.scene_defs],
                 "options": {"stages": AUTO_STAGES, "mixes": MIX_LABELS, "speeds": SPEEDS, "colors": COLOR_LABELS, "moves": MOVE_LABELS,
-                            "devices": self.scene_devices(), "laser_scene": self.cfg["laser_scene"] > 0.5,
+                            "devices": self.scene_devices(),
                             "kinds": self._scene_kinds(), "presets": presets}}
 
     # ---- Szenen je Geraet (29.11.2026, Wunsch von Markus fuer den King Kong eines Freundes) ----------------------------------
@@ -3219,8 +3272,11 @@ class Show:
         for p, ch in sorted(fx.map.items(), key=lambda kv: kv[1]):
             if p in fx.locked_params or p in fx.laser_params or p in SCENE_FX_SKIP:
                 continue
+            lo, hi = fx.limits.get(p) or (0, 255)
+            if p == "mode" and fx.allowed_modes:
+                hi = MODE_SCENE_MAX                               # Geraete-Programme erlaubt, Reset nie
             out.append({"p": p, "ch": ch, "desc": str(desc.get(p) or ""), "strobe": self._strobe_param(fx, p),
-                        "move": self._move_param(p)})
+                        "move": self._move_param(p), "lo": int(lo), "hi": int(hi)})
         return out
 
     def _scene_laser_ok_fx(self, fx):
@@ -3285,34 +3341,26 @@ class Show:
                     continue                                      # Dimmer: macht der Regler Helligkeit (auch alte Szenen)
                 if self._strobe_param(fx, p) and not self.strobe:
                     continue                                      # ohne Erlaubnis bleibt Strobe aus (Regel 4)
+                if p == "mode" and fx.allowed_modes and v > (fx.limits.get("mode") or (0, 255))[1]:
+                    fx.mode_scene = True                          # Geraete-Programm (vom Nutzer freigegeben, 29.11.2026)
+                    fx.values["mode"] = min(int(v), MODE_SCENE_MAX)
+                    continue
                 fx.set(p, v * self.master if p in fx.light_params or p == "dimmer" else v)
 
     def _scene_laser(self, now):
-        """Laser in eigenen Szenen (vom Nutzer freigegebene Ausnahme zu Regel 2, 29.11.2026): Einstellung laser_scene, nur Geraete mit
-        dem Haken laser_auto, nur die in der Szene gesetzten Laser mit ihrer Staerke, im Takt gepulst und nur am Anfang eines
-        Pulses an (ohne Strobe-Erlaubnis Abstand mindestens 0,5 s). Der Aufrufer prueft BLACKOUT, Freeze, Stille, Sprache, Ziel,
+        """Laser in eigenen Szenen (Regel 2 vereinfacht 29.11.2026, Wunsch von Markus): Geraete mit dem Haken "Laser freigegeben"
+        leuchten mit der in der Szene gesetzten Staerke, solange die Szene wirkt. Der Aufrufer prueft BLACKOUT, Freeze, Ziel und
         Showmanager; die Freigabe gilt nur fuer dieses Bild, eine andere Szene hat keine Laser = sofort aus."""
         sc = self.sc
         on = getattr(self.scenes, "on_fx", set())
         want = [(self.rig.by_name.get(n), e["laser"]) for n, e in sc.fx.items() if e.get("laser") and n in on]
         want = [(fx, lv) for fx, lv in want if fx is not None and self._scene_laser_ok_fx(fx) and fx in self.lasers]
-        prev_on, prev_gate = self._ls_on, self._ls_gate
-        raw = self._laser_gate(now, "mid")
-        self._ls_on, self._ls_gate = False, raw
-        if not want:
-            return
-        gate = raw and (prev_on or not prev_gate)
-        if gate and not prev_on:
-            if not self.strobe and now - self._ls_t < 0.5:
-                gate = False
-            else:
-                self._ls_t = now
-        self._ls_on = gate
         for fx, lv in want:
             fx.laser_unlock = True
             for p in fx.laser_params:
-                fx.values[p] = int(round(255 * lv.get(p, 0) / 100.0)) if gate else 0
-        self.laser_on = True
+                fx.values[p] = int(round(255 * lv.get(p, 0) / 100.0))
+        if want:
+            self.laser_on = True
 
     def _scene_kinds(self):
         """Gruppen fuer den Szenen-Editor: nur die, die es in dieser Anlage gibt, mit den Namen ihrer Geraete."""
@@ -3531,6 +3579,8 @@ class Show:
                 "beat_ago": None if self.beat_t is None else round(max(0.0, time.time() - self.beat_t), 3),
                 "beat_bpm": round(self._bpm_show(), 2),
                 "beat_clear": round(float(getattr(self.src, "beat_clarity", -1.0)), 2), "bpm_unsure": self.bpm_unsure,
+                "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "av_offset_ms": round(self.cfg["av_offset_ms"]),
+                "av_input": self._av_key or "", "av_offsets": self.av_offsets,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
                 "fog_wait": 0 if self._fog_clock() < self.fog_end else max(0, round(self.fog_end + self._fog_cool() - self._fog_clock())),
@@ -3684,10 +3734,11 @@ class Show:
             ip = fe.cmd_artnet_target(self.rig, d["artnet_target"])
             self._fx_check()
             self.note = f"Art-Net-Gateway {ip} gespeichert." + (" Es gilt nach dem Neustart." if self.fx_pending else "")
-        if "laser_auto_fx" in d:                           # Haken "Laser darf in AUTO" (Ausnahme, 28.11.2026)
+        if "laser_auto_fx" in d:                           # Haken "Laser freigegeben" je Geraet (Regel 2, 29.11.2026)
             x = d["laser_auto_fx"]
             on = fe.cmd_laser_auto(self.rig, x.get("name"), bool(x.get("on")))
-            self.note = ("Laser darf in AUTO: an (wirkt nur mit der Einstellung 'Laser in AUTO')." if on else "Laser darf in AUTO: aus.")
+            self.note = ("Laser freigegeben: an (Szenen; AUTO mit 'Laser in AUTO', Shows mit 'Laser in Shows'). Nicht in Augenhoehe richten."
+                         if on else "Laser freigegeben: aus.")
         if "dmx_port" in d:                                # Anschluss des USB-DMX-Adapters, wirkt sofort
             port = fe.cmd_dmx_port(self.rig, d["dmx_port"])
             r = self._dmx_router()
@@ -4511,6 +4562,32 @@ class Show:
         for fx in self.rgb_amb:
             fx.set_color(0, 0, 0)
 
+    SYNC_FLASH_S = 0.075                                       # Testpuls: so lange leuchtet der Blitz (3 Licht-Bilder)
+    SYNC_MAX_S = 600.0                                         # Testpuls geht nach 10 min von selbst aus
+
+    def _render_sync_test(self, now):
+        """Ton und Licht abgleichen (29.11.2026): alle Lichter ausser Ambiente dunkel, auf jedem Schlag (mit Ton-Licht-Versatz)
+        kurz weiss. So hoert und sieht man, ob Kick und Blitz zusammenfallen. Ohne Strobe-Erlaubnis hoechstens 2 pro Sekunde."""
+        if self.sync_until < 0:
+            self.sync_until = now + self.SYNC_MAX_S
+        if now >= self.sync_until:
+            self.sync_test = False
+        self._render_blackout()
+        if now - self.sync_t >= self.SYNC_FLASH_S:
+            return
+        self._full = True
+        try:
+            for fx, zi in self.bars + self.wash + self.nano:
+                self.paint(fx, zi, 1, 1, 1, w=1.0)
+            for fx in self.fxs:
+                for zi in range(len(fx.zones())):
+                    self.paint(fx, zi, 1, 1, 1, w=1.0)
+            for fx in self.spot:
+                fx.set("dimmer", 255)
+                fx.set("shutter", 255)
+        finally:
+            self._full = False
+
     def _render_allbright(self):
         """Sonnenbrille: alles in Weiss, 100 % Helligkeit, egal wie der General Dimmer steht."""
         self._full = True
@@ -4785,6 +4862,12 @@ def main():
     ap.add_argument("--mood-log", help="Stimmungs-Merkmale jede Sekunde in eine CSV-Datei schreiben")
     ap.add_argument("--debug", action="store_true")
     a = ap.parse_args()
+    if a.web:                                            # nur ein Light-Butler je Rechner (29.11.2026): ein zweiter Start endet,
+        import webpanel as _wp                           # bevor er Licht sendet (sonst stritten zwei um den DMX-Adapter)
+        if not _wp.wait_port_free(a.web):
+            print(f"Light-Butler laeuft auf diesem Rechner schon (Port {a.web} belegt). Dieser zweite Start endet, ohne Licht "
+                  f"zu senden. Panel: http://localhost:{a.web}/", flush=True)
+            sys.exit(0)
 
     rig = Rig(a.config)
     if a.target:

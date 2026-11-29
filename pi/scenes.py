@@ -170,7 +170,7 @@ def scene_to_dict(s):
 #   level  Helligkeit 0,05..1 (mal der Szene)
 #   move, mspeed  eigene Bewegung (Geraete mit eigenen Mustern: King Kong Arme und Karussell)
 #   ch     feste Kanalwerte 0..255 {Kanal: Wert}; Show._scene_fx_clean prueft gegen das Geraet (Sperren, Strobe, Nebel)
-#   laser  {Laser-Kanal: 0..100 %}, nur mit Einstellung laser_scene und Haken "Laser darf in AUTO" (Show._scene_laser)
+#   laser  {Laser-Kanal: 0..100 %}, nur bei Geraeten mit dem Haken "Laser freigegeben" (Show._scene_laser)
 FX_KEYS = ("color", "level", "move", "mspeed", "ch", "laser")
 
 

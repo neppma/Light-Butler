@@ -134,4 +134,32 @@ class LoopbackIn:
 
     def status(self):
         alive = self.t is not None and time.time() - self.t < 2.0
-        return {"speaker": self.speaker, "alive": alive, "blocks": self.blocks, "error": self.error}
+        return {"speaker": self.speaker, "alive": alive, "blocks": self.blocks, "error": self.error, "rebuilds": self.rebuilds}
+
+    rebuilds = 0                                 # so oft hat der Analyzer den Eingang ganz neu aufgebaut (Watchdog)
+
+
+class Watchdog:
+    """Baut "Wiedergabe dieses PCs" ganz neu auf (wie Umschalten im Panel), wenn er nach dem Start nicht in Gang kommt
+    (29.11.2026, Surface eines Freundes: nach dem Start stand eine Fehlermeldung da, erst Umstellen auf einen anderen Eingang und
+    zurueck half; ein haengender Oeffnungsversuch wirft keinen Fehler, den die Wiederholung in LoopbackIn sehen koennte).
+    Grund zum Neubau: ein Fehler, oder FIRST_S nach dem Start noch kein Wiedergabegeraet geoeffnet. Stille allein (Geraet offen,
+    nichts spielt) ist kein Grund. Abstand verdoppelt sich bis MAX_S."""
+    FIRST_S = 6.0
+    MAX_S = 60.0
+
+    def __init__(self, now=time.time):
+        self.now = now
+        self.t0 = now()
+        self.wait = self.FIRST_S
+
+    def due(self, st):
+        if st is None or st.get("alive") or (st.get("speaker") and not st.get("error")):
+            if st is not None and st.get("alive"):
+                self.wait = self.FIRST_S              # laeuft: beim naechsten Problem wieder schnell
+            return False
+        if self.now() - self.t0 < self.wait:
+            return False
+        self.t0 = self.now()
+        self.wait = min(self.MAX_S, self.wait * 2)
+        return True

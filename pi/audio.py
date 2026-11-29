@@ -277,6 +277,7 @@ class Analyzer:
         self._net = None                                 # Eingang "Mac (Netzwerk)" (audio_net.py), sonst None
         self._bt = None                                  # Eingang "Bluetooth" (bt_audio.py, 24.11.2026), sonst None
         self._loop_in = None                             # Eingang "Wiedergabe dieses PCs" (loopback_win.py, Windows), sonst None
+        self._loop_dog = None                            # Watchdog dazu: baut den Eingang neu auf, wenn er nicht in Gang kommt
         self._bt_fwd = None                              # nur Weiterleitung, wenn der Eingang nicht Bluetooth ist
         self._pt = None                                  # bt_audio.PassThrough (Weiterleitung an eine Ausgabe)
         self._net_fwd = None                             # dasselbe fuer den Ton vom Musik-Rechner (LAN)
@@ -409,6 +410,8 @@ class Analyzer:
 
     def _loop(self):
         while self._run:
+            if self._loop_in is not None and self._loop_dog is not None and self._loop_dog.due(self._loop_in.status()):
+                self._loop_rebuild()                        # Windows: Wiedergabe dieses PCs kommt nicht in Gang (Watchdog)
             try:
                 block = self._q.get(timeout=0.5)
             except queue.Empty:
@@ -724,6 +727,20 @@ class Analyzer:
             self.error = f"Wechsel fehlgeschlagen: {str(e)[:100]}"
             raise ValueError(self.error) from None
 
+    def _loop_rebuild(self):
+        """Wiedergabe dieses PCs ganz neu: altes Objekt anhalten (ein haengender Faden bleibt liegen, er ist ein Daemon), neues
+        starten. Wie Umschalten im Panel, nur ohne den Umweg ueber einen anderen Eingang."""
+        from loopback_win import LoopbackIn
+        old = self._loop_in
+        n = (old.rebuilds + 1) if old is not None else 1
+        if old is not None:
+            old._run = False                                 # nicht joinen: haengt er, wuerde das die Analyse anhalten
+        new = LoopbackIn(lambda b: self._callback(b, len(b), None, None), self.rate, self.hop, mod=self.loop_mod)
+        new.rebuilds = n
+        self._loop_in = new
+        new.start()
+        print(f"Audio: Wiedergabe dieses PCs neu aufgebaut ({n}. Mal)", flush=True)
+
     def _close_stream(self):
         self._run = False
         if self._net is not None:
@@ -735,6 +752,7 @@ class Analyzer:
         if self._loop_in is not None:
             self._loop_in.stop()
             self._loop_in = None
+        self._loop_dog = None
         if self._stream:
             try:
                 self._stream.stop()
@@ -792,8 +810,10 @@ class Analyzer:
             self._thread.start()
             return
         if self.device == LOOP_NAME:                        # Windows: was dieser PC abspielt (WASAPI-Loopback, loopback_win.py)
+            from loopback_win import Watchdog
             self._loop_in = LoopbackIn(lambda b: self._callback(b, len(b), None, None), self.rate, self.hop, mod=self.loop_mod)
             self._loop_in.start()
+            self._loop_dog = Watchdog()
             self.dev_name, self.dev_channels = LOOP_NAME, 2
             print(f"Audio: {LOOP_NAME} | {self.rate} Hz | Block {self.hop}")
             self._run = True

@@ -113,7 +113,7 @@ details.sg{background:#181a22;border-radius:10px;margin:6px 0;overflow:hidden}de
 #beam button{background:linear-gradient(90deg,#1c7a3a,#2b8a4a);color:#fff;font-weight:700}#beam button.on{box-shadow:inset 0 0 0 3px #e8710a,0 0 12px #e8710a}
 #beam.bauto .bcell{opacity:.55}
 #beam button.on{box-shadow:inset 0 0 0 3px #e8710a,0 0 12px #e8710a}   /* Auto gewaehlt: orange wie AUTO oben */
-#b_auto,#beam button{background:linear-gradient(90deg,#1c7a3a,#2b8a4a)!important;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}   /* alle Auto-Knoepfe gleich; gewaehlt = oranger Rahmen */
+#beam button{background:linear-gradient(90deg,#1c7a3a,#2b8a4a)!important;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}   /* alle Auto-Knoepfe gleich; gewaehlt = oranger Rahmen (AUTO selbst: Ampel, siehe #b_auto) */
 /* Licht-Mix: gedaempfte Hintergruende mit schlichtem Zeichen; Bewegung nur, solange der Knopf aktiv ist */
 .fine{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 12px;margin:8px 2px 4px;transition:opacity .3s}
 .fine.off{opacity:.45}.fine label{display:flex;justify-content:space-between;font-size:13px;color:#bbc}.fine label b{color:#eee;font-variant-numeric:tabular-nums}
@@ -252,7 +252,7 @@ a.sedit{text-decoration:none;display:inline-flex;align-items:center}
 #pwdev{display:flex;flex-direction:column;gap:6px}#pwdev .pwl{font-size:13px;color:#aab;margin-top:14px}#pwdev button{min-height:44px;padding:8px}
 .pwb{display:flex;gap:8px;margin-top:16px}.pwb button{flex:1;min-height:48px;padding:8px}.pwb .pwgo{background:#8a2a2a;color:#fff}
 #hdr{margin-bottom:8px;position:relative}
-#b_auto.on{background:#e8710a!important}html.pilot .lk>*,html.pilot .lk .grid{pointer-events:none}html.pilot .lk button:not(.on):not(.sauto):not(.cur),html.pilot .lk input,html.pilot .lk select{opacity:.45}
+#b_auto{background:#2a2d38;color:#9aa0b0;font-weight:600;box-shadow:inset 0 0 0 1px #444a5a;line-height:1.15}#b_auto.on{background:#1f9d48!important;color:#fff;box-shadow:inset 0 0 0 2px #6fe39a}#b_auto.on.smshow{background:#1f5fae!important;box-shadow:inset 0 0 0 2px #8cc0ff}#b_auto small{display:block;font-size:11px;font-weight:400;opacity:.9;margin-top:2px}html.pilot .lk>*,html.pilot .lk .grid{pointer-events:none}html.pilot .lk button:not(.on):not(.sauto):not(.cur),html.pilot .lk input,html.pilot .lk select{opacity:.45}
 .pbox{background:#1b1d2a;border-radius:12px;padding:12px;margin:8px 0}.pbox>h2:first-child,#pages>:first-child,#pages>:first-child>h2:first-child{margin-top:0}.pbox>:last-child{margin-bottom:0}
 #stbox{padding:8px 12px;margin:8px 0 0}
 @media(max-width:480px){body:not([class]){padding:10px 4px}.pbox{padding:10px 6px}#stbox{padding:6px}#row1{padding:0 6px}#spst{gap:0 8px}#speed{grid-template-columns:repeat(2,minmax(0,1fr))}#style{grid-template-columns:repeat(3,minmax(0,1fr))}#spst button{min-height:38px;font-size:11.5px}}
@@ -474,7 +474,7 @@ body.vfx>*:not(#fxsec):not(#toast):not(script){display:none!important}
 <div id="nanorow" style="display:none"><div style="font-size:13px;color:#aab;margin:10px 0 4px"><span data-tx="sys_nano">Ausgabe an die Nanoleaf-Panels</span> <small style="color:#889" data-tx="sys_nano_hint">(aus = Panels gehen zurück auf ihren Effekt und sind frei für die Nanoleaf-App)</small></div><div class="seg"><button id="nano_off" data-tx="off" onclick="c({set:{nano_out:0,nano_have:1}})">Aus</button><button id="nano_on" data-tx="on" onclick="c({set:{nano_out:1,nano_have:1}})">An</button><button id="nano_none" data-tx="not_have" title="Diese Anlage hat das nicht: keine Warnung, keine Prüfung, ob es erreichbar ist" onclick="c({set:{nano_out:0,nano_have:0}})">Nicht vorhanden</button></div></div>
 <div style="font-size:13px;color:#aab;margin:10px 0 4px"><span data-tx="sys_link">Ableton Link</span> <small style="color:#889" data-tx="sys_link_hint">(Tempo per LAN und WLAN an Link-Geräte, bei Stille 20 BPM)</small> <span id="linkst" style="color:#9fd0ff"></span></div><div class="seg"><button id="link_off" data-tx="off" onclick="c({set:{link_on:0}})">Aus</button><button id="link_on" data-tx="on" onclick="c({set:{link_on:1}})">An</button></div></div><div id="reach"></div><div id="net"></div></div></details>
 <div class="catset"></div><div class="secgrp" data-tx="nav_devices">Geräte</div><a id="fxlink" class="seclink" href="/fixtures"><span data-tx="h_fixtures">Fixtures</span> →</a><a class="seclink" href="/raum"><span data-tx="h_room">Raumplan</span> →</a><a class="seclink" href="/matrix"><span data-tx="h_matrix">Pixel-Matrix</span> →</a><div class="secgrp" data-tx="nav_tech">Technik</div><a class="seclink" href="/dmx"><span data-tx="sys_dmxmon">DMX-Monitor</span> →</a><a class="seclink" href="/dmx-debug"><span data-tx="h_dmxdebug">DMX-Debugger</span> →</a></div>
-<div class="setcat" data-cat="ton"><a class="catback" href="/settings" onclick="setBack();return false">← <span data-tx="set_overview">Übersicht</span></a><h2 class="cath" data-tx="cat_ton"></h2><details id="audiobox" class="sg"><summary data-tx="m_audio">Audio-Eingang</summary><div id="audiobody" style="padding:6px 12px 12px">Lade ...</div></details>
+<div class="setcat" data-cat="ton"><a class="catback" href="/settings" onclick="setBack();return false">← <span data-tx="set_overview">Übersicht</span></a><h2 class="cath" data-tx="cat_ton"></h2><details id="audiobox" class="sg"><summary data-tx="m_audio">Audio-Eingang</summary><div id="audiobody" style="padding:6px 12px 12px">Lade ...</div></details><details id="syncbox" class="sg"><summary>Ton und Licht abgleichen</summary><div style="padding:6px 12px 12px;font-size:14px;line-height:1.45"><p style="margin:4px 0 8px;color:#aab">Damit das Licht genau auf dem Schlag kommt: 1. Testbeat über die Anlage abspielen (am besten auf demselben Weg wie sonst die Musik). 2. Testpuls einschalten: alle Lichter dunkel, ein kurzer weißer Blitz auf jedem Schlag. 3. Mit dem Regler verschieben, bis Kick und Blitz für dein Ohr zusammenfallen. Kommt der Blitz nach dem Kick: weiter nach minus. Kommt er davor: nach plus.</p><audio id="tbaudio" controls preload="none" src="/eichen/testbeat.mp3" style="width:100%;max-width:420px"></audio><div style="margin:2px 0 10px"><a href="/eichen/testbeat.mp3" download="Light-Butler-Testbeat-100BPM.mp3" style="color:#9fd0ff">Testbeat herunterladen</a> <small style="color:#889">(zum Abspielen am Musik-Rechner, in Mixxx oder am Handy an der Anlage; 100 BPM, 4 Minuten)</small></div><div class="seg" style="margin-bottom:10px"><button id="sync_off" onclick="c({sync_test:false})">Testpuls aus</button><button id="sync_on" onclick="c({sync_test:true})">Testpuls an</button></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Ton-Licht-Versatz</span><button style="min-width:44px" onclick="avStep(-10)">−10</button><b id="avval" style="min-width:76px;text-align:center;font-variant-numeric:tabular-nums">0 ms</b><button style="min-width:44px" onclick="avStep(10)">+10</button></div><input id="avrange" type="range" min="-300" max="300" step="10" value="0" style="width:100%;max-width:420px" oninput="avShow(+this.value)" onchange="avSet(+this.value)"><div id="avst" style="font-size:13px;color:#889;margin-top:4px"></div></div></details>
 <details id="musbox" class="sg"><summary data-tx="m_music">Musikordner und NAS</summary><div style="padding:6px 12px 12px"><div id="mrootrow" style="margin-bottom:12px"><div style="font-size:13px;color:#aab;margin-bottom:4px"><span data-tx="sys_music">Musikordner am Musik-Rechner (zum Beispiel USB-Stick)</span> <small style="color:#889" data-tx="sys_music_hint">(für Vorhören und „+ Show“ in der Musik-Datenbank; die Mixxx-Brücke holt ihn sich alle 30 s)</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="mroot" placeholder="Pfad zum Musikordner, z. B. /Volumes/Stick/musik" style="flex:1 1 220px;min-width:160px;background:#10121a;border:1px solid #2c2f42;border-radius:6px;padding:6px 8px;color:#e8eaf2;font:inherit;font-size:14px"><button id="mrootsave" data-tx="save" onclick="saveMusicRoot()">Speichern</button><button id="meject" data-tx="sys_eject" onclick="ejectStick()" title="Den Musik-Stick am Musik-Rechner auswerfen: der Light-Butler hält seine Arbeit am Stick an, dann wirft der Musik-Rechner ihn aus. Wieder angesteckt, geht alles von selbst weiter.">⏏ Stick auswerfen</button></div><div id="mrootst" style="font-size:12px;color:#889;margin-top:4px"></div><div id="mejectst" style="font-size:12px;color:#ffd38a;margin-top:4px"></div></div><div id="mexclrow" style="margin-bottom:12px"><div style="font-size:13px;color:#aab;margin-bottom:4px"><span data-tx="sys_excl">Ausgeschlossene Ordner</span> <small style="color:#889" data-tx="sys_excl_hint">(je Zeile ein Ordner im Musikordner, etwa APRES SKI: der Light-Butler liest ihn nicht ein und ändert nichts darin; Mixxx sieht ihn trotzdem)</small></div><textarea id="mexcl" rows="4" placeholder="APRES SKI" spellcheck="false" style="width:100%;box-sizing:border-box;background:#10121a;border:1px solid #2c2f42;border-radius:6px;padding:6px 8px;color:#e8eaf2;font:inherit;font-size:14px"></textarea><div style="margin-top:4px"><button id="mexclsave" data-tx="save" onclick="saveMusicExcl()">Speichern</button></div><div id="mexclst" style="font-size:12px;color:#889;margin-top:4px"></div></div><div id="mnasrow" style="margin-bottom:12px"><div style="font-size:13px;color:#aab;margin-bottom:4px"><span data-tx="sys_nas">NAS (für „Spiegeln“)</span> <small style="color:#889">(Name oder IP, MAC-Adresse für „NAS wecken“, Uhrzeit, zu der sie abschaltet; leer = schaltet nicht ab)</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="nashost" placeholder="Name oder IP" style="flex:1 1 160px;min-width:120px;background:#10121a;border:1px solid #2c2f42;border-radius:6px;padding:6px 8px;color:#e8eaf2;font:inherit;font-size:14px"><input id="nasmac" placeholder="MAC aa:bb:cc:dd:ee:ff" style="flex:1 1 160px;min-width:120px;background:#10121a;border:1px solid #2c2f42;border-radius:6px;padding:6px 8px;color:#e8eaf2;font:inherit;font-size:14px"><input id="nasoff" type="time" style="background:#10121a;border:1px solid #2c2f42;border-radius:6px;padding:6px 8px;color:#e8eaf2;font:inherit;font-size:14px"><button id="nassave" data-tx="save" onclick="saveNas()">Speichern</button></div><div id="nasst" style="font-size:12px;color:#889;margin-top:4px"></div></div></div></details><div class="catset"></div></div>
 <div class="setcat" data-cat="licht"><a class="catback" href="/settings" onclick="setBack();return false">← <span data-tx="set_overview">Übersicht</span></a><h2 class="cath" data-tx="cat_licht"></h2><div class="catset"></div><a class="seclink" href="/eichen"><span data-tx="h_eichen">Eichstück: Erkennung prüfen</span> →</a></div>
 <div class="setcat" data-cat="sicher"><a class="catback" href="/settings" onclick="setBack();return false">← <span data-tx="set_overview">Übersicht</span></a><h2 class="cath" data-tx="cat_sicher"></h2><div id="strobeslot"></div><div class="catset"></div></div>
@@ -867,9 +867,9 @@ function renderGenres(D){const box=document.getElementById('gsed');if(!box||box.
   c({genre_style:{genre:r.genre,style:sel.value}}).then(loadGenres)})}
 // Einstellungsseite in Bereichen (27.11.2026): Gruppe aus settings.py -> Bereich, einzelne Schluessel koennen abweichen, sonst 'licht'
 const SETCAT_G={'Ausgabe':'dev','Pixel-Matrix':'dev','Eingang und Stille':'ton','Titelerkennung':'ton','Mixxx-Vorhersage':'ton','Laser':'sicher','Nebel':'sicher','Haus':'haus','Panel':'bed'};
-const SET_CONFIRM={laser_auto:'laser_auto_q',laser_scene:'laser_auto_q',laser_auto_macro:'laser_macro_q'};   // Rueckfrage beim Einschalten (Sicherheit)
+const SET_CONFIRM={};   // Rueckfragen beim Einschalten (Laser: nur noch beim Haken am Geraet, Regel 2 vereinfacht 29.11.2026)
 const SETCAT_T={'Ausgabe|ton':'set_g_show','Ausgabe|sicher':'set_g_safe'};   // eigener Titel fuer abgespaltene Teile einer Gruppe
-const SETCAT_K={sm_laser:'sicher',sm_fog:'sicher',light_delay_ms:'sicher',sm_stems_max_min:'ton',sm_mixxx_auto:'ton'};
+const SETCAT_K={sm_laser:'sicher',sm_fog:'sicher',light_delay_ms:'sicher',av_offset_ms:'ton',sm_stems_max_min:'ton',sm_mixxx_auto:'ton'};
 const CATS=[['dev','💡'],['ton','🎵'],['licht','✨'],['sicher','🛡️'],['haus','🏠'],['bed','🎛️'],['sys','🖥️']];
 function catOf(g,k){return SETCAT_K[k]||SETCAT_G[g]||'licht'}
 let SETREACH=null,SETCATSIG='',SETMODONLY=false;
@@ -1479,7 +1479,7 @@ async function loadScenes(){
  try{const r=await fetch('/api/scenes');const D=await r.json();SC=D.scenes;SCO=D.options;SCREV=D.rev;
  if(SEL&&!SC.find(s=>s.name===SEL))SEL=null;renderScenes()}catch(e){}}
 const AUTO_SHORT={'0':'C','1':'G','2':'P','3':'V',drop:'D',never:'nie'};
-const SCHELP='<details class="schelp"><summary>ⓘ So funktioniert eine Szene</summary><p><b>Grundsätzlich:</b> Eine Szene ist ein festes Lichtbild. Antippen = Szene an, nochmal antippen = zurück zu AUTO. Solange der Autopilot (AUTO) an ist, sind die Szenen gesperrt: zuerst AUTO ausschalten.</p><p><b>Bearbeiten:</b> Oben „Bearbeiten“ drücken, dann eine Szene antippen. „+“ legt eine neue an, „Kopie“ verdoppelt die gewählte. „Speichern“ merkt die Einstellungen, „Testen“ speichert und schaltet die Szene gleich ein, damit man sie sieht. „nach vorn / nach hinten“ verschiebt sie in der Liste.</p><p><b>Licht-Mix und Tempo:</b> Das Muster, wie die Lichter an- und ausgehen (Statisch, Pulsieren, Scanner, Karussell …), und wie schnell.</p><p><b>Farbe:</b> Eine feste Farbe für die ganze Szene, oder „Wie im Panel“: dann gilt die Farbe, die oben im Bereich Farbe gewählt ist (sonst nach Stimmung der Musik).</p><p><b>Bewegung:</b> Für bewegte Arme und Moving Heads, mit eigenem Tempo. „Stop (Mitte)“ = stehen still. Eine Szene mit Bewegung gibt ein aktives Ziel (Tisch, Bank …) frei.</p><p><b>Welche Lichter:</b> Haken bei den Gruppen oder einzelnen Geräten, die mitmachen; nichts angehakt = alle. Mit ⚙ stellst du ein Gerät einzeln ein: eigene Farbe, Helligkeit, Bewegung, feste Kanalwerte (Strobe-Kanäle wirken nur mit Strobe-Erlaubnis) und Laser (nur mit der Einstellung „Laser in eigenen Szenen“ und beim Gerät dem Haken „Laser darf in AUTO“).</p><p><b>Nur ein bis drei Geräte:</b> Machen höchstens drei Geräte mit, wandert der Licht-Mix über die Teile des Geräts (beim Spider zum Beispiel Center-Beam, LED-Ringe, Farbe und Bodenpunkte), damit sich auch ein einzelnes Gerät bewegt.</p><p><b>Szenen-Automatik:</b> Ist unter Einstellungen die Szenen-Automatik an, wählt die Show in AUTO ab und zu selbst kurz eine Szene. Mit den Haken bestimmst du, bei welcher Stufe diese Szene kommt: Chillen, Groove, Party, Vollgas / Aufbau oder Drop. „Nie automatisch“ = nur von Hand. Ohne Haken zählt die Stelle in der Liste: vorne ruhige Musik, hinten wilde. Beim Bearbeiten zeigt jede Szene ihre Kürzel (C G P V D). Laser- und Ziel-Szenen kommen nie automatisch, Strobe-Szenen nur mit Strobe-Erlaubnis.</p></details>';   // Kurzanleitung im Szenen-Editor (29.11.2026)
+const SCHELP='<details class="schelp"><summary>ⓘ So funktioniert eine Szene</summary><p><b>Grundsätzlich:</b> Eine Szene ist ein festes Lichtbild. Antippen = Szene an, nochmal antippen = zurück zu AUTO. Solange der Autopilot (AUTO) an ist, sind die Szenen gesperrt: zuerst AUTO ausschalten.</p><p><b>Bearbeiten:</b> Oben „Bearbeiten“ drücken, dann eine Szene antippen. „+“ legt eine neue an, „Kopie“ verdoppelt die gewählte. „Speichern“ merkt die Einstellungen, „Testen“ speichert und schaltet die Szene gleich ein, damit man sie sieht. „nach vorn / nach hinten“ verschiebt sie in der Liste.</p><p><b>Licht-Mix und Tempo:</b> Das Muster, wie die Lichter an- und ausgehen (Statisch, Pulsieren, Scanner, Karussell …), und wie schnell.</p><p><b>Farbe:</b> Eine feste Farbe für die ganze Szene, oder „Wie im Panel“: dann gilt die Farbe, die oben im Bereich Farbe gewählt ist (sonst nach Stimmung der Musik).</p><p><b>Bewegung:</b> Für bewegte Arme und Moving Heads, mit eigenem Tempo. „Stop (Mitte)“ = stehen still. Eine Szene mit Bewegung gibt ein aktives Ziel (Tisch, Bank …) frei.</p><p><b>Welche Lichter:</b> Haken bei den Gruppen oder einzelnen Geräten, die mitmachen; nichts angehakt = alle. Mit ⚙ stellst du ein Gerät einzeln ein: eigene Farbe, Helligkeit, Bewegung, feste Kanalwerte (Strobe-Kanäle wirken nur mit Strobe-Erlaubnis) und Laser (nur bei Geräten mit dem Haken „Laser freigegeben“ in den Fixtures).</p><p><b>Nur ein bis drei Geräte:</b> Machen höchstens drei Geräte mit, wandert der Licht-Mix über die Teile des Geräts (beim Spider zum Beispiel Center-Beam, LED-Ringe, Farbe und Bodenpunkte), damit sich auch ein einzelnes Gerät bewegt.</p><p><b>Szenen-Automatik:</b> Ist unter Einstellungen die Szenen-Automatik an, wählt die Show in AUTO ab und zu selbst kurz eine Szene. Mit den Haken bestimmst du, bei welcher Stufe diese Szene kommt: Chillen, Groove, Party, Vollgas / Aufbau oder Drop. „Nie automatisch“ = nur von Hand. Ohne Haken zählt die Stelle in der Liste: vorne ruhige Musik, hinten wilde. Beim Bearbeiten zeigt jede Szene ihre Kürzel (C G P V D). Laser- und Ziel-Szenen kommen nie automatisch, Strobe-Szenen nur mit Strobe-Erlaubnis.</p></details>';   // Kurzanleitung im Szenen-Editor (29.11.2026)
 let SCKEEP=true;   // nach Speichern zu, sonst (Testen, neu geladen) bleiben offene Geraete und die Anleitung offen (29.11.2026)
 function renderScenes(){
  const old=document.getElementById('sceditor');let keep=null;
@@ -1524,11 +1524,11 @@ function devEditor(s){const D=SCO.devices||[],F=s.fx||{},opt=(list,val,first)=>'
    const lv=Math.round((e.level||1)*100);h+='<label>Helligkeit <b class="f_lvv">'+lv+' %</b><input class="f_lv" type="range" min="5" max="100" step="5" value="'+lv+'"></label>';
    if(dv.moves)h+='<label>Bewegung<select class="f_mv">'+opt(SCO.moves,e.move||'','wie die Szene')+'</select></label><label>Bewegungstempo<select class="f_ms">'+opt(SCO.speeds,e.mspeed||'','wie die Szene')+'</select></label>';
    if(dv.chans.length){h+='<div class="klabel">Kanäle fest einstellen (Haken = fester Wert, sonst macht es die Szene)</div><div class="warn f_mvw" style="display:none">Fester Wert bei Arm-, Karussell- oder Schwenk-Kanal: diese Bewegung steht still, dort fährt er nur einmal auf den Wert. Für Bewegung den Haken weg und oben „Bewegung“ wählen.</div>';
-    dv.chans.forEach(ch=>{const has=(e.ch||{})[ch.p]!==undefined,v=has?e.ch[ch.p]:0;
-     h+='<div class="chr"><input type="checkbox" class="f_chk'+(ch.move?' f_mvc':'')+'" data-p="'+esc(ch.p)+'"'+(has?' checked':'')+'><input class="f_ch" data-p="'+esc(ch.p)+'" type="range" min="0" max="255" value="'+v+'"><b>'+v+'</b><small>'+ch.ch+' '+esc(ch.p)+(ch.desc?': '+esc(ch.desc):'')+(ch.strobe?' · nur mit Strobe-Erlaubnis':'')+(ch.move?' · fest = steht still':'')+'</small></div>'})}
-   if(dv.laser.length){h+='<div class="klabel">Laser (0 = aus)</div>'+(SCO.laser_scene?'':'<div class="warn">Wirkt erst mit Einstellungen → Sicherheit → Laser → „Laser in eigenen Szenen“.</div>');
+    dv.chans.forEach(ch=>{const lo=ch.lo||0,hi=ch.hi===undefined?255:ch.hi,has=(e.ch||{})[ch.p]!==undefined,v=Math.max(lo,Math.min(hi,has?e.ch[ch.p]:lo));
+     h+='<div class="chr"><input type="checkbox" class="f_chk'+(ch.move?' f_mvc':'')+'" data-p="'+esc(ch.p)+'"'+(has?' checked':'')+'><input class="f_ch" data-p="'+esc(ch.p)+'" type="range" min="'+lo+'" max="'+hi+'" value="'+v+'"><b>'+v+'</b><small>'+ch.ch+' '+esc(ch.p)+(ch.desc?': '+esc(ch.desc):'')+(ch.strobe?' · nur mit Strobe-Erlaubnis':'')+(ch.move?' · fest = steht still':'')+(lo>0||hi<255?' · erlaubt '+lo+'–'+hi:'')+'</small></div>'})}
+   if(dv.laser.length){h+='<div class="klabel">Laser (0 = aus)</div>'+'<div class="dim" style="font-size:12px;color:#ffb86b">Nicht in Augenhöhe richten.</div>';
     dv.laser.forEach(L2=>{const v=(e.laser||{})[L2.p]||0;h+='<div class="chr"><span>🔴</span><input class="f_la" data-p="'+esc(L2.p)+'" type="range" min="0" max="100" step="5" value="'+v+'"><b>'+v+' %</b><small>'+esc(L2.desc)+'</small></div>'})}
-   else if(dv.laser_hint)h+='<div class="warn">Laser: erst in den Fixtures bei diesem Gerät „Laser darf in AUTO“ anhaken.</div>';
+   else if(dv.laser_hint)h+='<div class="warn">Laser: erst in den Fixtures bei diesem Gerät „Laser freigegeben“ anhaken.</div>';
    h+='</div>'})});
  return h+'</div>'}
 function devWire(d){const sync=()=>d.querySelectorAll('.e_dg').forEach(g=>{const L=[...d.querySelectorAll('.e_dv[data-k="'+g.dataset.k+'"]')];g.checked=L.every(x=>x.checked);g.indeterminate=!g.checked&&L.some(x=>x.checked)});
@@ -1627,7 +1627,17 @@ function slotState(){
 function drawHlBtn(){const b=document.getElementById('hlbtn'),l=S.health_level,bad=l==='warn'||l==='crit',t=TXT['hl_'+l];if(!b)return;b.classList.toggle('warn',l==='warn');b.classList.toggle('crit',l==='crit');b.title=bad&&t?t[LANG==='de'?0:1].replace(/:$/,''):'Zustand / Health'}
 function sfT(k){const t=TXT[k];return t?(t[LANG==='en'?1:0]||t[0]):k}
 function drawSafety(){let o=document.getElementById('sfbox');if(!S.safety_open){if(o)o.remove();return}if(o)return;o=document.createElement('div');o.id='sfbox';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(5,6,10,.82);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';const li=['sf_strobe','sf_laser','sf_fog','sf_out','sf_rig'].map(k=>'<li style="margin:6px 0">'+esc(sfT(k))+'</li>').join('');o.innerHTML='<div style="max-width:560px;width:100%;background:#171923;border:1px solid #e8710a;border-radius:12px;padding:18px 20px;font-size:14px;line-height:1.45">'+'<h2 style="margin:0 0 8px;font-size:18px">'+esc(sfT('sf_title'))+'</h2><p style="margin:0 0 6px">'+esc(sfT('sf_intro'))+'</p><ul style="margin:6px 0 10px;padding-left:20px">'+li+'</ul>'+'<p style="margin:0 0 14px;color:#8a90a8">'+esc(sfT('sf_gpl'))+'</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+'<button id="sfok" style="min-height:40px;padding:0 22px;background:#e8710a;border:0;color:#fff;border-radius:8px;font-weight:600">'+esc(sfT('sf_ok'))+'</button>'+'<a href="/about" style="color:#4aa8ff">'+esc(sfT('sf_more'))+'</a></div></div>';document.body.appendChild(o);document.getElementById('sfok').onclick=()=>{c({safety_ok:1}).then(()=>{location.href='/settings#einrichten'});o.remove()}}
-function draw(){drawHlBtn();drawSafety();pwDraw();
+// Ton und Licht abgleichen (29.11.2026): Testpuls und Ton-Licht-Versatz
+let AVHOLD=0;
+function avShow(v){const e=document.getElementById('avval');if(e)e.textContent=(v>0?'+':'')+v+' ms';AVHOLD=Date.now()+1500}
+function avSet(v){v=Math.max(-300,Math.min(300,Math.round(v/10)*10));avShow(v);const r=document.getElementById('avrange');if(r)r.value=v;c({set:{av_offset_ms:v}})}
+function avStep(d){const r=document.getElementById('avrange');avSet((r?+r.value:0)+d)}
+function drawSync(){const b=document.getElementById('syncbox');if(!b)return;
+ document.getElementById('sync_on').classList.toggle('on',!!S.sync_test);document.getElementById('sync_off').classList.toggle('on',!S.sync_test);
+ const v=S.av_offset_ms||0,r=document.getElementById('avrange');if(r&&Date.now()>AVHOLD&&document.activeElement!==r){r.value=v;avShow(v);AVHOLD=0}
+ const st=document.getElementById('avst');const other=Object.entries(S.av_offsets||{}).filter(([k])=>k!==S.av_input).map(([k,x])=>k+' '+(x>0?'+':'')+x+' ms').join(', ');
+ if(st)st.textContent=(S.av_input?'Gilt für den Eingang „'+S.av_input+'“ (je Eingang gemerkt'+(other?'; '+other:'')+'). ':'')+v<0?(S.av_lead_on?'Vorhersage aktiv: das Licht kommt etwa '+(-v)+' ms vor dem gehörten Schlag.':'Vorhersage wartet auf einen gleichmäßigen Takt (bis dahin Licht wie gehört).'):v>0?'Das Licht kommt '+v+' ms später.':'Kein Versatz.'}
+function draw(){drawHlBtn();drawSafety();pwDraw();drawSync();
  setLang(S.lang);document.body.classList.toggle('nohints',S.ui_hints===false);if(S.texts_rev!==undefined&&S.texts_rev!==TXREV){TXREV=S.texts_rev;loadTexts()}
  beatSync();
  const [cl,tx]=slotState();const sl=document.getElementById('evslot');sl.className=cl;document.getElementById('evtext').innerHTML=tx;
@@ -1718,7 +1728,8 @@ function draw(){drawHlBtn();drawSafety();pwDraw();
  const nt=S.note||'';
  if(nt&&nt!==lastNote){const t=document.getElementById('toast');t.textContent=nt;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0},3500)}
  lastNote=nt;
- (b=>{b.classList.toggle('on',!!S.pilot||!!S.sm_show);const t=S.sm_show?tr('mode_show'):tr('auto');if(b.textContent!==t)b.textContent=t})(document.getElementById('b_auto'));document.documentElement.classList.toggle('pilot',!!S.pilot||!!S.sm_show);
+ (b=>{const on=!!S.pilot||!!S.sm_show;b.classList.toggle('on',on);b.classList.toggle('smshow',!!S.sm_show);   // Ampel (29.11.2026): grün = läuft, grau = aus, blau = Show
+ const h=esc(S.sm_show?tr('mode_show'):tr('auto'))+'<small>'+esc(tr(S.sm_show?'auto_show_sub':on?'auto_on_sub':'auto_off_sub'))+'</small>';if(b.innerHTML!==h)b.innerHTML=h})(document.getElementById('b_auto'));document.documentElement.classList.toggle('pilot',!!S.pilot||!!S.sm_show);
  document.getElementById('b_black').classList.toggle('on',S.mode==='blackout');
  document.getElementById('b_sun').classList.toggle('on',S.mode==='allbright');
  drawFog();drawFogNote();
@@ -2399,6 +2410,46 @@ MX_OFF_HEAD = (b"<head><script>document.documentElement.classList.add('nomixxx')
                b"<link rel=\"stylesheet\" href=\"/static/sm/nomixxx.css\"><script src=\"/static/sm/nomixxx.js\" defer></script>")
 
 
+
+class PanelServer(ThreadingHTTPServer):
+    """Webserver des Panels. Windows (29.11.2026, Surface eines Freundes: Texte flackerten deutsch/englisch): mit
+    allow_reuse_address belegte dort ein zweiter Light-Butler denselben Port, das Panel bekam abwechselnd Antworten von beiden.
+    Unter Windows daher exklusiv (SO_EXCLUSIVEADDRUSE), sonst wie bisher."""
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def port_busy(port, host="0.0.0.0", win=None):
+    """Hat schon ein Programm (ein laufender Light-Butler) den Port des Panels? Nur ein kurzer Bind-Versuch."""
+    win = (sys.platform == "win32") if win is None else win
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if win and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        elif not win:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)    # wie der Server: ein alter Port in TIME_WAIT zaehlt nicht
+        s.bind((host, int(port)))
+        return False
+    except OSError:
+        return True
+    finally:
+        s.close()
+
+
+def wait_port_free(port, wait_s=10.0, busy=port_busy, sleep=time.sleep):
+    """Neustart: der alte Light-Butler gibt den Port gleich frei. False = nach wait_s Sekunden immer noch belegt."""
+    t = 0.0
+    while busy(port):
+        if t >= wait_s:
+            return False
+        sleep(0.5)
+        t += 0.5
+    return True
+
 def start(show, port):
     html = make_page().encode("utf-8")
     fixtures_page_html = fixtures_page().encode("utf-8")
@@ -2730,7 +2781,7 @@ def start(show, port):
         def log_message(self, *a):
             pass
 
-    srv = ThreadingHTTPServer(("0.0.0.0", port), H)
+    srv = PanelServer(("0.0.0.0", port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"Web-Panel: http://<IP-dieses-Rechners>:{port}/  (nur im Heimnetz benutzen, keine Anmeldung)", flush=True)
     return srv

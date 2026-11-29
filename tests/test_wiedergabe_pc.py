@@ -134,6 +134,46 @@ check(a._clip_level() == 0.985, "andere Eingaenge: Uebersteuerung wie bisher ab 
 a.stop()
 a._close_stream()
 
+# ---- Watchdog (29.11.2026, Surface eines Freundes): haengt das Oeffnen nach dem Start, baut der Analyzer neu auf ----
+class Hangs(FakeSC):
+    """Erster Versuch haengt (wirft nichts, kommt nie zurueck), danach geht es: wie nach dem Start beim Freund."""
+    calls = 0
+    gate = threading.Event()
+
+    def default_speaker(self):
+        Hangs.calls += 1
+        if Hangs.calls == 1:
+            Hangs.gate.wait(30)
+        return self.cur
+
+
+lw.Watchdog.FIRST_S = 0.4
+a2 = audio.Analyzer(audio_file=None)
+a2.loop_mod = Hangs()
+a2._switch(lw.LOOP_NAME)
+first = a2._loop_in
+time.sleep(0.3)
+check(not first.status()["alive"] and first.status()["speaker"] == "", "erster Versuch haengt: kein Ton, kein Fehler (alte Wiederholung griff nicht)")
+time.sleep(1.5)
+st = a2.audio_info()["loop"]
+check(a2._loop_in is not first and st["alive"] and st["rebuilds"] >= 1 and a2.level()["alive"],
+      f"Watchdog: Eingang von selbst neu aufgebaut, Ton kommt ({st})")
+Hangs.gate.set()
+a2._close_stream()
+
+lw.Watchdog.FIRST_S = 6.0
+T = [0.0]
+wd = lw.Watchdog(now=lambda: T[0])
+check(not wd.due({"alive": False, "speaker": "Lautsprecher", "error": "", "blocks": 0}), "Stille (Geraet offen, nichts spielt): kein Neubau")
+T[0] = 100.0
+check(not wd.due({"alive": False, "speaker": "Lautsprecher", "error": "", "blocks": 0}), "auch nach langer Stille nicht")
+check(wd.due({"alive": False, "speaker": "", "error": "Error 0x10000001", "blocks": 0}), "Fehler: Neubau")
+T[0] = 100.5
+check(not wd.due({"alive": False, "speaker": "", "error": "x"}), "nicht gleich wieder")
+T[0] = 120.0
+check(wd.due({"alive": False, "speaker": "", "error": "x"}) and wd.wait == 24.0, "Abstand verdoppelt sich")
+check(not wd.due({"alive": True}) and wd.wait == lw.Watchdog.FIRST_S, "laeuft wieder: naechstes Mal wieder schnell")
+
 # ---- WASAPI: andere Abtastraten rechnet Windows um, sonst alles wie bisher ----
 
 

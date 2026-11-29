@@ -142,7 +142,7 @@ def start_helper(base, popen=None, mode="--helfer"):
     return (popen or subprocess.Popen)(exe + [mode], stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
 
 
-def main(argv=None, run=None, popen=None, timer=None):
+def main(argv=None, run=None, popen=None, timer=None, running=None):
     argv = sys.argv[1:] if argv is None else argv
     base = base_dir()
     helper = os.path.join(base, "helfer", "helper", "helper.py")
@@ -160,6 +160,13 @@ def main(argv=None, run=None, popen=None, timer=None):
         return run_script([helper] + HELPER_ARGS + list(argv[1:]), run)
     browser = "--browser" in argv                          # nur beim Start vom Symbol, nie beim Neustart
     argv = [a for a in argv if a != "--browser"]
+    if not os.environ.get("LB_RESTART_EXIT") and (running or local_light_butler)():
+        # laeuft schon (29.11.2026: nach der Installation liefen zwei, Panel und DMX-Adapter flackerten): nur das Panel zeigen
+        print("Light-Butler laeuft schon auf diesem PC: oeffne nur das Panel.", flush=True)
+        if browser:
+            import webbrowser
+            webbrowser.open("http://localhost:%d/" % (panel_port(show_args(os.path.join(base, "lichtshow"))) or 8080))
+        return 0
     prog = os.path.join(base, "lichtshow")
     if not os.path.isfile(os.path.join(prog, "show.py")):
         print("Ordner 'lichtshow' mit show.py fehlt neben Light-Butler.exe (ZIP vollstaendig entpacken).")

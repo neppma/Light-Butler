@@ -99,7 +99,7 @@ The Light-Butler starts by itself when the lighting computer is switched on. All
 
 1. Switch on the lighting computer, the Art-Net gateway (if present), the mixer and the lights. After about a minute the lighting computer is ready.
 2. Open the panel. At the top left the **beat lamp** blinks on the beat as soon as music plays.
-3. **AUTO** is the normal case: the light follows the music by itself.
+3. **AUTO** is the normal case: the light follows the music by itself. The button is **green** with "● running" when AUTO is on, **grey** with "off · manual" when you operate it yourself, and **blue** while a programmed show runs.
 4. Set the overall brightness with the **General Dimmer**.
 5. Holding **BLACKOUT** switches everything off while you hold it. Hold it for at least 5 seconds and it stays on after you let go; tap again to switch it off.
 6. The **notice line** at the bottom of the status area warns you when a device is missing.
@@ -209,8 +209,8 @@ There are 40 standard scenes, plus special scenes such as **All off**, **RESET**
 1. Tap **✎ Edit** above the scenes.
 2. Tap a scene. You can set name, light mix, tempo, colour, movement, brightness, which lights take part and a preset.
    - "Which lights take part" lists the groups of your rig and below them every device to tick.
-   - **⚙** next to a device sets it individually in this scene: colour (like the scene, like the panel or fixed), brightness, movement and tempo, fixed values for single channels (for example how fast something rotates or how hard a strobe flashes) and, where allowed, lasers. A fixed value on arm or carousel channels means the device stands still there. For movement leave the tick off and choose **Movement** above. The overall brightness (dimmer) is set by the **Brightness** slider. What you opened with ⚙ stays open when you **Test**.
-   - Strobe channels only work with strobe permission. Lasers in scenes need the setting **Lasers in own scenes** (Safety → Laser, default off) and the tick **Laser allowed in AUTO** at the device.
+   - **⚙** next to a device sets it individually in this scene: colour (like the scene, like the panel or fixed), brightness, movement and tempo, fixed values for single channels (for example how fast something rotates or how hard a strobe flashes) and, where allowed, lasers. A fixed value on arm or carousel channels means the device stands still there. For movement leave the tick off and choose **Movement** above. If a device has its own programs (King Kong: channel 26), you can pick them there: 51–150 random, 151–250 from the device's microphone. The overall brightness (dimmer) is set by the **Brightness** slider. What you opened with ⚙ stays open when you **Test**.
+   - Strobe channels only work with strobe permission. Lasers in scenes need the tick **Laser enabled** at the device (fixtures). They then shine with the set strength as long as the scene runs. Do not aim at eye level.
    - **Test** always switches the scene on, never off.
    - With only a few devices (up to three) the light mix runs inside a device across its parts, on the King Kong for example center beam, LED rings, outer lights and floor dots.
 3. **+** creates a new scene. Copying, moving and deleting work the same way.
@@ -534,7 +534,7 @@ The page **Fixtures** (**⚙** → **Fixtures**) shows every device with name, n
 4. For a completely new device: under **+ Fixture** → the button **… Fixture-Datenbank …** (fixture database or file) search the free Open Fixture Library on the internet (for example "Spot 60") or pick a manufacturer, then device and mode or load a device file (.json, QLC+ .qxf), then **Als Gerätetyp übernehmen** (use as device type). Or create a type yourself under **Device types**, ideally with **Copy of** a similar one.
 5. Name and descriptions apply at once. Address, group, new and removed devices after a restart: tap **Restart now** (the light is off for about 5 seconds).
 
-- **Laser in AUTO (exception):** normally lasers only run in the laser scene. Under Settings → Safety → Laser there is **Laser in AUTO**, default off. When switched on, the lasers of the devices for which you tick **Laser allowed in AUTO** in the fixtures also run in the normal show: with music from level Groove, more often at Party plus Full throttle, throughout the drop, pulsed in time. While the lasers run, the other lights are dark, alternating fully and mixed. BLACKOUT, freeze plus silence switch them off at once. With **device modes on the drop** plus strobe permission the device's own program runs on the drop. Only switch on if nobody can look into the beams.
+- **Enabling lasers:** a laser only shines on devices for which you tick **Laser enabled** in the fixtures (once, with a confirmation). It may then shine in your own scenes, with **Laser in AUTO** (Settings → Safety → Laser) also in AUTO and with **Laser in shows** in shows. **Laser in AUTO:** the lasers of the enabled devices also run in the normal show: with music from level Groove, more often at Party plus Full throttle, throughout the drop, pulsed in time. While the lasers run, the other lights are dark, alternating fully and mixed. BLACKOUT, freeze plus silence switch them off at once. With **device modes on the drop** plus strobe permission the device's own program runs on the drop. Only switch on if nobody can look into the beams.
 - **DIP switches on the device:** if a device has small DIP switches for the start address instead of a display, expand **DIP switches on the device** at the device (or when adding one under **+ Fixture**, below the address). The picture shows which switches must be ON, while editing matching the address you type.
 - Supplied are among others spider, wash, moving head, PAR, derby, UV bar, laser, hazer, an effect light with six arms plus lasers (type “Six-armed King Kong”: carousel plus arms follow the movement, for example Circle, Pan or Random, center beam, floor dots plus LED rings light up with the music; its strobe LED flashes along with STROBE when strobe is allowed), a white strobe cluster (type “Eurolite SMD 48”) and a fog machine with coloured LEDs (type “FM-1500”): its LEDs are a normal colour light (choose a group, for example ambience or effect), during a fog burst they light in the colour of the show; it only fogs via SMOKE. New supplied types arrive with every update, your own devices stay as they are.
 - Devices from the database: lasers and fog machines stay locked, strobe and program channels are fixed to "off". The data is maintained by hand and may contain errors: check it on the device before the first use.
@@ -595,6 +595,16 @@ With the **DMX debugger** (**⚙** → **Tools**) you set each DMX channel on it
 - Do not test strobe channels when sensitive people are in the room.
 - The push button **Kurz dunkel** (briefly dark, or the space bar) sets all channels to 0 while you hold it.
 - BLACKOUT always takes priority. The debugger switches off when the page is closed and after 2 seconds without connection.
+
+### Matching sound and light
+
+If the light does not come exactly on the beat, match it under Settings → Sound and music → the box **match sound and light**:
+
+1. Play the **test beat** (100 BPM) over the sound system, ideally the same way as the music usually takes. It can be played or downloaded there.
+2. **Test pulse on:** all lights are dark and flash white briefly on every beat.
+3. Move the **sound-light offset** (slider or −10/+10) until kick and flash coincide for your ear. If the flash comes after the kick: towards minus. If it comes before: towards plus.
+
+The value applies to the audio input currently chosen. If you change the input (for example to Bluetooth), its own value applies. A new input starts at 0. Minus only works with an even beat, otherwise the light comes as heard. The test pulse switches itself off after 10 minutes.
 
 ### Test piece
 

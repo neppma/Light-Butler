@@ -1,7 +1,7 @@
 """Szenen je Geraet (29.11.2026, Wunsch von Markus fuer den King Kong eines Freundes): im Szenen-Editor einzelne Geraete waehlen
 und je Geraet Farbe (wie die Szene, wie im Panel oder fest), Helligkeit, Bewegung und Tempo, feste Kanalwerte und Laser
 einstellen. Sicherheit: Strobe-Kanaele nur mit Strobe-Erlaubnis, Nebel und gesperrte Kanaele nie, Laser nur mit der
-Einstellung laser_scene (vom Nutzer freigegebene Ausnahme), dem Haken "Laser darf in AUTO", laufender Musik, im Takt gepulst
+Haken "Laser freigegeben" am Geraet (Regel 2 vereinfacht 29.11.2026, frueher zusaetzlich Einstellung, Musik und Puls)
 (ohne Erlaubnis hoechstens 2 Pulse/s) und sofort aus bei BLACKOUT, Freeze, Stille, Ziel und Szenenwechsel."""
 import os
 import tempfile
@@ -94,22 +94,9 @@ check(sh.scene_defs[[x.name for x in sh.scene_defs].index("T")].fx == {}, "Laser
 kk.extra["laser_auto"] = True
 sh.command({"scene_save": {"orig": "T", "scene": {"fx": {"king_kong": {"laser": {"laser_green": 60}}}}}})
 lz = []
+clk.run(0.1)
 clk.run(3, lambda t: lz.append(g(kk, "laser_green")))
-check(max(lz) == 0, "Einstellung laser_scene aus: Laser bleiben 0")
-sh.cfg.set("laser_scene", 1)
-lz, starts = [], [0]
-
-
-def watch(t):
-    v = g(kk, "laser_green")
-    if v and (not lz or not lz[-1]):
-        starts[0] += 1
-    lz.append(v)
-
-
-clk.run(10, watch)
-check(max(lz) == 153 and g(kk, "laser_red") == 0, "an: nur der gewaehlte gruene Laser mit 60 %")
-check(0 < starts[0] <= 21, f"im Takt gepulst, ohne Strobe-Erlaubnis hoechstens 2 Pulse/s ({starts[0]} in 10 s)")
+check(set(lz) == {153} and g(kk, "laser_red") == 0, "Haken gesetzt: nur der gewaehlte gruene Laser, dauerhaft 60 % (keine Einstellung, kein Puls)")
 for what, on, off in (("BLACKOUT", {"blackout": True}, {"blackout": False}), ("FREEZE", {"hold": {"name": "freeze", "on": True}},
                                                                             {"hold": {"name": "freeze", "on": False}})):
     sh.command(on)
@@ -129,7 +116,7 @@ check(max(lz) == 0, "andere Szene: Laser sofort aus")
 sh.command({"scene": "T"})
 sh.state = "idle"
 sh.update(clk.t)
-check(g(kk, "laser_green") == 0, "Stille: Laser aus")
+check(g(kk, "laser_green") == 153, "Stille: Laser bleibt (nur BLACKOUT, Freeze, Ziel und Szenenende schalten aus)")
 kk.extra["laser_auto"] = False
 clk.run(2)
 lz = []
@@ -140,6 +127,28 @@ check(max(lz) == 0, "Haken wieder weg: Laser aus, auch wenn die Szene sie noch h
 rig2, sh2 = build()
 check(all(not x.fx for x in sh2.scene_defs), "mitgelieferte Szenen ohne Einstellungen je Geraet")
 check(any(d["name"] == "vega" and d["kind"] == "spot" for d in sh2.scene_devices()), "Moving Head in der Geraeteliste")
+
+# ---- Kanal 26 (Geraete-Programme) in eigenen Szenen (29.11.2026, vom Nutzer freigegeben) ----
+check(chs["mode"]["hi"] == 250 and chs["mode"]["lo"] == 0, "Kanal 26: Regler bis 250 (Zufall und Ton), Reset nie")
+if sh.override == "blackout":
+    sh.command({"blackout": True})
+sh.command({"scene_save": {"orig": None, "scene": {"name": "Prog", "mix": "static", "color": "rot", "move": "home",
+                                                  "fx": {"king_kong": {"ch": {"mode": 120}}}}}})
+sh.command({"scene": "Prog"})
+clk.run(0.5)
+check(g(kk, "mode") == 120, f"Szene: Zufallsprogramm des Geraets (120, ist {g(kk, 'mode')})")
+sh.command({"scene_save": {"orig": "Prog", "scene": {"name": "Prog", "fx": {"king_kong": {"ch": {"mode": 255}}}}}})
+clk.run(0.3)
+check(g(kk, "mode") == 250, "255 (Reset) wird nie gesendet, hoechstens 250")
+sh.command({"blackout": True})
+clk.run(0.2)
+check(g(kk, "mode") <= 50, "BLACKOUT: zurueck auf DMX")
+sh.command({"blackout": True})
+clk.run(0.3)
+sh.sc = None                                         # Szene vorbei (anderer Weg als der Knopf: gilt je Bild)
+clk.run(0.3)
+check(g(kk, "mode") <= 50, "Szene vorbei: wieder hoechstens 50")
+check(not smd.allowed_modes and smd.name not in {f.name for f in sh.prog_fx}, "Geraete ohne eigene Programme: unveraendert")
 
 # ---- alte Szene mit festem Dimmer 0 (vor dem 29.11.2026 gespeichert) macht das Geraet nicht mehr dunkel ----
 rig3, sh3 = build()

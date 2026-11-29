@@ -95,6 +95,10 @@ def clamp(v, lo=0, hi=255):
     return max(lo, min(hi, int(round(v))))
 
 
+# Geraete-Programme in eigenen Szenen (29.11.2026, vom Nutzer freigegeben, auch wenn das Programm die Laser selbst steuert):
+# Kanal mode von Geraeten mit eingetragenem sound_mode/auto_mode bis hier (King Kong: 51-150 Zufall, 151-250 Ton), 251-255 = Reset nie.
+MODE_SCENE_MAX = 250
+
 class Fixture:
     def __init__(self, name, ftype, tdef, address, group, dead=(), target=None, extra=None):
         self.name, self.type, self.address, self.group = name, ftype, address, group
@@ -129,6 +133,7 @@ class Fixture:
         self.auto_mode = tdef.get("auto_mode")             # Wert des Mode-Kanals fuer das eigene AUTO-Programm (falls bekannt)
         self.allowed_modes = {int(m) for m in (self.sound_mode, self.auto_mode) if m is not None}
         self.mode_unlock = False                           # nur in der Laser-Szene mit Sound-Betrieb gesetzt
+        self.mode_scene = False                            # eigene Szene setzt ein Geraete-Programm (Kanal mode bis MODE_SCENE_MAX), je Bild
         # Gruppen-Helligkeit: skaliert nur die Licht-Kanaele (Farben, UV, Dimmer bei Geraeten ohne Farbzonen) beim Schreiben
         self.level = 1.0
         zs = self.zones()
@@ -228,6 +233,7 @@ class Fixture:
         self.manual_vals, self.manual_until = None, 0.0   # Handbetrieb (Nebel) immer beenden
         self.laser_unlock = False                          # Laser-Freigabe immer beenden
         self.mode_unlock = False
+        self.mode_scene = False
         zs = self.zones()
         if zs:
             self.set_color(0, 0, 0, 0, 0)
@@ -259,6 +265,8 @@ class Fixture:
                 v = self.rest.get(param, 0)                  # gesperrt: 0, beim KTV-Laser Ruhewert (Leistung bleibt 0)
             elif param == "mode" and self.mode_unlock and int(v) in self.allowed_modes:
                 v = clamp(int(v), 0, 255)                    # nur die eingetragenen Werte (Sound, Auto), nur in der Laser-Szene
+            elif param == "mode" and self.mode_scene and self.allowed_modes:
+                v = clamp(int(v), 0, MODE_SCENE_MAX)         # eigene Szene: Geraete-Programme (Zufall, Ton), Reset nie
             elif param in self.hw_unlock:
                 v = clamp(v)                                     # nur beim Einzel-Strobe (zum Beispiel Mode 230 der 4in1-Washes)
             elif param in self.limits:

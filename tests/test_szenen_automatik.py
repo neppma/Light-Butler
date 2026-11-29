@@ -87,5 +87,5 @@ check(not log4, "manuell: keine automatischen Szenen")
 # Panel
 import webpanel
 page = webpanel.make_page()
-check("S.autoscene===b.dataset.scene" in page and "classList.toggle('on',!!S.pilot||!!S.sm_show)" in page, "Panel: Szene mit AUTO markiert, AUTO bleibt an")
+check("S.autoscene===b.dataset.scene" in page and "const on=!!S.pilot||!!S.sm_show;b.classList.toggle('on',on)" in page, "Panel: Szene mit AUTO markiert, AUTO bleibt an")
 finish("test_szenen_automatik")

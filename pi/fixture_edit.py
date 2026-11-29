@@ -106,7 +106,7 @@ def apply_user(cfg, user):
     if nh and _ip_ok(nh):
         c["nano_host"] = nh
     la = set(str(x) for x in (user.get("laser_auto") or []))
-    for e in c.get("fixtures", []):                       # Haken "Laser darf in AUTO" (Ausnahme, 28.11.2026)
+    for e in c.get("fixtures", []):                       # Haken "Laser freigegeben" (Regel 2, 29.11.2026)
         if e.get("name") in la:
             e["laser_auto"] = True
     dp = user.get("dmx_port")
@@ -549,7 +549,7 @@ def cmd_dmx_port(rig, port):
 
 
 def cmd_laser_auto(rig, name, on):
-    """Haken 'Laser darf in AUTO' je Geraet (vom Nutzer freigegebene Ausnahme, 28.11.2026). Nur Geraete mit Laser-Kanaelen.
+    """Haken 'Laser freigegeben' je Geraet (Regel 2 vereinfacht 29.11.2026: einzige Freigabe der Laser eines Geraets). Nur Geraete mit Laser-Kanaelen.
     Wirkt sofort, steht in fixtures_user.json."""
     fx = rig.by_name.get(str(name))
     if fx is None or not fx.laser_params:

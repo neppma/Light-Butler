@@ -318,7 +318,7 @@ types:
       strip1_speed: Tempo LED-Ring in der Mitte, langsam bis schnell
       strip2: Muster äußerer LED-Ring, 0 bis 9 aus, ab 10 alle 10 Werte ein anderes Muster
       strip2_speed: Tempo äußerer LED-Ring, langsam bis schnell
-      mode: Makro, 0 bis 50 DMX (Kanäle 1 bis 25), 51 bis 150 Zufall, 151 bis 250 Ton, 251 bis 255 Reset (nie). Grenze 50, Ton und Zufall nur in der Szene Laser
+      mode: Makro, 0 bis 50 DMX (Kanäle 1 bis 25), 51 bis 150 Zufall, 151 bis 250 Ton, 251 bis 255 Reset (nie). in AUTO bis 50; Zufall und Ton in der Szene Laser und in eigenen Szenen (⚙, bis 250)
     map: {axis_x: 1, axis_x_speed: 2, axis_z: 3, tilt1: 4, tilt2: 5, tilt3: 6, tilt4: 7, tilt5: 8, tilt6: 9,
           dimmer: 10, strobe: 11, r: 12, g: 13, b: 14, w: 15, center_beam: 16, motif: 17,
           laser_red: 18, laser_green: 19, strobe_a: 20, strobe_b: 21,

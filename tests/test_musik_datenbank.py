@@ -410,6 +410,7 @@ mjs = open(os.path.join(PI, "static", "sm", "music.js"), encoding="utf-8").read(
 check("SM.ask(q, undefined, 'In den Papierkorb')" not in mjs and "music + '/trash'" in mjs and "data-del=" in mjs and "SM.trashBack()" in mjs,
       "Musik-Datenbank: Muellkuebel neben dem Abspielknopf, ohne Nachfrage (Wunsch 08.11.2026)")
 check(srv.apply_conf({"root": ""}) == mdir and srv.loc.root == mdir, "Panel leer: Reserve aus config.sh")
+check(srv.apply_conf({"root": '"' + mdir + '"'}) == mdir and srv.loc.root == mdir, "Musikordner mit Gaensefuesschen (Windows: Als Pfad kopieren): gefunden")
 check(srv.apply_conf({"root": "/Volumes/NEU/musik/"}) == "/Volumes/NEU/musik" and srv.loc.root == "/Volumes/NEU/musik", "Ordner aus dem Panel geht vor")
 check(srv.apply_conf("kaputt") == mdir, "Unsinn vom Pi: wieder die Reserve")
 srv.stop()

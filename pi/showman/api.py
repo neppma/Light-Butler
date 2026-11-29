@@ -82,6 +82,8 @@ def shows_dir():
     return os.environ.get("S2L_SHOWS_DIR") or os.path.join(HERE, "shows")
 
 
+PATH_QUOTES = '"\'“”„«»'                                # um einen Pfad herum (29.11.2026, Windows "Als Pfad kopieren")
+
 class ShowManager:
     """Hier kommen Dateiverwaltung, Engine und die laufende Show zusammen."""
 
@@ -387,7 +389,7 @@ class ShowManager:
 
     def music_root_save(self, root):
         """Musikordner am Mac aus dem Panel speichern (leer = nur die Pfade aus Mixxx und MUSIC_ROOT aus config.sh)."""
-        root = str(root or "").strip()[:300]
+        root = str(root or "").strip().strip(PATH_QUOTES).strip()[:300]   # Windows "Als Pfad kopieren" setzt Gaensefuesschen dazu
         if "\n" in root or "\0" in root:
             raise ValueError("Ungueltiger Pfad")
         self._music_json_write(root=root)
@@ -1689,6 +1691,9 @@ def handle_get(h, mgr):
         return _static(h, "eichen.html")
     if path == "/eichen/eichstueck.mp3":
         _send_mp3(h, os.path.join(os.path.dirname(STATIC), "eichstueck.mp3"))
+        return True
+    if path == "/eichen/testbeat.mp3":            # Testbeat 100 BPM: Ton und Licht abgleichen (29.11.2026)
+        _send_mp3(h, os.path.join(os.path.dirname(STATIC), "testbeat.mp3"))
         return True
     if path == "/musik/radio":                    # Internetradio (21.11.2026)
         return _static(h, "radio.html")
