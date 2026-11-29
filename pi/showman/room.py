@@ -54,7 +54,8 @@ def devices(rig):
         if fx.group in ("bars", "wash") and fx.extra.get("nr"):
             short += " " + str(fx.extra["nr"])                   # mehrere gleiche: mit Nummer
         out.append({"name": fx.name, "label": label, "short": short, "nr": fx.extra.get("nr"), "group": fx.group, "line": line,
-                    "radar": not (fx.locked or fx.locked_params or fx.laser_params or fx.manual_ok)})   # Radar: Laser und Nebel nie
+                    "radar": not (fx.locked or fx.manual_ok) and bool(fx.zones() or ("dimmer" in fx.map and "dimmer" not in fx.locked_params))})
+    # Radar: Hazer, Nebel und reine Laser (ohne LEDs) leuchten nie; Geraete mit LEDs und Laser (Eyes, Derby) mit ihren LEDs
     taken = {f.name for f in rig.fixtures}
     return out + [dict(e) for e in EXTRA + DISPLAYS if e["name"] not in taken]
 
@@ -100,6 +101,8 @@ def clean(data, names):
             continue
         items[k] = {"x": _num(it.get("x"), 0.0, w, w / 2), "y": _num(it.get("y"), 0.0, h, h / 2),
                     "rot": round(_num(it.get("rot"), -720.0, 720.0, 0.0) % 360.0, 1), "len": _num(it.get("len"), 0.0, max(w, h), 0.0)}
+        if it.get("rev"):                                    # Streifen: Pixel 1 am anderen Ende (Radar per DDP, 29.11.2026)
+            items[k]["rev"] = True
     return {"v": 1, "w": w, "h": h, "items": items, "guess": bool(data.get("guess", False))}
 
 

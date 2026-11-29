@@ -51,6 +51,11 @@
         el('line', { x1: -it.len / 2, y1: 0, x2: it.len / 2, y2: 0, stroke: c, 'stroke-width': on ? 0.12 : 0.08, 'stroke-linecap': 'round' }, g);
         el('line', { x1: -it.len / 2, y1: 0, x2: it.len / 2, y2: 0, stroke: 'transparent', 'stroke-width': 0.22 }, g);
         el('circle', { cx: 0, cy: 0, r: 0.1, fill: c, stroke: on ? '#fff' : 'none', 'stroke-width': 0.03 }, g);
+        if (on) {                                        // ausgewaehlter Streifen: wo Pixel 1 ist (Richtung umdrehen)
+          const sx = it.rev ? it.len / 2 : -it.len / 2;
+          el('circle', { cx: sx, cy: 0, r: 0.12, fill: '#fff' }, g);
+          const one = el('text', { x: sx, y: 0.045, 'font-size': 0.14, 'text-anchor': 'middle', fill: '#000' }, g); one.textContent = '1';
+        }
       } else {
         el('line', { x1: 0, y1: 0, x2: 0.32, y2: 0, stroke: c, 'stroke-width': 0.03, opacity: 0.8 }, g);   // Blickrichtung
         el('circle', { cx: 0, cy: 0, r: on ? 0.17 : 0.14, fill: c, stroke: on ? '#fff' : '#0d0e16', 'stroke-width': 0.03 }, g);
@@ -133,6 +138,8 @@
         sel = d.name + '#' + n;
       }, 'Ein weiteres Stück desselben Streifens, zum Beispiel das zweite Segment des Effektbands'));
     }
+    if (d && (d.line || d.name === 'nanoleaf')) r2.appendChild(btn('Richtung umdrehen', () => { if (it.rev) delete it.rev; else it.rev = true; },
+      'Welches Ende der erste Pixel ist (Punkt mit 1): wichtig für das Radar, das das Effektband Pixel für Pixel ansteuert'));
     r2.appendChild(btn('Aus dem Plan', () => { delete room.items[sel]; sel = null; }));
     B.appendChild(r2);
     if (isDisp(sel)) {
@@ -209,12 +216,40 @@
   }
 
   // Radar (29.11.2026, Idee von Markus): Strahl und Leuchten wie am Licht, aus denselben Angaben gerechnet (radar.py)
-  let radar = null, radarRaf = 0;
+  let radar = null, radarRaf = 0, lastA = null, actx = null;
+  // Sonar-Ping (29.11.2026, Wunsch von Markus: wie die Echo-Peilung im U-Boot): Sinuston mit weichem Einsatz und langem Ausklingen,
+  // dahinter zwei leisere Echos. Nur im Browser, WebAudio braucht einmal einen Tipp (Knopf Radar oder Haken Ping).
+  function pingOn() { try { return localStorage.getItem('radarping') !== '0'; } catch (e) { return true; } }
+  function audio() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  }
+  function ping() {
+    const c = audio(); if (!c || c.state !== 'running') return;
+    const t = c.currentTime, out = c.createGain();
+    out.gain.value = 0.35; out.connect(c.destination);
+    const echo = c.createDelay(1.0), fb = c.createGain(), lp = c.createBiquadFilter();
+    echo.delayTime.value = 0.42; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1800;
+    echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(out);
+    for (const [f, a] of [[1180, 1], [2360, 0.12]]) {          // Grundton und leiser Oberton: hell, glockig
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.985, t + 1.6);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2);
+      o.connect(g); g.connect(out); g.connect(echo);
+      o.start(t); o.stop(t + 2.3);
+    }
+    setTimeout(() => { try { out.disconnect(); fb.disconnect(); } catch (e) { /* schon weg */ } }, 5000);
+  }
+  function pingAngle() {
+    const n = room.items.nanoleaf;
+    return n ? angOf(n.x, n.y) : 0;
+  }
   const TAU = Math.PI * 2;
   const angOf = (x, y) => (Math.atan2(x - room.w / 2, -(y - room.h / 2)) % TAU + TAU) % TAU;
-  function pts(it) {
+  function pts(it, disp) {
     if (!(it.len > 0)) return [[it.x, it.y]];
-    const k = Math.max(2, Math.floor(it.len / 0.25) + 1), r = it.rot * Math.PI / 180, out = [];
+    const k = Math.max(2, Math.floor(it.len / 0.25) + 1), r = (it.rot + (disp ? 90 : 0)) * Math.PI / 180, out = [];   // Bildschirm: quer
     for (let i = 0; i < k; i++) { const f = (i / (k - 1) - 0.5) * it.len; out.push([it.x + Math.cos(r) * f, it.y + Math.sin(r) * f]); }
     return out;
   }
@@ -228,6 +263,11 @@
     const cx = room.w / 2, cy = room.h / 2, R = Math.hypot(room.w, room.h) / 2;
     for (let r = R / 4; r <= R + 0.01; r += R / 4) el('circle', { cx, cy, r, fill: 'none', stroke: '#3cff78', 'stroke-opacity': 0.18, 'stroke-width': 0.02 }, g);
     const t = Date.now() / 1000, a = (((t - radar.t0 / 1000) / radar.s) * TAU) % TAU;
+    if (lastA !== null && pingOn()) {                       // Strahl ueber das Nanoleaf (sonst oben): Ping
+      const p = pingAngle(), d1 = ((p - lastA) % TAU + TAU) % TAU, d2 = ((a - lastA) % TAU + TAU) % TAU;
+      if (d2 < Math.PI && d1 <= d2 && d1 > 0) ping();
+    }
+    lastA = a;
     for (let i = 0; i < 14; i++) {                          // Strahl mit Nachzieher
       const aa = a - i * 0.03 - Math.PI / 2;
       el('line', { x1: cx, y1: cy, x2: cx + Math.cos(aa) * R, y2: cy + Math.sin(aa) * R, stroke: '#3cff78', 'stroke-opacity': 0.5 * (1 - i / 14), 'stroke-width': 0.04 }, g);
@@ -235,9 +275,9 @@
     const noRadar = new Set(devs.filter(d => d.radar === false).map(d => d.name));   // Laser, Nebel: am Licht nie
     for (const k of Object.keys(room.items)) {
       if (noRadar.has(k.split('#')[0])) continue;
-      for (const [x, y] of pts(room.items[k])) {
+      for (const [x, y] of pts(room.items[k], isDisp(k))) {
         const since = (((a - angOf(x, y)) % TAU + TAU) % TAU) / TAU * radar.s;
-        const v = t - radar.t0 / 1000 < since ? 0 : Math.exp(-since / radar.glow);
+        const v = t - radar.t0 / 1000 < since ? 0 : Math.max(0, (Math.exp(-since / radar.glow) - (radar.cut || 0.04)) / (1 - (radar.cut || 0.04)));
         if (v > 0.03) el('circle', { cx: x, cy: y, r: 0.22, fill: '#3cff78', 'fill-opacity': 0.75 * v }, g);
       }
     }
@@ -247,7 +287,7 @@
     $('bradar').textContent = radar ? 'Radar aus' : 'Radar';
     $('bradar').classList.toggle('on', !!radar);
     if (radar && !radarRaf) radarRaf = requestAnimationFrame(radarFrame);
-    if (!radar) radarFrame();
+    if (!radar) { lastA = null; radarFrame(); }
   }
   async function radarPoll() {
     try { const st = await (await fetch('/api/state', { cache: 'no-store' })).json(); radar = st.radar || null; } catch (e) { /* weiter versuchen */ }
@@ -255,6 +295,7 @@
     setTimeout(radarPoll, 1500);
   }
   async function radarToggle() {
+    audio();                                                // Tipp: Ton darf jetzt starten
     if (!radar && dirty) await save();                     // Radar rechnet mit dem gespeicherten Plan
     try {
       const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ radar: !radar }) });
@@ -271,6 +312,8 @@
     bind();
     draw();
     $('bradar').onclick = radarToggle;
+    $('rping').checked = pingOn();
+    $('rping').onchange = () => { try { localStorage.setItem('radarping', $('rping').checked ? '1' : '0'); } catch (e) { /* */ } if ($('rping').checked) { audio(); ping(); } };
     radarPoll();
   }
   main().catch(e => { $('hint').textContent = 'Raumplan nicht ladbar: ' + e.message; });

@@ -337,6 +337,8 @@ class Show:
         self.out_delays = {}                                # Ausgleich je Ausgang in ms (29.11.2026), Ziel -> ms, in levels.json
         self.sync_only = ""                                 # Testpuls nur auf diesem Ausgang ("" = alle)
         self.radar = None                                   # Radar (Raumplan, 29.11.2026): radar.Radar, solange es laeuft
+        self.radar_px = {}                                  # Effektband Pixel fuer Pixel: Name -> [PixelStrip, DdpSender]
+        self.pixel_dry = True                               # nie per DDP senden (Trockenlauf, Tests); main setzt es fuer den Betrieb
         self.av_offsets, self._av_key = {}, None            # Ton-Licht-Versatz je Audio-Eingang (29.11.2026), in levels.json
         self.warn_hide = []                                 # Hinweise oben, die das Panel nicht zeigen soll (29.11.2026), in levels.json
         self._levels_load()                                 # Hauptdimmer, Gruppen-Dimmer, Blitze pro Sekunde, Beam (levels.json)
@@ -544,8 +546,9 @@ class Show:
             r = self._dmx_router()
             if r is not None:                              # DMX-Weg: OLA-Pi (Art-Net) oder USB-Adapter am Pi
                 r.set_via("usb" if self.cfg["dmx_via"] > 0.5 else "ola")
-            for t in self._wled_targets():
-                self.output.set_enabled(t, self.out_on("wled"), blackout=False)
+            ddp = {px.host for px, _s in self.radar_px.values() if px.ready}   # Radar: das Effektband bekommt Pixel per DDP,
+            for t in self._wled_targets():                                      # Art-Net pausiert solange
+                self.output.set_enabled(t, self.out_on("wled") and t not in ddp, blackout=False)
             if not self.wled_woken and self.out_on("wled") and hasattr(self.output, "wake_wled"):
                 self.wled_woken = True                         # einmal beim Start: WLED einschalten (aus vom letzten Beenden)
                 self.output.wake_wled(self._wled_targets())
@@ -829,16 +832,17 @@ class Show:
             if self.override != "blackout":
                 self._solo_update(now, new_steps, bl, burst,
                                   self.sc is None and self.override is None and not frozen and not building
-                                  and not cfrozen and not self.blitz and not self.aim and not sm_on and not self.sync_test)
+                                  and not cfrozen and not self.blitz and not self.aim and not sm_on and not self.sync_test
+                                  and self.radar is None)
             if burst and not manual:
                 self._render_burst(burst_on, age=self.burst_f, hz=snap_blitz(self.strobe_hz), own=True)
-            if self.blitz and self.override != "blackout" and not self.sync_test:   # Blitz: alles weiss im Takt, nach Bildzaehler
+            if self.blitz and self.override != "blackout" and not self.sync_test and self.radar is None:   # Blitz: alles weiss im Takt
                 self._render_burst(strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"]), age=self.blitz_f,
                                    hz=self._blitz_rate(), own=True)
                 self.blitz_f += 1
             if (c["laser_auto"] > 0.5 and self.override is None and not frozen and not building and not cfrozen and not sm_on
                     and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")
-                    and not self.sync_test):
+                    and not self.sync_test and self.radar is None):
                 self._laser_auto(now)                         # Ausnahme Laser in AUTO (vom Nutzer freigegeben 28.11.2026)
             else:
                 self._la_on, self._la_gate = False, self._laser_gate(now, "mid")
@@ -851,6 +855,8 @@ class Show:
             self.output.hard = bool(self.sync_test)           # Testpuls: Nanoleaf ohne Ueberblendung, jede Aenderung sofort
             self.output.target_delay = self._target_delays()
             self.output.notify()
+        if self.radar_px:
+            self._radar_pixels(now)                            # Radar: Effektband Pixel fuer Pixel per DDP
         if self.matrix is not None:                            # Pixel-Matrix (wled_matrix.py): eigenes Ziel, liest nur den Zustand
             self._matrix_tick(now, dt, f, new_beats, new_kicks, new_hats, frozen)
         self.build_prog = clamp01((now - self.build_start) / 10.0) if self.state == "build" else 0.0
@@ -1433,13 +1439,40 @@ class Show:
             if self.radar is not None:
                 self.note = "Radar aus"
             self.radar = None
+            for _px, snd in self.radar_px.values():
+                if snd is not None:
+                    snd.close()
+            self.radar_px = {}
             return
         import radar as _radar
         from showman import room as _rm
         names = {x["name"] for x in _rm.devices(self.rig)}
         room = _rm.load(_rm.room_path(), names)
         self.radar = _radar.Radar(room, self.rig, self.cfg["radar_s"], self.cfg["radar_glow"], t0=self._t_now or time.time())
+        self.radar_px = {}
+        items = room.get("items") or {}
+        for fx in self.rig.fixtures:                        # Effektband (WLED im Preset-Modus): Pixel fuer Pixel per DDP
+            mine = {k: v for k, v in items.items() if k.split("#")[0] == fx.name and float(v.get("len") or 0) > 0}
+            if "preset" in fx.map and fx.target and mine and self.out_on("wled"):
+                px = _radar.PixelStrip(fx.name, fx.target, mine, self.radar)
+                self.radar_px[fx.name] = [px, None]
+                if not self.pixel_dry:
+                    threading.Thread(target=px.fetch, daemon=True).start()
         self.note = "Radar an: der Strahl dreht von der Raummitte im Uhrzeigersinn" + (" (Raumplan noch nicht gespeichert: Vorschlag)" if room.get("guess") else "")
+
+    def _radar_pixels(self, now):
+        """Radar: Pixel des Effektbands per DDP (nach dem Bild der Show, wie die Matrix). BLACKOUT: schwarz. Nie im Trockenlauf."""
+        if self.radar is None or self.pixel_dry or not self.out_on("wled"):
+            return
+        from wled_matrix import DdpSender
+        for name, entry in self.radar_px.items():
+            px, snd = entry
+            if not px.ready:
+                continue
+            if snd is None:
+                snd = entry[1] = DdpSender(px.host)
+            black = self.override is not None
+            snd.send(bytes(3 * px.count) if black else px.frame(now, self.master))
 
     def _radar_green(self, fx):
         """Effektband: ein Preset Solid gruen, sonst Solid weiss."""
@@ -1459,16 +1492,18 @@ class Show:
             r.period, r.glow = self.cfg["radar_s"], self.cfg["radar_glow"]
             r.t0 = now - a / (2 * math.pi) * r.period
         for fx in self.rig.fixtures:
-            if fx.locked or fx.locked_params or fx.laser_params or fx.manual_ok:
-                continue
+            if fx.locked or fx.manual_ok:                    # ganz gesperrt (Hazer), Nebel: nie. Laser- und gesperrte Kanaele anderer
+                continue                                     # Geraete (Eyes, Derby, Barlicht) schuetzt Fixture.set einzeln (29.11.2026)
             lv = r.levels(fx.name, now)
             if not lv:
                 continue
             zs = fx.zones()
+            if "preset" in fx.map and fx.name in self.radar_px and self.radar_px[fx.name][0].ready:
+                continue                                     # Effektband Pixel fuer Pixel per DDP (_radar_pixels)
             if "preset" in fx.map:                           # Effektband (Preset-Modus): als Ganzes, so hell wie sein hellster Punkt
                 fx.set("preset", self._radar_green(fx))
                 if "dimmer" in fx.map:
-                    fx.set("dimmer", 255 * max(lv) * self.master)
+                    fx.set("dimmer", 255 * (max(lv) ** self.gamma) * self.master)
                 continue
             if zs:
                 for zi, z in enumerate(zs):
@@ -1476,12 +1511,14 @@ class Show:
                     green = "g" in z and z["g"] not in fx.dead
                     if green:
                         self.paint(fx, zi, 0, v, 0)
+                    elif not any(c in z for c in ("r", "g", "b", "w")) and "uv" in z:
+                        self.paint(fx, zi, 0, 0, 0, uv=v)    # reine UV-Leiste (29.11.2026: blieb dunkel)
                     elif "w" in z:
                         self.paint(fx, zi, 0, 0, 0, w=v)
                     else:
                         self.paint(fx, zi, v, v, v)
-            elif "dimmer" in fx.map:                         # ohne Farbzellen (Moving Head): weiss bzw. gruenes Farbrad
-                fx.set("dimmer", 255 * max(lv) * self.master)
+            elif "dimmer" in fx.map:                         # ohne Farbzellen (Moving Head): weiss bzw. gruenes Farbrad, Helligkeits-
+                fx.set("dimmer", 255 * (max(lv) ** self.gamma) * self.master)   # kurve wie paint (29.11.2026: blieb lange hell)
                 if "shutter" in fx.map:
                     fx.set("shutter", 255)
                 if "colorwheel" in fx.map:
@@ -2293,7 +2330,7 @@ class Show:
         drop = self.state == "drop"
         # Center-Beam (am Geraet geprueft 28.11.2026): Kanal 16 Helligkeit, Kanal 3 Drehung (0 bis 10 steht, ab 11 dreht er)
         parts = (fx.name in self.scene_parts                      # Licht-Mix ueber die Teile (scenes.py): die Szene setzt sie;
-                 or self.sync_test)                               # Testpuls: der setzt Center-Beam und Ringe selbst (29.11.2026)
+                 or self.sync_test or self.radar is not None)     # Testpuls, Radar: setzen Center-Beam und Ringe selbst (29.11.2026)
         if "center_beam" in fx.map and not parts:
             lvl = 0 if (idle or stop) else (255 if drop else (90, 150, 210, 255)[tier])
             fx.set("center_beam", int(lvl * self.master))
@@ -3792,7 +3829,8 @@ class Show:
                 "sync_test": self.sync_test, "av_lead_on": self.av_lead_on, "warn_hide": self.warn_hide, "av_offset_ms": round(self.cfg["av_offset_ms"]),
                 "av_input": self._av_key or "", "av_offsets": self.av_offsets, "version": self.version_text,
                 "update": self.updater.status() if self.updater is not None else None,
-                "radar": self.radar.info() if self.radar is not None else None,
+                "radar": dict(self.radar.info(), px={n: (e[0].count if e[0].ready else (e[0].err or "liest")) for n, e in self.radar_px.items()})
+                if self.radar is not None else None,
                 "out_list": self.out_list(), "sync_only": self.sync_only,
                 "freeze": self.freeze, "color_freeze": self.color_freeze, "build": self.build_t0 is not None, "build_p": round(self.build_p, 2),
                 "fog_on": self._fog_clock() < self.fog_end,
@@ -4083,8 +4121,11 @@ class Show:
         if self.radar is not None and self.override is None:   # Radar (29.11.2026): Winkel zur Zeit zeit, Umdrehung, Helligkeit des TV
             rr = self.radar
             tvl = rr.levels("api_anzeige", wall - tv)
+            tp = rr.pts.get("api_anzeige")
             d["radar"] = {"winkel": round(math.degrees(rr.angle(wall - tv)), 1), "umdrehungS": rr.period, "nachleuchtenS": rr.glow,
-                          "hell": round(max(tvl), 3) if tvl else None}
+                          "hell": round(max(tvl), 3) if tvl else None,
+                          "tvWinkel": round(math.degrees(tp[len(tp) // 2][2]), 1) if tp else None,   # Mitte des Fernsehers: das
+                          "schnitt": round(rr.cut(), 4)}                                                    # Dashboard rechnet selbst weiter
         if self.blitz:                                     # Blitze pro Sekunde, genau wie das Licht blitzt (mit der Grenze ohne Erlaubnis)
             d["strobeHz"] = round(float(self._blitz_rate()), 2)
         if self.build_t0 is not None:                      # Stand der WOW!-Steigerung, derselbe Wert, mit dem das Licht rechnet
@@ -5170,6 +5211,7 @@ def main():
     from dmx import make_sender as _mk
     out = Output(rig, lambda ip: _mk(rig, ip, a.dry_run))
     show.output = out
+    show.pixel_dry = a.dry_run                                  # Radar: Effektband per DDP nur im echten Betrieb
     from wled_matrix import Matrix                              # Pixel-Matrix (Einstellung pm_on, Standard aus)
     show.matrix = Matrix(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "matrix.json") if a.settings else None,
                          dry=a.dry_run)
