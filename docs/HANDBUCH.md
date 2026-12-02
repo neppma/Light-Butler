@@ -546,9 +546,9 @@ Die Seite **Fixtures** (**⚙** → **Fixtures**) zeigt jedes Gerät mit Name, N
 
 ### Raumplan
 
-Auf der Seite **Raumplan** (Menü **☰**) zeichnest du ein, wo deine Geräte im Raum stehen. Aufs Licht wirkt der Plan nicht direkt, aber der Show-Assistent nutzt ihn.
+Auf der Seite **Raumplan** (Menü **☰**) zeichnest du ein, wo deine Geräte im Raum stehen. Aufs Licht wirkt der Plan nicht direkt, aber der Show-Assistent nutzt ihn. Tippst du ein Gerät im Plan an (ohne es zu ziehen), leuchtet es am echten Licht 3 Sekunden hell weiß auf, so findest du heraus, welches welches ist (Haken **Antippen leuchtet**).
 
-**Radar:** Der Knopf **Radar** lässt von der Raummitte einen Strahl im Uhrzeigersinn kreisen, wie auf dem Radarschirm im Tower. Jedes Gerät, über das er streicht, leuchtet grün auf (kann es kein Grün, weiß) und glimmt dann ab; Streifen leuchten Stück für Stück (das Effektband sogar LED für LED; damit der Strahl richtig herum läuft, beim Streifen im Raumplan mit **Richtung umdrehen** einstellen, wo LED 1 ist), das Nanoleaf Panel für Panel, die Pixel-Matrix zeigt einen Radarschirm, ein Fernseher am Takt bekommt Winkel und Helligkeit. Es zählt der gespeicherte Plan. Noch einmal tippen oder AUTO beendet es, BLACKOUT geht vor, Laser und Nebel bleiben aus. Umdrehung und Nachleuchten stellst du in den Einstellungen unter Radar ein. Mit dem Haken **Ping** spielt der Browser jedes Mal, wenn der Strahl über das Nanoleaf fährt (ohne Nanoleaf im Plan: oben), einen Sonar-Ping mit Echo wie im U-Boot.
+**Radar:** Der Knopf **Radar** lässt von der Raummitte einen Strahl im Uhrzeigersinn kreisen, wie auf dem Radarschirm im Tower. Jedes Gerät, über das er streicht, leuchtet grün auf (kann es kein Grün, weiß) und glimmt dann ab; Streifen leuchten Stück für Stück (das Effektband sogar LED für LED; damit der Strahl genau stimmt, das Band einmal **einmessen**: Stück im Raumplan antippen, **Einmessen**, den hellen Punkt am echten Band mit dem Regler an Ende A bzw. B des Stücks schieben und dort **Ende A = diese LED** bzw. **Ende B = diese LED** tippen, dann Speichern; geht das Band in der Mitte einer Wand oder um eine Ecke weiter, mit „+ Stück“ teilen und jedes Stück einmessen), das Nanoleaf Panel für Panel, die Pixel-Matrix zeigt einen Radarschirm, ein Fernseher am Takt bekommt Winkel und Helligkeit. Es zählt der gespeicherte Plan. Noch einmal tippen oder AUTO beendet es, BLACKOUT geht vor, Laser und Nebel bleiben aus. Umdrehung, Nachleuchten und die Länge des grünen Streifens am Effektband (Standard 2 m) stellst du in den Einstellungen unter Radar ein. Mit dem Haken **Ping** spielt der Browser jedes Mal, wenn der Strahl über das Nanoleaf fährt (ohne Nanoleaf im Plan: oben), einen Sonar-Ping mit Echo wie im U-Boot.
 
 1. Raumgröße in Metern eintragen.
 2. Geräte aus **Noch nicht im Plan** antippen und an ihren Platz ziehen.
@@ -571,6 +571,7 @@ Unter **⚙** → **Geräte und Ausgänge** → **Verbindungen** siehst du alle 
 - **WLED:** In WLED muss die **Übergangszeit auf 0** stehen, und Presets dürfen keinen eigenen Übergang enthalten, sonst blitzt der Streifen nicht im Takt.
 - **Nanoleaf koppeln** (unter **Verbindungen**): IP eintragen, am Nanoleaf den Ein-Knopf 5 bis 7 Sekunden halten, bis die LEDs blinken, dann innerhalb von 30 Sekunden **Koppeln** tippen. Der Light-Butler holt sich den Schlüssel und liest die Panels, nach dem Neustart leuchten sie mit. Das geht auch zum neu Koppeln.
 - **Nanoleaf:** Adresse und Schlüssel änderst du auch unter **Fixtures** → **Bearbeiten**. Kommen die Panels beim Strobe nicht mit, die **Strobe-Grenze: Nanoleaf** senken.
+- **Effektband:** Unter **Einstellungen** → **Geräte und Ausgänge** → **Effektband: Effekte und Vorschau** (unten bei Geräte) rechnet der Light-Butler eigene Effekte für einen WLED-Streifen, in den Farben der Show und im Takt. Oben siehst du eine Vorschau, mit **Ausprobieren** spielst du jeden Effekt mit künstlicher Musik durch, ohne dass am Band etwas passiert. **Eigene Effekte** schaltet sie am Band ein, **WLED-Presets** wieder zurück. Damit die Effekte richtig durch den Raum laufen, zeichnest du das Band im Raumplan ein und misst es ein.
 - **Pixel-Matrix:** Eine WLED mit 2D-Matrix (zum Beispiel 32 × 32 LEDs) zeigt eigene Muster zur Musik: Plasma, Ringe auf den Beat, Pegel, Funken, Tunnel, dazu Schlange (Tunnel mit Kurven), Raster (Kacheln blitzen im Takt), Scanner (Balken schießen durchs Bild), Explosion (Funkenring bei jedem Kick), Kaleidoskop und Glitch (Bild kurz gestört). **Auto** wechselt nach der Musik: im Aufbau Scanner, beim Drop Explosion und Raster, sonst je Phrase ein anderes Muster (alle der Reihe nach, auch der Scanner). Wirken dunkle Stellen an der Matrix heller als in der Vorschau, stellst du **Kontrast (Gamma)** höher (Standard 2,2). **Folgt Lautstärke** (Standard 70 %) macht leise Stellen dunkler und laute ganz hell, schnell wie die Musik; 0 = aus. **Liedtext** (Standard aus): Gibt es zum Lied einen Liedtext mit Zeiten (wie die Zeile im Hauptpanel), zeigt die Matrix die gesungene Zeile als Laufschrift oder Wort für Wort, nur im Refrain (Zeilen, die im Lied mehrmals vorkommen) oder immer. Unter **Einstellungen** → **Pixel-Matrix** gibst du die Adresse ein (oder **Im Netz suchen**: alle WLEDs im Netz in einer Auswahl, Matrizen zuerst, die Größe wird übernommen), siehst eine Vorschau und schaltest **Senden** ein. Mit dem **Testbild** prüfst du Drehung und Verkabelung. Läuft ein Lied, blendet die Matrix ab und zu für ein paar Sekunden das Cover, das Bild des Interpreten und das Album-Cover ein (nur was es gibt), danach kommt wieder der Effekt. Dazu läuft eine **Laufschrift** mit Interpret, Titel und Album: A eine große Zeile, B drei kleine Zeilen, C Cover mit Laufband, D Wort für Wort im Takt, **Auto** jedes Mal eine andere der vier (Wahl und Tempo auf der Seite Pixel-Matrix). Bei Stille wird die Matrix dunkel. Was mit den Bildern ist (kein Lied, geladen, kein Bild), steht auf der Seite unter der Vorschau. Standard ist aus; ohne Strobe-Erlaubnis löst die Musik höchstens zweimal pro Sekunde etwas Neues aus. Antwortet die Matrix nicht (ausgeschaltet, ausgesteckt), pausiert das Senden, bis sie wieder da ist; mit Senden aus wird sie weder geprüft noch gemeldet.
 
 ### HomeMatic (Haus)
@@ -586,11 +587,11 @@ Im Bereich **Haus** (unter **Verbindungen**) schaltest du Raumlicht und Steckdos
 
 ### DMX-Monitor
 
-Der **DMX-Monitor** (**⚙** → **Technik**) zeigt alle 512 Kanäle so, wie sie gerade hinausgehen, nur zum Ansehen.
+Der **DMX-Monitor** (**⚙** → **Geräte und Ausgänge**, unten bei **Technik**) zeigt alle 512 Kanäle so, wie sie gerade hinausgehen, nur zum Ansehen.
 
 ### DMX-Debugger
 
-Mit dem **DMX-Debugger** (**⚙** → **Technik**) setzt du jeden DMX-Kanal einzeln, um ein Gerät zu erforschen.
+Mit dem **DMX-Debugger** (**⚙** → **Geräte und Ausgänge**, unten bei **Technik**) setzt du jeden DMX-Kanal einzeln, um ein Gerät zu erforschen.
 
 **Achtung:** Der DMX-Debugger arbeitet **ohne alle Sperren**, auch für Laser, Nebelmaschine und die Mode- und Reset-Kanäle der Geräte.
 
@@ -598,7 +599,13 @@ Mit dem **DMX-Debugger** (**⚙** → **Technik**) setzt du jeden DMX-Kanal einz
 - Schalte die Nebelmaschine beim Testen am besten stromlos.
 - Teste keine Strobe-Kanäle, wenn empfindliche Menschen im Raum sind.
 - Der Taster **Kurz dunkel** (oder die Leertaste) setzt alle Kanäle auf 0, solange du hältst.
+
+**Reaktionstest** (unten auf derselben Seite, mit allen Sicherheitsgrenzen): Für Geräte, die zu langsam oder gar nicht reagieren, spielt er auf einem Gerät acht Muster je 5 Sekunden in Grün: A hart an und aus, B eine Rampe, die sich in jedem Bild ändert, C dieselbe Rampe in kurzen Stufen, D hart an und aus mit Mode 0, E und F wie beim Radar hart an und dann in Stufen dunkler (E kurze, F doppelt so lange Stufen), G und H im Ablauf des Radars nacheinander an und aus (G mit Mode 5, H mit Mode 0). Tippe ein Muster an, es läuft bis zum nächsten oder bis Stopp; **Alle der Reihe nach** spielt sie je 5 Sekunden. In der Auswahl stehen auch „Alle … gleichzeitig“: dann laufen die Muster auf allen Geräten dieses Typs zugleich. Welche Muster das Gerät sauber zeigt, verrät, woran es hakt. Der Debugger oben muss dafür aus sein.
 - BLACKOUT geht immer vor. Der Debugger geht beim Schließen der Seite und nach 2 Sekunden ohne Verbindung aus.
+
+### Geräte reagieren träge
+
+Manche einfachen Geräte nehmen neue Werte nur an, wenn das DMX-Signal kurz stillsteht. Unter Einstellungen → Geräte und Ausgänge → Gruppe **Ausgabe** gibst du ihnen mit **DMX-Ruhe** diese Pause. Nimm den kleinsten Wert, bei dem sie gut mitmachen: Je größer er ist, desto stufiger werden weiche Verläufe. 0 schaltet die Pause aus.
 
 ### Ton und Licht abgleichen
 
@@ -614,7 +621,7 @@ Der Wert gilt für den gerade gewählten Audio-Eingang; oben im Bereich steht, �
 
 ### Eichstück
 
-Das **Eichstück** (**⚙** → **Technik**) prüft, wie gut der Light-Butler Musik erkennt.
+Das **Eichstück** (**⚙** → **Ton und Musik**) prüft, wie gut der Light-Butler Musik erkennt.
 
 - Es ist ein Prüfstück von 3 Minuten mit festen Abschnitten: Stille, Musik ohne Beat, Beat, Break, Aufbau, Drop und ein weicher Beat.
 - Spiel es auf dem Gerät ab, dessen Ton zum Light-Butler kommt, in normaler Lautstärke und ohne andere Musik dazu.
@@ -633,7 +640,7 @@ Das Zahnrad **⚙** oben öffnet die Seite **Einstellungen**. Sie beginnt mit ei
 
 | Bereich | Inhalt |
 | --- | --- |
-| **Geräte und Ausgänge** | Verbindungen (DMX, Art-Net, WLED, Nanoleaf, Link), Ausgabe, Pixel-Matrix, Fixtures, Raumplan, DMX-Monitor, DMX-Debugger |
+| **Geräte und Ausgänge** | Verbindungen (DMX, Art-Net, WLED, Nanoleaf, Link), Ausgabe, Pixel-Matrix, Effektband, Fixtures, Raumplan, DMX-Monitor, DMX-Debugger |
 | **Ton und Musik** | Audio-Eingang, Musikordner und NAS, Eingang und Stille, Mixxx-Vorhersage, Showmanager, Titelerkennung |
 | **Wie das Licht reagiert** | wie AUTO die Musik deutet: Kick und Beat, Energie, Farbe, Phasen, Stufen, weiße Blitze, Szenen-Automatik, Ambiente, Eichstück |
 | **Sicherheit** | Strobe-Erlaubnis, Laser und Nebel in Shows, Licht-Verzögerung, Nebel, Laser |

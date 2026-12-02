@@ -51,10 +51,13 @@
         el('line', { x1: -it.len / 2, y1: 0, x2: it.len / 2, y2: 0, stroke: c, 'stroke-width': on ? 0.12 : 0.08, 'stroke-linecap': 'round' }, g);
         el('line', { x1: -it.len / 2, y1: 0, x2: it.len / 2, y2: 0, stroke: 'transparent', 'stroke-width': 0.22 }, g);
         el('circle', { cx: 0, cy: 0, r: 0.1, fill: c, stroke: on ? '#fff' : 'none', 'stroke-width': 0.03 }, g);
-        if (on) {                                        // ausgewaehlter Streifen: wo Pixel 1 ist (Richtung umdrehen)
-          const sx = it.rev ? it.len / 2 : -it.len / 2;
-          el('circle', { cx: sx, cy: 0, r: 0.12, fill: '#fff' }, g);
-          const one = el('text', { x: sx, y: 0.045, 'font-size': 0.14, 'text-anchor': 'middle', fill: '#000' }, g); one.textContent = '1';
+        if (on) {                                        // ausgewaehlter Streifen: Enden A und B (Einmessen), sonst wo Pixel 1 ist
+          const dd = byName(k), ab = dd && dd.pixels;
+          const marks = ab ? [[-it.len / 2, 'A'], [it.len / 2, 'B']] : [[it.rev ? it.len / 2 : -it.len / 2, '1']];
+          for (const [sx, tx] of marks) {
+            el('circle', { cx: sx, cy: 0, r: 0.12, fill: '#fff' }, g);
+            const one = el('text', { x: sx, y: 0.045, 'font-size': 0.14, 'text-anchor': 'middle', fill: '#000' }, g); one.textContent = tx;
+          }
         }
       } else {
         el('line', { x1: 0, y1: 0, x2: 0.32, y2: 0, stroke: c, 'stroke-width': 0.03, opacity: 0.8 }, g);   // Blickrichtung
@@ -138,16 +141,91 @@
         sel = d.name + '#' + n;
       }, 'Ein weiteres Stück desselben Streifens, zum Beispiel das zweite Segment des Effektbands'));
     }
-    if (d && (d.line || d.name === 'nanoleaf')) r2.appendChild(btn('Richtung umdrehen', () => { if (it.rev) delete it.rev; else it.rev = true; },
+    if (d && (d.line || d.name === 'nanoleaf' || d.name === 'api_anzeige')) r2.appendChild(btn('Richtung umdrehen', () => { if (it.rev) delete it.rev; else it.rev = true; },
       'Welches Ende der erste Pixel ist (Punkt mit 1): wichtig für das Radar, das das Effektband Pixel für Pixel ansteuert'));
     r2.appendChild(btn('Aus dem Plan', () => { delete room.items[sel]; sel = null; }));
     B.appendChild(r2);
+    if (d && d.pixels && it.len > 0) B.appendChild(calBox(sel, it, d));
     if (isDisp(sel)) {
       const p = document.createElement('p');
       p.className = 'dim';
       p.textContent = 'Anzeige: nur im Plan eingezeichnet, aufs Licht und den Show-Assistenten wirkt sie nicht.';
       B.appendChild(p);
     }
+  }
+
+  // Effektband einmessen (29.11.2026, Wunsch von Markus): ein heller Punkt auf einer LED des echten Bands, mit dem Regler schieben;
+  // steht er am Ende A (bzw. B) dieses Stücks, die LED dort merken. Das Radar legt die LEDs dann genau so auf das Stück.
+  let cal = null, calSend = 0, calTimer = 0, ebCal = null;
+  async function calCmd(v) {
+    try { await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eb_cal: v }) }); }
+    catch (e) { SM.toast('Einmessen: ' + e.message, 4000); }
+  }
+  function calPush() {                                      // hoechstens 10 mal pro Sekunde senden
+    clearTimeout(calTimer);
+    const wait = Math.max(0, 100 - (Date.now() - calSend));
+    calTimer = setTimeout(() => { calSend = Date.now(); if (cal) calCmd({ name: cal.name, px: cal.px }); }, wait);
+  }
+  function calBox(k, it, d) {
+    const box = document.createElement('div');
+    box.className = 'calbox';
+    box.style.cssText = 'margin-top:10px;padding:8px;border:1px solid #2e3550;border-radius:8px';
+    const on = cal && cal.key === k;
+    const count = ebCal && ebCal.name === d.name ? ebCal.count : 0;
+    const max = Math.max(1, (count || 2000) - 1);
+    const head = document.createElement('div');
+    head.innerHTML = '<b>Einmessen (LED für LED)</b> <span class="dim" style="font-size:13px">' +
+      (typeof it.px0 === 'number' || typeof it.px1 === 'number'
+        ? 'Ende A = ' + (typeof it.px0 === 'number' ? 'LED ' + it.px0 : 'noch offen') + ', Ende B = ' + (typeof it.px1 === 'number' ? 'LED ' + it.px1 : 'noch offen')
+        : 'noch nicht eingemessen') + '</span>';
+    box.appendChild(head);
+    const row = document.createElement('div'); row.className = 'row';
+    const go = document.createElement('button');
+    go.textContent = on ? 'Einmessen beenden' : 'Einmessen';
+    go.title = 'Am echten Band leuchtet ein heller Punkt auf einer LED. Mit dem Regler schieben, bis er an Ende A bzw. B dieses Stücks steht (A und B sind im Plan beschriftet).';
+    go.onclick = () => {
+      if (on) { cal = null; calCmd(null); } else { cal = { key: k, name: d.name, px: typeof it.px0 === 'number' ? it.px0 : 0 }; calCmd({ name: d.name, px: cal.px }); }
+      draw();
+    };
+    row.appendChild(go);
+    box.appendChild(row);
+    if (on) {
+      const lab = document.createElement('div');
+      lab.style.cssText = 'margin:6px 0;font-variant-numeric:tabular-nums';
+      const show = () => { lab.textContent = 'LED ' + cal.px + (count ? ' von ' + count : '') + (ebCal && ebCal.err ? ' · ' + ebCal.err : ''); };
+      if (ebCal && ebCal.warn) {                            // WLED verschiebt die LEDs (DMX-Startadresse): Hinweis
+        const w = document.createElement('p'); w.style.cssText = 'color:#ffcf7a;font-size:13px;margin:4px 0'; w.textContent = ebCal.warn; box.appendChild(w);
+      }
+      show();
+      const sl = document.createElement('input');
+      sl.type = 'range'; sl.min = 0; sl.max = max; sl.step = 1; sl.value = cal.px; sl.style.width = '100%';
+      sl.oninput = () => { cal.px = +sl.value; show(); calPush(); };
+      box.appendChild(lab); box.appendChild(sl);
+      const r3 = document.createElement('div'); r3.className = 'row';
+      for (const s of [-10, -1, 1, 10]) {
+        const b = document.createElement('button');
+        b.textContent = (s > 0 ? '+' : '−') + Math.abs(s);
+        b.style.minWidth = '48px';
+        b.onclick = () => { cal.px = Math.max(0, Math.min(max, cal.px + s)); sl.value = cal.px; show(); calPush(); };
+        r3.appendChild(b);
+      }
+      box.appendChild(r3);
+      const r4 = document.createElement('div'); r4.className = 'row';
+      r4.appendChild(btn('Ende A = diese LED', () => { it.px0 = cal.px; }, 'Der Punkt steht am Ende A dieses Stücks'));
+      r4.appendChild(btn('Ende B = diese LED', () => { it.px1 = cal.px; }, 'Der Punkt steht am Ende B dieses Stücks'));
+      r4.appendChild(btn('Einmessung löschen', () => { delete it.px0; delete it.px1; }, 'Wieder nach den Segmenten von WLED'));
+      box.appendChild(r4);
+      const p = document.createElement('p'); p.className = 'dim'; p.style.fontSize = '13px';
+      p.textContent = 'Danach Speichern. Geht das Band in der Mitte einer Wand oder um eine Ecke weiter, mit „+ Stück“ teilen und jedes Stück einzeln einmessen. Nach 60 s ohne Bedienung endet das Einmessen von selbst.';
+      box.appendChild(p);
+    }
+    return box;
+  }
+
+  // Antippen = Geraet leuchtet am echten Licht 3 s weiss auf (30.11.2026, Wunsch von Markus: welcher Wash ist welcher?)
+  function identOn() { try { return localStorage.getItem('raumident') !== '0'; } catch (e) { return true; } }
+  function identify(k) {
+    fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identify: k }) }).catch(() => {});
   }
 
   function pt(e) {
@@ -176,7 +254,10 @@
       setDirty(true);
       draw();
     });
-    const end = () => { drag = null; };
+    const end = () => {
+      if (drag && !drag.moved && identOn()) identify(drag.k);   // angetippt (nicht gezogen): am echten Licht aufleuchten lassen
+      drag = null;
+    };
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
     $('rw').onchange = () => { room.w = clamp(parseFloat($('rw').value) || room.w, 1, 40); setDirty(true); draw(); };
@@ -283,14 +364,23 @@
     }
     radarRaf = requestAnimationFrame(radarFrame);
   }
+  let radarWarned = '';
   function radarShow() {
+    if (radar && radar.warn && radar.warn !== radarWarned) { radarWarned = radar.warn; SM.toast(radar.warn, 9000); }
     $('bradar').textContent = radar ? 'Radar aus' : 'Radar';
     $('bradar').classList.toggle('on', !!radar);
     if (radar && !radarRaf) radarRaf = requestAnimationFrame(radarFrame);
     if (!radar) { lastA = null; radarFrame(); }
   }
   async function radarPoll() {
-    try { const st = await (await fetch('/api/state', { cache: 'no-store' })).json(); radar = st.radar || null; } catch (e) { /* weiter versuchen */ }
+    try {
+      const st = await (await fetch('/api/state', { cache: 'no-store' })).json(); radar = st.radar || null;
+      const was = JSON.stringify(ebCal); ebCal = st.eb_cal || null;
+      if (cal && !ebCal) { cal = null; draw(); }            // von selbst beendet (60 s ohne Bedienung)
+      else if (cal && JSON.stringify(ebCal) !== was && ebCal && (ebCal.count || ebCal.err)) {   // Zahl der LEDs kam: Regler neu
+        const a = document.activeElement; if (!(a && a.type === 'range')) drawSel();
+      }
+    } catch (e) { /* weiter versuchen */ }
     radarShow();
     setTimeout(radarPoll, 1500);
   }
@@ -313,6 +403,8 @@
     draw();
     $('bradar').onclick = radarToggle;
     $('rping').checked = pingOn();
+    $('rident').checked = identOn();
+    $('rident').onchange = () => { try { localStorage.setItem('raumident', $('rident').checked ? '1' : '0'); } catch (e) { /* */ } };
     $('rping').onchange = () => { try { localStorage.setItem('radarping', $('rping').checked ? '1' : '0'); } catch (e) { /* */ } if ($('rping').checked) { audio(); ping(); } };
     radarPoll();
   }

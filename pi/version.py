@@ -22,17 +22,21 @@ def _from_file(base):
     return None
 
 
-def _from_git(base):
+def _from_git(base, timeout=15):
     try:
         r = subprocess.run(["git", "log", "-1", "--format=%cd|%h", "--date=format:%Y-%m-%d %H:%M"], cwd=base,
-                           capture_output=True, text=True, timeout=3)
-        if r.returncode == 0 and "|" in r.stdout:
-            d, h = r.stdout.strip().split("|", 1)
-            dirty = subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=base, capture_output=True, text=True, timeout=3)
-            return {"datum": d, "commit": h + ("+" if dirty.stdout.strip() else ""), "src": "git"}
+                           capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
-        pass
-    return None
+        return None
+    if r.returncode != 0 or "|" not in r.stdout:
+        return None
+    d, h = r.stdout.strip().split("|", 1)
+    try:                                                   # ungespeicherte Aenderungen: "+". Dauert das zu lange (grosser
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "."], cwd=base,   # Projektordner),
+                               capture_output=True, text=True, timeout=timeout).stdout.strip()   # trotzdem schreiben, ohne "+"
+    except (OSError, subprocess.SubprocessError):          # (29.11.2026: der Stand am Pi blieb alt, weil nach 3 s abgebrochen)
+        dirty = ""
+    return {"datum": d, "commit": h + ("+" if dirty else ""), "src": "git"}
 
 
 def _from_mtime(base):
@@ -72,4 +76,6 @@ if __name__ == "__main__":                                  # deploy.sh: python3
         g = _from_git(HERE)
         if g:
             write(os.path.join(HERE, FILE), g["datum"], g["commit"])
+        else:
+            print("Stand nicht aus git lesbar, VERSION bleibt", file=sys.stderr)
     print(info()["text"])

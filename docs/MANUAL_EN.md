@@ -546,9 +546,9 @@ The page **Fixtures** (**⚙** → **Fixtures**) shows every device with name, n
 
 ### Room plan
 
-On the page **Room plan** (menu **☰**) you draw where your devices stand in the room. The plan does not affect the light directly, but the show assistant uses it.
+On the page **Room plan** (menu **☰**) you draw where your devices stand in the room. The plan does not affect the light directly, but the show assistant uses it. If you tap a device in the plan (without dragging it), it lights up bright white on the real light for 3 seconds, so you find out which is which (tick **Antippen leuchtet**).
 
-**Radar:** the button **Radar** lets a beam circle clockwise from the middle of the room, like on a radar screen in the tower. Every device it sweeps over lights up green (white if it cannot do green) and then fades; strips light up piece by piece (the effect strip even LED by LED; so the beam runs the right way, set where LED 1 is with **Richtung umdrehen** (reverse direction) on the strip in the room plan), the Nanoleaf panel by panel, the pixel matrix shows a radar screen, a TV following the beat gets the angle with its brightness. The saved plan counts. Tap again or AUTO ends it, BLACKOUT wins, laser plus fog stay off. Set the rotation time plus the afterglow in the settings under Radar. With the tick **Ping** the browser plays a sonar ping with echo like in a submarine every time the beam passes the Nanoleaf (without a Nanoleaf in the plan: at the top).
+**Radar:** the button **Radar** lets a beam circle clockwise from the middle of the room, like on a radar screen in the tower. Every device it sweeps over lights up green (white if it cannot do green) and then fades; strips light up piece by piece (the effect strip even LED by LED; so the beam matches exactly, calibrate the strip once: tap the piece in the room plan, **Einmessen** (calibrate), move the bright dot on the real strip with the slider to end A or B of the piece and tap **Ende A = diese LED** or **Ende B = diese LED** there, then save; if the strip continues in the middle of a wall or around a corner, split it with “+ Stück” and calibrate each piece), the Nanoleaf panel by panel, the pixel matrix shows a radar screen, a TV following the beat gets the angle with its brightness. The saved plan counts. Tap again or AUTO ends it, BLACKOUT wins, laser plus fog stay off. Set the rotation time, the afterglow plus the length of the green trail on the effect strip (default 2 m) in the settings under Radar. With the tick **Ping** the browser plays a sonar ping with echo like in a submarine every time the beam passes the Nanoleaf (without a Nanoleaf in the plan: at the top).
 
 1. Enter the room size in metres.
 2. Tap devices in the list of those missing from the plan and drag them to their place.
@@ -571,6 +571,7 @@ Under **⚙** → **Devices and outputs** → **Connections** you see all networ
 - **WLED:** in WLED the **transition time must be 0**, and presets must have no transition of their own, otherwise the strip does not flash on the beat.
 - **Pair Nanoleaf** (under **Connections**): enter the IP, hold the power button on the Nanoleaf for 5 to 7 seconds until the LEDs flash, then tap **Pair** within 30 seconds. The Light-Butler fetches the key and reads the panels; after the restart they light along. This also works for pairing again.
 - **Nanoleaf:** you can also change address and key under **Fixtures** → **Edit**. If the panels cannot keep up with strobe, lower the **strobe limit for Nanoleaf**.
+- **Effect strip:** Under **Settings** → **Devices** → **Effect strip: effects and preview** (at the bottom under devices), the Light-Butler computes its own effects for a WLED strip, in the colours of the show plus in time with the beat. At the top you see a preview, with **Try out** you play every effect with artificial music without anything happening on the strip. **Own effects** turns them on at the strip, **WLED presets** goes back. For the effects to run through the room correctly, draw the strip in the room plan, then calibrate it.
 - **Pixel matrix:** a WLED with a 2D matrix (for example 32 × 32 LEDs) shows patterns of its own to the music: plasma, rings on the beat, level, sparks, tunnel, plus snake (tunnel with curves), grid (tiles flash on the beat), scanner (bars shoot across), explosion (ring of sparks on every kick), kaleidoscope, glitch (picture briefly disturbed). **Auto** changes with the music: scanner in the build-up, explosion with grid at the drop, otherwise another pattern each phrase (all in turn, the scanner too). If dark areas look brighter on the matrix than in the preview, raise **Contrast (gamma)** (default 2.2). **Follows loudness** (default 70 %) makes quiet passages darker, loud ones fully bright, as fast as the music; 0 = off. **Lyrics** (default off): if the song has lyrics with times (like the line in the main panel), the matrix shows the sung line as scrolling text or word by word, only in the chorus (lines that occur several times in the song) or always. Under **Settings** → **Pixel matrix** you enter the address (or **Im Netz suchen**, search network: all WLEDs in the network in a list, matrices first, the size is taken over), see a preview and switch **Send** on. The **test picture** checks rotation and wiring. While a song plays, the matrix now and then shows the cover, the artist picture, the album cover for a few seconds each (only those that exist), then the effect returns. A **scrolling text** with artist, title, album comes with it: A one big line, B three small lines, C cover with a band, D word by word on the beat, **Auto** a different one of the four each time (choice, speed on the page pixel matrix). During silence the matrix goes dark. The state of the pictures (no song, loaded, no picture) is shown on the page below the preview. Off by default; without strobe permission the music triggers something new at most twice a second. If the matrix does not answer (switched off, unplugged), sending pauses until it is back; with sending off it is neither checked nor reported.
 
 ### HomeMatic (Home)
@@ -586,11 +587,11 @@ In the section **Home** (under **Connections**) you switch room light and socket
 
 ### DMX monitor
 
-The **DMX monitor** (**⚙** → **Tools**) shows all 512 channels as they are going out right now, for viewing only.
+The **DMX monitor** (**⚙** → **Devices and outputs**, below under **Tools**) shows all 512 channels as they are going out right now, for viewing only.
 
 ### DMX debugger
 
-With the **DMX debugger** (**⚙** → **Tools**) you set each DMX channel on its own to explore a device.
+With the **DMX debugger** (**⚙** → **Devices and outputs**, below under **Tools**) you set each DMX channel on its own to explore a device.
 
 **Caution:** the DMX debugger works **without any locks**, also for lasers, fog machine and the mode and reset channels of the devices.
 
@@ -598,7 +599,13 @@ With the **DMX debugger** (**⚙** → **Tools**) you set each DMX channel on it
 - Best disconnect the fog machine from power while testing.
 - Do not test strobe channels when sensitive people are in the room.
 - The push button **Kurz dunkel** (briefly dark, or the space bar) sets all channels to 0 while you hold it.
+
+**Reaction test** (at the bottom of the same page, with all safety limits): for devices that react too slowly or not at all, it plays eight patterns of 5 seconds each in green on one device: A hard on plus off, B a ramp that changes in every frame, C the same ramp in short steps, D hard on plus off with mode 0, E and F like the radar hard on and then darker in steps (E short, F twice as long steps), G and H one after the other on and off like the radar (G with mode 5, H with mode 0). Tap a pattern, it runs until the next one or until stop; **Alle der Reihe nach** (all in turn) plays each for 5 seconds. The selection also offers “Alle … gleichzeitig” (all at once): then the patterns run on all devices of this type together. Which patterns the device shows cleanly tells what the problem is. The debugger above must be off for it.
 - BLACKOUT always takes priority. The debugger switches off when the page is closed and after 2 seconds without connection.
+
+### Devices react slowly
+
+Some simple devices only take new values when the DMX signal rests briefly. Under settings → devices → group **Output**, **DMX-Ruhe** (DMX rest) gives them this pause. Use the smallest value at which they respond well: the larger it is, the more stepped soft fades become. 0 turns the pause off.
 
 ### Matching sound and light
 
@@ -614,7 +621,7 @@ The value applies to the audio input currently chosen; the top of the box shows 
 
 ### Test piece
 
-The **test piece** (**⚙** → **Tools**) checks how well the Light-Butler detects music.
+The **test piece** (**⚙** → **Sound and music**) checks how well the Light-Butler detects music.
 
 - It is a test track of 3 minutes with fixed sections: silence, music without a beat, beat, break, build-up, drop plus a soft beat.
 - Play it on the device whose sound reaches the Light-Butler, at normal volume, with no other music.

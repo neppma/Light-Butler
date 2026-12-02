@@ -34,6 +34,7 @@ G_FOG = "Nebel"
 G_VEGA = "Moving-Head-Strahl"
 G_MATRIX = "Pixel-Matrix"
 G_RADAR = "Radar"
+G_BAND = "Effektband (Werte)"
 
 DEFS = [
     # ---- Eingang und Stille -----------------------------------------------------------------
@@ -288,6 +289,8 @@ DEFS = [
       0.0, 0.0, 1.0, 1.0, "switch:verbunden|getrennt"),
     P(G_OUT, "light_delay_ms", "Licht-Verzoegerung", "Das ganze Licht (DMX, WLED, Nanoleaf) geht so viele Millisekunden spaeter hinaus. Zum Ausgleich, wenn die Musik spaeter zu hoeren ist als der Licht-Rechner sie hoert, zum Beispiel ueber einen Bluetooth-Lautsprecher (etwa 150 bis 250). Schritte zu 25 ms (ein Licht-Bild). BLACKOUT, Laser aus und Nebel aus wirken trotzdem sofort. 0 = wie frueher.",
       0.0, 0.0, 1000.0, 25.0, "ms"),
+    P(G_OUT, "dmx_rest_ms", "DMX-Ruhe", "Manche Geraete (zum Beispiel einfache LED-Washes) nehmen neue Werte nur an, wenn das ganze DMX-Bild kurz stillsteht. Die DMX-Kette aendert sich dann nur alle so viele Millisekunden. Groesser = solche Geraete reagieren besser, weiche Verlaeufe und Bewegungen werden aber stufiger, sehr kurze Lichtakzente koennen ausfallen. Blitz, Burst und BLACKOUT wirken sofort, Laser und Nebel gehen sofort aus. 0 = wie frueher (jedes Bild).",
+      0.0, 0.0, 150.0, 25.0, "ms"),
     P(G_OUT, "av_offset_ms", "Ton-Licht-Versatz", "Abgleich von Ton und Licht (Einstellungen, Ton und Licht abgleichen, mit Testbeat und Testpuls). Minus: das Licht kommt so viel frueher als der gehoerte Schlag (der Light-Butler rechnet den naechsten Schlag aus dem Takt voraus, nur bei gleichmaessigem Takt; sonst wie bisher). Plus: das Licht kommt so viel spaeter (wie die Licht-Verzoegerung, zusaetzlich). 0 = wie frueher.",
       0.0, -300.0, 300.0, 10.0, "ms"),
     P(G_OUT, "sm_light_ms", "Showmanager: Licht-Versatz", "Programmierte Shows: So viele Millisekunden laeuft das Licht der Musik voraus (negativ: hinterher). Zum Ausgleich von Verzoegerungen, zum Beispiel Bluetooth-Lautsprecher (etwa +150 bis +250) oder langsamer Moving-Head.",
@@ -413,7 +416,14 @@ DEFS = [
       0.25, 0.0, 0.6, 0.05, ""),
     # ---- Pixel-Matrix (WLED, DDP) ----------------------------------------------------------------
     P(G_RADAR, "radar_s", "Radar: eine Umdrehung", "So lange braucht der Radar-Strahl (Knopf Radar im Raumplan) fuer eine Runde.", 4.0, 1.0, 20.0, 0.5, "s"),
+    P(G_RADAR, "radar_band_m", "Radar: Streifen am Effektband", "So lang zieht der gruene Streifen hinter dem Strahl am Effektband nach (LED fuer LED). Der Strahl ist nicht ueberall gleich schnell, deshalb rechnet der Light-Butler fuer jede LED aus, wie schnell sie ausgeht.", 2.0, 0.3, 8.0, 0.1, "m"),
     P(G_RADAR, "radar_glow", "Radar: Nachleuchten", "So schnell glimmt ein Geraet ab, nachdem der Strahl es ueberstrichen hat (Zeit, bis es auf gut ein Drittel abgeklungen ist).", 1.5, 0.2, 6.0, 0.1, "s"),
+    P(G_BAND, "band_on", "Effektband: eigene Effekte", "An: Der Light-Butler rechnet die Effekte fuer das Effektband selbst, LED fuer LED (DDP), in den Farben der Show und im Takt. Die Automatik, Knoepfe, Szenen und Shows bleiben, sie waehlen den passenden eigenen Effekt statt des WLED-Presets. Antwortet das Band nicht, laufen die Presets wie bisher. Aus = wie frueher.",
+      0.0, 0.0, 1.0, 1.0, "switch:Presets|eigene Effekte"),
+    P(G_BAND, "band_effect", "Effektband: Effekt", "Auto folgt der Show (Preset-Wahl, Aufbau, Drop). Sonst immer dieser Effekt.", 0.0, 0.0, 24.0, 1.0,
+      "switch:Auto|Farbfläche|Farbwolken|Sternenhimmel|Pegel|Welle|Taktpuls|Scanner|Karussell|Aufbau|Explosion|Regen|Feuer|Regenbogen|Spektrum|Bälle|Disco|Gewitter|Pingpong|Spirale|Zusammenprall|Feuerwerk|Wirbel|Farbsturz|Wandwechsel"),
+    P(G_BAND, "band_bright", "Effektband: Helligkeit", "Hoechste Helligkeit der eigenen Effekte. General Dimmer und Gruppen-Regler wirken zusaetzlich.", 0.8, 0.05, 1.0, 0.05, ""),
+    P(G_BAND, "band_gamma", "Effektband: Kontrast (Gamma)", "LEDs zeigen dunkle Stellen heller als ein Bildschirm. Groesser = dunkle Stellen dunkler.", 2.2, 1.0, 3.0, 0.1, ""),
     P(G_MATRIX, "pm_on", "Pixel-Matrix ansteuern", "An: Der Light-Butler rechnet eigene Muster fuer eine WLED-Matrix (Adresse auf der Seite Pixel-Matrix) und schickt sie 40-mal pro Sekunde per DDP (UDP 4048). Aufs uebrige Licht wirkt das nie. Aus: nichts wird gesendet, WLED zeigt nach kurzer Zeit wieder sein eigenes Programm.",
       0.0, 0.0, 1.0, 1.0, "switch:aus|an"),
     P(G_MATRIX, "pm_pattern", "Pixel-Matrix: Muster", "Auto waehlt nach der Musik (Ruhe: Plasma, Break: Kaleidoskop, Aufbau: Scanner ueber dem Tunnel, Drop: Explosion und Strobo-Raster, je Phrase ein anderes Muster). Schlange: Tunnel mit Kurven. Raster: Kacheln blitzen auf den Beat. Scanner: Balken schiessen durchs Bild. Explosion: Funkenring bei jedem Kick. Kaleidoskop: gespiegelte Blume, dreht sich im Takt. Glitch: Bild wird kurz gestoert. Testbild: oben links rot, oben rechts gruen, unten links blau, Pfeil nach oben, damit Drehung und Reihenfolge stimmen.",

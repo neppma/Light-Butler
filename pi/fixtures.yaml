@@ -38,7 +38,9 @@ types:
 
   led_4in1_rgbuv:                # 8 Kanaele
     channels: 8
-    blitz: false                                           # NICHT im allgemeinen Strobe (Blitz-Knopf, Strobo-Burst, WOW!): Dimmer ein/aus ist zu langsam, sie bleiben dunkel
+    dmx_hold: 0.1                                          # 30.11.2026 Reaktionstest: Werte, die sich in jedem Bild aendern, setzen sie nicht um (leuchten durch), 0,1 s gehaltene Stufen schon; aus geht sofort
+    blitz_max_hz: 5                                        # 30.11.2026: blitzen mit (Blitz-Knopf, Strobo-Burst, WOW!) bis 5/s; vorher blitz: false
+                                                           # ("Dimmer zu traege"), der Grund war der Stoerfilter (dmx_hold), nicht der Dimmer
     hw_strobe: {param: mode, value: 230, unlock: [mode], speed: {param: speed, lo: 120, hi: 255}, set: {dimmer: 255, colorwheel: 0}}
     # Einzel-Strobe der 4in1-Washes ueber das Strobe-Programm: CH1 Mode 201-255 (hier 230, die Grenze 10 wird dafuer
     # nur waehrend des Strobes aufgehoben), CH2 = feste Farbe (colorwheel, 0 = erster Farbwert, bei Bedarf aendern),
@@ -454,7 +456,7 @@ fixtures:
   - {name: rgbuv_7, nr: 7, label: LED 15Wx3 4in1 RGBUV, type: led_4in1_rgbuv, address: 81,  group: wash}
   - {name: rgbuv_8, nr: 8, label: LED 15Wx3 4in1 RGBUV, type: led_4in1_rgbuv, address: 101, group: wash}
   - {name: rgbuv_10, nr: 10, label: LED 15Wx3 4in1 RGBUV, type: led_4in1_rgbuv, address: 121, group: wash}
-  - {name: rgbuv_11, nr: 11, label: LED 15Wx3 4in1 RGBUV, type: led_4in1_rgbuv, address: 141, group: wash, dead: [g, b]}   # Gruen und Blau defekt
+  - {name: rgbuv_11, nr: 11, label: LED 15Wx3 4in1 RGBUV, type: led_4in1_rgbuv, address: 141, group: wash}
   # Spot, Laser, Effekte
   - name: vega
     nr: 4
@@ -481,7 +483,7 @@ fixtures:
     nr: 16
     label: Effektband (WLED)
     type: wled_preset
-    address: 401
+    address: 1                        # 29.11.2026: vorher 401; WLED verschiebt DDP um Startadresse/3 (Radar, Einmessen), im WLED ebenso 1
     group: ambient
     target: 192.168.1.32
     preset_drop: 32                   # strobo beim Drop (nur mit --strobe, nur wenn "Effektband blitzt synchron" aus ist)

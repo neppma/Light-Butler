@@ -50,6 +50,11 @@ items = {bars[0].name: {"x": 4.0, "y": 0.3, "rot": 0, "len": 0}, eb.name: {"x": 
 laser = next((f for f in rig.fixtures if f.laser_params), None)
 if laser is not None:
     items[laser.name] = {"x": 4.0, "y": 0.4, "rot": 0, "len": 0}
+w11 = next((f for f in rig.fixtures if f.hold and f.zones()), None)    # ein Wash, fuer den Test mit defektem Gruen/Blau
+if w11 is not None:
+    w11.dead = {"g", "b"}
+if w11 is not None:
+    items[w11.name] = {"x": 4.05, "y": 0.3, "rot": 0, "len": 0}
 json.dump({"v": 1, "w": 8.0, "h": 5.0, "items": items}, open(rf, "w"))
 t = 5000.0
 for i in range(40):
@@ -69,6 +74,29 @@ rr = fr[fx.address - 1 + fx.map[z["r"]] - 1]
 check(g > 200 and rr == 0, f"oben getroffen: gruen ({g}), kein Rot ({rr})")
 if laser is not None:
     check(all(fr[laser.address - 1 + laser.map[p] - 1] == 0 for p in laser.laser_params), "Laser bleibt aus, obwohl im Plan")
+if w11 is not None:                                    # 30.11.2026: blieb dunkel (Weiss passt nicht zu nur Rot), jetzt rot
+    sh.update(t + 0.12)
+    fr11 = rig.render_all()[rig.target]
+    z11 = w11.zones()[0]
+    r11 = fr11[w11.address - 1 + w11.map[z11["r"]] - 1]
+    check(r11 > 150, f"Geraet mit defektem Gruen leuchtet rot ({r11})")
+    frs = []
+    for k in range(40):                                # Versuch 02.12.2026: die ganze DMX-Kette aendert sich nur alle 0,1 s
+        sh.update(t + 0.13 + k * 0.025)
+        frs.append(bytes(rig.render_all()[rig.target]))
+    nch = sum(1 for a, b in zip(frs, frs[1:]) if a != b)
+    check(0 < nch <= 10, f"ganzes DMX-Bild steht dazwischen still ({nch} Wechsel in 1 s)")
+    w11.dead = set()
+    zg = w11.zones()[0]["g"]
+    seq = []
+    for k in range(12):                                # Haltezeit-Geraet: Stufen zu 0,1 s, selbst gerechnet (30.11.2026)
+        sh.update(t + 0.2 + k * 0.025)
+        seq.append(rig.render_all()[rig.target][w11.address - 1 + w11.map[zg] - 1])
+    for k in range(80):
+        sh.update(t + 0.5 + k * 0.025)
+        seq.append(rig.render_all()[rig.target][w11.address - 1 + w11.map[zg] - 1])
+    check(w11.hold_skip and seq[0] == 255 and set(seq) == {0, 255} and seq[-1] == 0,
+          f"Wash im Radar: hart an und aus wie Muster A, kein Abklingen (Werte {sorted(set(seq))})")
 sh.update(t + 2.0)                                     # halbe Runde spaeter: oben abgeglommen, Effektband unten hell
 fr = rig.render_all()[rig.target]
 g2 = fr[fx.address - 1 + fx.map[z["g"]] - 1]
@@ -85,6 +113,12 @@ check('fx.set("dimmer", 255 * (max(lv) ** self.gamma) * self.master)' in src, "M
 dr = radar.Radar({"w": 8.0, "h": 5.0, "items": {"api_anzeige": {"x": 0.1, "y": 2.5, "rot": 0.0, "len": 1.2}}}, t0=0.0)
 xs = {round(x, 3) for x, _y, _a in dr.pts["api_anzeige"]}
 check(xs == {0.1}, "Bildschirm: Punkte quer zur Blickrichtung, an der Wand entlang (Rueckmeldung: um 90 Grad verdreht)")
+_rig, _sh = build()
+e = _sh._radar_tv_edges(dr)
+check(e["tvLinks"] < 270 < e["tvRechts"], f"Fernseher an der linken Wand: der Strahl streicht von links nach rechts ({e})")
+dr.items["api_anzeige"]["rev"] = True
+e2 = _sh._radar_tv_edges(dr)
+check(e2["tvLinks"] == e["tvRechts"] and e2["tvRechts"] == e["tvLinks"], "Richtung umdrehen tauscht die Seiten")
 uvb = next((f for f in rig.fixtures if f.zones() and all(set(z) == {"uv"} for z in f.zones())), None)
 if uvb is not None:
     json.dump({"v": 1, "w": 8.0, "h": 5.0, "items": {uvb.name: {"x": 4.0, "y": 0.3, "rot": 0, "len": 0}}}, open(rf, "w"))
@@ -143,7 +177,8 @@ sh.command({"auto": True})
 check(sh.radar is None, "AUTO beendet das Radar")
 sh.command({"radar": True})
 sh.command({"radar": False})
-check(sh.radar is None, "Radar aus")
+sh.update(t + 9.0)
+check(sh.radar is None and not any(f.hold_skip for f in rig.fixtures), "Radar aus, Haltezeit wieder an")
 
 # Ohne Radar wie frueher (Simulator, gleiche Bilder)
 rig2, sh2 = build()
@@ -195,7 +230,7 @@ check(not bad.ready and "erreichbar" in bad.err, "WLED nicht erreichbar: bleibt 
 json.dump({"v": 1, "w": 8.0, "h": 5.0, "items": {eb.name: {"x": 4.0, "y": 4.7, "rot": 0, "len": 7.0}}}, open(rf, "w"))
 rig5, sh5 = build()
 eb5 = next(f for f in rig5.fixtures if "preset" in f.map)
-sent = []
+sent, datas = [], []
 
 
 class FakeDdp:
@@ -204,6 +239,7 @@ class FakeDdp:
 
     def send(self, data):
         sent.append((self.host, len(data)))
+        datas.append(bytes(data))
 
     def close(self):
         pass
@@ -226,6 +262,9 @@ class Out:
     def notify(self):
         pass
 
+    def __getattr__(self, k):                          # alles andere (Status): unauffaellig
+        return lambda *a, **kw: True
+
 
 sh5.output = Out()
 sh5.command({"radar": True})
@@ -243,10 +282,121 @@ check(sent and sent[-1] == (eb5.target, 60) and enabled.get(eb5.target) is False
 sh5.command({"radar": False})
 sh5.update(7000.075)
 check(enabled.get(eb5.target) is True and not sh5.radar_px, "Radar aus: Art-Net wieder an, WLED kehrt zu seinem Preset zurueck")
+# ---- Einmessen (29.11.2026): LED an Ende A und B je Stueck, Punkt per DDP ----
+cl2 = rm.clean({"w": 8, "h": 5, "items": {"effektband": {"x": 4, "y": 4.9, "rot": 0, "len": 8, "px0": 236, "px1": 0},
+                                          "effektband#2": {"x": 4, "y": 4.9, "rot": 0, "len": 8, "px0": "x", "px1": -3}}}, {"effektband"})
+check(cl2["items"]["effektband"].get("px0") == 236 and cl2["items"]["effektband"].get("px1") == 0
+      and "px0" not in cl2["items"]["effektband#2"], "Raumplan merkt LED an Ende A und B (nur gueltige Zahlen)")
+rdc = radar.Radar({"w": 8.0, "h": 5.0, "items": {}}, period=4.0, glow=0.5, t0=0.0)
+cal_items = {"eb": {"x": 2.0, "y": 4.9, "rot": 0, "len": 4.0, "px0": 9, "px1": 0},      # linke Haelfte: von der Mitte (LED 0) nach links
+             "eb#2": {"x": 6.0, "y": 4.9, "rot": 0, "len": 4.0, "px0": 10, "px1": 19}}   # rechte Haelfte: von der Mitte (LED 10) nach rechts
+pc = radar.PixelStrip("eb", "1.2.3.4", cal_items, rdc, get=fake_get)
+pc.fetch()
+xs_led = {}
+for p in range(20):
+    a = pc.ang[p]
+    xs_led[p] = a
+check(all(pc.ang[p] is not None for p in range(20)), "eingemessen: alle LEDs liegen auf ihrem Stueck")
+check(pc.ang[0] < pc.ang[9] and pc.ang[10] > pc.ang[19], "Einspeisung in der Mitte: LED 0 und 10 an der Mitte, nach aussen laufend")
+fr_c = pc.frame(2.0)                                    # Strahl genau unten in der Mitte: LEDs 0 und 10 (an der Mitte) am hellsten
+gc = [fr_c[3 * i + 1] for i in range(20)]
+check(gc[0] > 150 and gc[10] > 150 and gc[9] < 60 and gc[19] < gc[11], f"Strahl unten Mitte: LEDs an der Einspeisung hell, links noch dunkel, rechts glimmt nach ({gc})")
+
+sh5.command({"eb_cal": {"name": eb5.name, "px": 3}})
+check(sh5.eb_cal["px"] == 3 and sh5._snapshot()["eb_cal"]["name"] == eb5.name, "Einmessen: Status meldet Geraet und LED")
+sh5.eb_cal["count"] = 20
+sent.clear()
+sh5.pixel_dry = True
+sh5.update(7001.0)
+check(not sent, "Einmessen im Trockenlauf: nichts gesendet")
+sh5.pixel_dry = False
+sh5.update(7001.025)
+check(sent and sent[-1] == (eb5.target, 60) and enabled.get(eb5.target) is False, "Einmessen: Punkt per DDP, Art-Net dorthin pausiert")
+lit = [i // 3 for i, b in enumerate(datas[-1]) if b]
+check(sorted(set(lit)) == [3], f"Einmessen: genau eine LED leuchtet, LED 3 (Wunsch: genau platzieren; {sorted(set(lit))})")
+sh5.eb_cal["shift"] = 2                                 # WLED verschiebt um 2: der Light-Butler sendet LED 3 als DDP-LED 1
+sh5.update(7001.03)
+lit2 = [i // 3 for i, b in enumerate(datas[-1]) if b]
+check(sorted(set(lit2)) == [1] and len(datas[-1]) == 3 * 18, f"Einmessen: Verschiebung herausgerechnet ({sorted(set(lit2))})")
+sh5.eb_cal["shift"] = 0
+sh5.command({"eb_cal": {"name": eb5.name, "px": 7}})
+sh5.update(7001.05)
+sh5.update(7001.05 + sh5.EB_CAL_S + 1)
+check(sh5.eb_cal is None, "60 s ohne Bedienung: Einmessen endet von selbst")
+sh5.update(7001.05 + sh5.EB_CAL_S + 1.1)
+check(enabled.get(eb5.target) is True, "danach Art-Net wieder an")
+try:
+    sh5.command({"eb_cal": {"name": "gibtsnicht", "px": 1}})
+    bad_ok = False
+except ValueError:
+    bad_ok = True
+check(bad_ok or sh5.eb_cal is None, "nur Geraete, die LED fuer LED koennen")
+# ---- Streifenlaenge am Effektband in Metern (Rueckmeldung: leuchtete zu lange, das ganze Band wurde gruen) ----
+import settings as _st  # noqa: E402
+
+check(next(d for d in _st.DEFS if d.key == "radar_band_m").default == 2.0, "Einstellung: Streifen am Effektband, Standard 2 m")
+rdb = radar.Radar({"w": 8.0, "h": 5.0, "items": {}}, period=4.0, glow=1.5, t0=0.0)
+pb = radar.PixelStrip("eb", "x", {"eb": {"x": 4.0, "y": 4.95, "rot": 0, "len": 8.0, "px0": 0, "px1": 472}}, rdb,
+                      get=lambda u: {"leds": {"count": 473}} if u.endswith("/json/info") else {"seg": [{"start": 0, "stop": 473}]})
+pb.fetch()
+lens = []
+for t in (2.0, 2.4):
+    frb = pb.frame(t, band_m=2.0)
+    lens.append(len([i for i in range(473) if frb[3 * i + 1] > 12]) * 8.0 / 473)
+check(all(1.2 < m < 2.8 for m in lens), f"Effektband: sichtbarer Streifen etwa 2 m ({[round(m, 2) for m in lens]})")
+frw = pb.frame(2.0)
+check(len([i for i in range(473) if frw[3 * i + 1] > 12]) * 8.0 / 473 > 3.5, "ohne Meter-Angabe wie die Geraete: viel laenger (so war es vorher)")
+
+# ---- DMX-Startadresse im WLED verschiebt DDP (29.11.2026: Effektband mit 401, LED 0 sass 133 weiter) ----
+cfg401 = {"if": {"live": {"dmx": {"addr": 401}}}}
+off, warn = radar.ddp_shift("1.2.3.4", get=lambda u: cfg401)
+check(off == 133 and "Startadresse" in warn and "auf 1" in warn, f"Startadresse 401: 133 LEDs Verschiebung und Hinweis ({off})")
+check(radar.ddp_shift("1.2.3.4", get=lambda u: {"if": {"live": {"dmx": {"addr": 1}}}}) == (0, ""), "Startadresse 1: keine Verschiebung, kein Hinweis")
+pxs2 = radar.PixelStrip("eb", "1.2.3.4", band_items, rd, get=lambda u: cfg401 if u.endswith("/json/cfg") else fake_get(u))
+pxs2.fetch()
+check(pxs2.shift == 133 and pxs2.frame(1.0) == b"" and "Startadresse" in pxs2.warn,
+      "Radar: Daten vorne um die Verschiebung gekuerzt (hier bleibt bei 20 LEDs nichts), Hinweis gemerkt")
+
+# ---- WLED-Segmente waehrend DDP schlicht, danach wie vorher (vier Punkte statt einem, 29.11.2026) ----
+posts = []
+st_seg = {"seg": [{"id": 0, "start": 0, "stop": 10, "mi": True, "rev": True, "grp": 1, "spc": 0, "of": 0},
+                  {"id": 1, "start": 10, "stop": 20, "mi": True, "rev": True, "grp": 1, "spc": 0, "of": 0}]}
+def _post(u, d):
+    posts.append((u, d))
+    for sg in st_seg["seg"]:                            # WLED uebernimmt es
+        for e in d["seg"]:
+            if e["id"] == sg["id"]:
+                sg.update({k: v for k, v in e.items() if k != "id"})
+
+
+saved_seg = json.loads(json.dumps(st_seg))
+gd = radar.SegGuard("1.2.3.4", get=lambda u: st_seg, post=_post, sleep=lambda x: None)
+gd.plain()
+check(posts and posts[-1][0] == "http://1.2.3.4/json/state" and all(s["mi"] is False and s["rev"] is False for s in posts[-1][1]["seg"]),
+      "Radar/Einmessen: gespiegelt und umgekehrt aus")
+gd.restore()
+check(posts[-1][1]["seg"] == [{"id": 0, "mi": True, "rev": True, "grp": 1, "spc": 0, "of": 0}, {"id": 1, "mi": True, "rev": True, "grp": 1, "spc": 0, "of": 0}],
+      "danach genau die alten Werte zurueck")
+n = len(posts)
+gd2 = radar.SegGuard("1.2.3.4", get=lambda u: {"seg": [{"id": 0, **radar.PLAIN}]}, post=lambda u, d: posts.append((u, d)), sleep=lambda x: None)
+gd2.plain()
+check(len(posts) == n, "schon schlicht: nichts geschrieben")
+stubborn = {"seg": [{"id": 0, "mi": True, "rev": True, "grp": 1, "spc": 0, "of": 0}]}
+gd3 = radar.SegGuard("1.2.3.4", get=lambda u: stubborn, post=lambda u, d: posts.append((u, d)), sleep=lambda x: None)
+try:
+    gd3.plain()
+    held = False
+except ValueError:
+    held = True
+check(held, "haelt WLED die Spiegelung fest (Preset laedt nach): Fehler statt falscher Punkte (Rueckmeldung: Umstellen hielt nicht)")
+src_sh = open(os.path.join(PI, "show.py"), encoding="utf-8").read()
+check("self._radar_set(False)                         # AUTO" in src_sh and "_px.guard.restore" in src_sh and 'self.eb_cal["guard"].restore' in src_sh,
+      "Radar aus, AUTO, Einmessen-Ende und Dienstende stellen die Segmente zurueck")
 wled_matrix.DdpSender = real_ddp
 
 js = open(os.path.join(PI, "static", "sm", "room.js"), encoding="utf-8").read()
 check("Richtung umdrehen" in js and "it.rev" in js, "Raumplan: Richtung umdrehen, Pixel 1 markiert")
+check("function calBox" in js and "eb_cal" in js and "Ende A = diese LED" in js and "it.px0 = cal.px" in js, "Raumplan: Einmessen mit Regler und Enden A/B")
 check("function ping()" in js and "createDelay" in js and "pingAngle()" in js and 'id="rping"' in open(os.path.join(PI, "static", "sm", "room.html"), encoding="utf-8").read(),
       "Sonar-Ping mit Echo, wenn der Strahl ueber das Nanoleaf faehrt (abschaltbar)")
 check("radarToggle" in js and "{ radar: !radar }" in js and 'id="bradar"' in open(os.path.join(PI, "static", "sm", "room.html"), encoding="utf-8").read(),

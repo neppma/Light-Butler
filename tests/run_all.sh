@@ -5,6 +5,7 @@
 # eine Datei teilen); erst wenn er auch allein scheitert, gilt er als Fehler. S2L_JOBS=1 = einer nach dem anderen wie frueher.
 cd "$(dirname "$0")/.." || exit 1
 fail=0
+fp0="$(python3 tests/stand_fp.py 2>/dev/null)"             # Stand zu Beginn (aendert sich waehrenddessen etwas, wird nichts gemerkt)
 echo "== Dateipruefung (YAML, Adressen, Kanaele)"
 (cd pi && python3 phase2_test.py --check) || fail=1
 jobs="${S2L_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)}"
@@ -22,4 +23,7 @@ for t in tests/test_*.py; do
 done
 rm -rf "$out"
 [ -n "$again" ] && echo && echo "Hinweis: nur parallel fehlgeschlagen, allein in Ordnung:$again"
+if [ $fail -eq 0 ]; then                                   # gruen: Stand merken, deploy.sh testet ihn nicht noch einmal (29.11.2026)
+  [ -n "$fp0" ] && [ "$fp0" = "$(python3 tests/stand_fp.py 2>/dev/null)" ] && python3 tests/stand_fp.py --merken "$fp0"
+fi
 echo; [ $fail -eq 0 ] && echo "ALLES IN ORDNUNG" || { echo "FEHLER, siehe oben"; exit 1; }

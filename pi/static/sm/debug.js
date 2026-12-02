@@ -89,3 +89,43 @@
   }
   main().catch(e => SM.toast(e.message, 8000));
 })();
+
+// Reaktionstest (29.11.2026, Washes reagierten nicht aufs Radar): Show-Befehl react_test, Stand aus /api/state
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const cmd = async d => {
+    const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+  };
+  let filled = false;
+  async function poll() {
+    try {
+      const st = await (await fetch('/api/state', { cache: 'no-store' })).json();
+      if (!filled && st.react_fx) {
+        $('rfx').innerHTML = st.react_fx.map(f => '<option value="' + SM.esc(f.name) + '">' +            // Nummer und Startadresse (Wunsch von Markus:
+          SM.esc((f.nr ? 'Nr. ' + f.nr + ' · ' : '') + f.label + ' · Adresse ' + f.address + (f.target ? ' (' + f.target + ')' : '')) + '</option>').join('');   // alle Washes hiessen gleich)
+        $('rfx').innerHTML += (st.react_all || []).map(a => '<option value="' + SM.esc(a.name) + '">' +            // 30.11.2026: alle eines Typs
+          SM.esc('Alle ' + a.n + ' gleichzeitig · ' + a.label) + '</option>').join('');                              // zugleich (Radar)
+        const w = st.react_fx.find(f => /wash|4in1|rgbuv/i.test(f.name + f.label));
+        if (w) $('rfx').value = w.name;
+        $('rpats').innerHTML = (st.react_phases || []).map(p => '<button data-ph="' + SM.esc(p[0]) + '" style="text-align:left;min-height:44px"><b>' + SM.esc(p[0]) + '</b> · ' + SM.esc(p[1]) + '</button>').join('');
+        $('rpats').onclick = e => {                                     // ein Muster antippen: laeuft bis zum naechsten oder Stopp
+          const b = e.target.closest('[data-ph]');
+          if (b) cmd({ react_test: { name: $('rfx').value, phase: b.dataset.ph } }).catch(er => SM.toast('Reaktionstest: ' + er.message, 5000));
+        };
+        filled = true;
+      }
+      const R = st.react_test;
+      const rf = R && (st.react_fx || []).find(f => f.name === R.name);
+      const ra = R && (st.react_all || []).find(a => a.name === R.name);
+      $('rst').textContent = R ? (rf && rf.nr ? 'Nr. ' + rf.nr + ', Adresse ' + rf.address + ' · ' : '') + (ra ? 'Alle ' + ra.n + ' gleichzeitig · ' : '') + 'Muster ' + R.phase + ': ' + R.label + (R.only ? ' (läuft bis Stopp)' : ' (noch ' + Math.ceil(R.left) + ' s)') : '';
+      for (const b of $('rpats').children) b.style.outline = R && R.phase === b.dataset.ph ? '3px solid #ff9f1a' : '';
+      $('rgo').disabled = !!R; $('rstop').disabled = !R;
+    } catch (e) { /* weiter versuchen */ }
+    setTimeout(poll, 300);
+  }
+  $('rgo').onclick = () => cmd({ react_test: $('rfx').value }).catch(e => SM.toast('Reaktionstest: ' + e.message, 5000));
+  $('rstop').onclick = () => cmd({ react_test: null }).catch(() => {});
+  poll();
+})();

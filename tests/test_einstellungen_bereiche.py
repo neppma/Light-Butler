@@ -26,7 +26,7 @@ groups = {d.group for d in settings.DEFS}
 check(set(gmap) <= groups, "zugeordnete Gruppen gibt es in settings.py")
 LICHT = {settings.G_AUDIO, settings.G_KICK, settings.G_ENERGY, settings.G_COLOR, settings.G_PHASE, settings.G_TIER, settings.G_FLASH,
          settings.G_METER, settings.G_VEGA, settings.G_SCAUTO, settings.G_AMB, settings.G_MIXXX, settings.G_SONG, settings.G_LASER,
-         settings.G_FOG, settings.G_HOME, settings.G_PANEL, settings.G_OUT, settings.G_MATRIX, settings.G_RADAR}
+         settings.G_FOG, settings.G_HOME, settings.G_PANEL, settings.G_OUT, settings.G_MATRIX, settings.G_RADAR, settings.G_BAND}
 check(groups <= LICHT, "keine neue Gruppe ohne Entscheidung, wohin sie gehoert (sonst landet sie unter 'Wie das Licht reagiert')")
 kmap = dict(re.findall(r"(\w+):'(dev|ton|licht|sicher|haus|bed|sys)'", js[js.index("const SETCAT_K="):js.index("const CATS=")]))
 keys = {d.key for d in settings.DEFS}
@@ -39,7 +39,7 @@ check("const ss=document.getElementById('strobeslot')" in js and 'id="strobeslot
 for i in ("sysbox", "syssum", "homebox", "bkbox", "midibox", "audiobox", "mroot", "mexcl", "nashost", "artip", "npip", "dmxmon",
           "fxlink", "mylinks", "ml_host", "setbar", "olarow", "reach", "net"):
     check('id="%s"' % i in sec, "noch da: #" + i)
-for h in ("/fixtures", "/raum", "/matrix", "/apc", "/lumi", "/dmx", "/dmx-debug", "/eichen", "/software", "/about", "/health", "/download/backup"):
+for h in ("/fixtures", "/raum", "/matrix", "/effektband", "/apc", "/lumi", "/dmx", "/dmx-debug", "/eichen", "/software", "/about", "/health", "/download/backup"):
     check('href="%s"' % h in sec, "Link noch da: " + h)
 check(sec.count("<details") == sec.count("</details>") and sec.count("<div") == sec.count("</div>"), "HTML sauber geschlossen")
 

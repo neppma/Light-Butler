@@ -77,7 +77,7 @@ rig, sh, mgr, e, c = start([DIM, master_track((0, 128))])
 c.run(0.5)
 check(abs(ch(rig, "rgbuv_7", "r") - plain * 128 / 255) <= 2, "Master 50 %: halb so hell")
 sh.master = 0.5
-c.run(DT)
+c.run(0.15)                                            # 4in1-Washes halten jeden Wert 0,1 s (dmx_hold, 30.11.2026)
 check(abs(ch(rig, "rgbuv_7", "r") - plain * 64 / 255) <= 2, "Dimmer im Panel wirkt zusaetzlich")
 check(e.compiled.master_at(0.0) == 128 / 255, "Wert aus dem Keyframe")
 rig, sh, mgr, e, c = start([DIM, master_track((0, 255), (10, 0))])

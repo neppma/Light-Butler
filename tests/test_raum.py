@@ -66,9 +66,10 @@ check("'*.json'" in open(os.path.join(ROOT, "deploy.sh"), encoding="utf-8").read
 eng = open(os.path.join(PI, "showman", "engine.py"), encoding="utf-8").read()
 _sh = open(os.path.join(PI, "show.py"), encoding="utf-8").read()
 _rad = _sh[_sh.index("    def _radar_set("):_sh.index("    def _radar_green(")]
-_rest = _sh.replace(_rad, "")
+_bnd = _sh[_sh.index("    def _band_room("):_sh.index("    def _band_tick(")]   # 02.12.2026: Lage der LEDs des Effektbands (band_on)
+_rest = _sh.replace(_rad, "").replace(_bnd, "")
 check("raum.json" not in eng + _rest and "import room" not in eng + _rest and "room_path" not in eng + _rest and "room_path" in _rad,
-      "aufs Licht wirkt der Plan nur ueber das Radar (Knopf im Raumplan, 29.11.2026)")
+      "aufs Licht wirkt der Plan nur ueber das Radar (29.11.2026) und die eigenen Effekte des Effektbands (02.12.2026)")
 _rj = open(js, encoding="utf-8").read()
 _rh = open(os.path.join(sm, "room.html"), encoding="utf-8").read()
 check("svg.style.aspectRatio = (W + 2 * m) + ' / ' + (H + 2 * m);" in _rj and "#plan { display: block; flex: 1 1 560px; min-width: 300px; width: 100%; height: auto;" in _rh,

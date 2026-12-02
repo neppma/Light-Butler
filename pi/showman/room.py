@@ -54,7 +54,8 @@ def devices(rig):
         if fx.group in ("bars", "wash") and fx.extra.get("nr"):
             short += " " + str(fx.extra["nr"])                   # mehrere gleiche: mit Nummer
         out.append({"name": fx.name, "label": label, "short": short, "nr": fx.extra.get("nr"), "group": fx.group, "line": line,
-                    "radar": not (fx.locked or fx.manual_ok) and bool(fx.zones() or ("dimmer" in fx.map and "dimmer" not in fx.locked_params))})
+                    "radar": not (fx.locked or fx.manual_ok) and bool(fx.zones() or ("dimmer" in fx.map and "dimmer" not in fx.locked_params)),
+                    "pixels": "preset" in fx.map and bool(fx.target)})   # Effektband: LED fuer LED per DDP, einmessbar
     # Radar: Hazer, Nebel und reine Laser (ohne LEDs) leuchten nie; Geraete mit LEDs und Laser (Eyes, Derby) mit ihren LEDs
     taken = {f.name for f in rig.fixtures}
     return out + [dict(e) for e in EXTRA + DISPLAYS if e["name"] not in taken]
@@ -103,6 +104,13 @@ def clean(data, names):
                     "rot": round(_num(it.get("rot"), -720.0, 720.0, 0.0) % 360.0, 1), "len": _num(it.get("len"), 0.0, max(w, h), 0.0)}
         if it.get("rev"):                                    # Streifen: Pixel 1 am anderen Ende (Radar per DDP, 29.11.2026)
             items[k]["rev"] = True
+        for e in ("px0", "px1"):                             # eingemessen: LED-Nummer an Ende A (px0) und Ende B (px1) des Stuecks
+            try:
+                v = int(it.get(e))
+                if 0 <= v <= 8191:
+                    items[k][e] = v
+            except (TypeError, ValueError):
+                pass
     return {"v": 1, "w": w, "h": h, "items": items, "guess": bool(data.get("guess", False))}
 
 

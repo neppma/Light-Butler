@@ -116,6 +116,13 @@ class Fixture:
         rest = tdef.get("rest_values", {}) if "power" in self.locked_params else {}
         self.rest = {k: clamp(int(v)) for k, v in rest.items() if k in self.locked_params and k != "power"}
         self.blitz_ok = bool(self.extra.get("blitz", tdef.get("blitz", True)))   # False: nicht im allgemeinen Strobe
+        self.blitz_max_hz = float(self.extra.get("blitz_max_hz", tdef.get("blitz_max_hz", 0)) or 0)   # >0: nur bis so viele Blitze/s
+        # Haltezeit (30.11.2026, Reaktionstest der 4in1-Washes: Werte, die sich in jedem Bild aendern, setzen sie nicht um, gehaltene
+        # Stufen schon): jeder Wert bleibt mindestens so lange stehen; ganz aus geht sofort durch. 0 = jedes Bild (wie bisher).
+        self.hold = max(0.0, float(self.extra.get("dmx_hold", tdef.get("dmx_hold", 0)) or 0))
+        self._held, self._held_t = None, -1e18
+        self.hold_off = False                               # Reaktionstest: Geraet roh pruefen, ohne Haltezeit
+        self.hold_skip = False                              # Radar: rechnet selbst in Stufen der Haltezeit (Show setzt es je Bild)
         self.hw_unlock = set()                                                    # Einzel-Strobe: Grenzen dieser Kanaele in diesem Bild aufgehoben
         self.limits = {k: tuple(v) for k, v in tdef.get("safe_limits", {}).items()}
         self.presets = tdef.get("presets", {})
@@ -252,7 +259,21 @@ class Fixture:
         self.manual_until = time.time() + max(0.0, min(10.0, float(seconds)))
         return True
 
-    def write(self, buf):
+    def write(self, buf, t=None):
+        if self.hold > 0 and t is not None and not self.hold_off and not self.hold_skip:                 # Haltezeit: frisch rechnen, dann ggf. das gehaltene Bild nehmen
+            tmp = bytearray(512)
+            self._write(tmp)
+            mine = {i: tmp[i] for i in (self.address - 1 + ch - 1 for ch in self.map.values()) if 0 <= i < 512}
+            # 30.11.2026: auch "aus" bleibt die Haltezeit stehen, sonst waere ein Blitz (50 ms) nur ein Bild an und das Geraet
+            # verschluckte ihn; BLACKOUT geht ueber Rig.hold_bypass sofort durch (render_all gibt dann keine Zeit mit)
+            if self._held is None or t - self._held_t >= self.hold - 1e-6 or t < self._held_t:
+                self._held, self._held_t = mine, t
+            for i, v in self._held.items():
+                buf[i] = v
+            return
+        self._write(buf)
+
+    def _write(self, buf):
         active = (self.manual_ok and self.manual_vals is not None and (self.locked or self.fog)
                   and time.time() < self.manual_until)
         for param, ch in self.map.items():
@@ -447,11 +468,14 @@ class Rig:
                 out.append(f.target)
         return out
 
+    frame_t = None                                       # Zeit des Show-Bilds (Show.update), fuer die Haltezeit einzelner Geraete
+    hold_bypass = False                                  # BLACKOUT: Haltezeit aus, alles sofort
+
     def render_all(self):
         """Ein 512-Kanal-Frame pro Ziel-IP: {ip: bytes}."""
         bufs = {t: bytearray(512) for t in self.targets()}
         for f in self.fixtures:
-            f.write(bufs[f.target or self.target])
+            f.write(bufs[f.target or self.target], None if self.hold_bypass else self.frame_t)
         return {t: bytes(b) for t, b in bufs.items()}
 
     def filter_external(self, data, strobe_ok=False):
@@ -532,6 +556,9 @@ class Output:
         self.hard = False                               # Testpuls (29.11.2026): Sender mit Ueberblendung schalten hart
         self.target_delay = {}                          # Ausgleich je Ausgang (29.11.2026): Ziel -> so viele Bilder spaeter
         self._tdq = collections.deque()
+        self.rest_frames = 1                            # DMX-Ruhe (02.12.2026): die DMX-Kette aendert sich nur alle n Bilder, 1 = aus
+        self.rest_skip = False                          # Blitz, Burst, Testpuls: jedes Bild
+        self._rest, self._rest_n = None, 0
         self._instant = None                              # Ziel -> Kanaele, die sofort ausgehen (Laser, Nebel)
 
     def _wled_exit_off(self, targets=None):
@@ -670,6 +697,27 @@ class Output:
             out[t] = old
         return out
 
+    def _dmx_rest(self, frames):
+        """DMX-Ruhe (02.12.2026): manche Geraete (4in1-Washes) nehmen neue Werte nur an, wenn das ganze DMX-Bild kurz stillsteht.
+        Die DMX-Kette bekommt nur alle rest_frames Bilder neue Werte (gesendet wird weiter jedes Bild). BLACKOUT und Blitze sofort,
+        Laser- und Nebel-Kanaele gehen sofort aus; die anderen Ziele bleiben unveraendert."""
+        t, n = self.rig.target, max(1, min(8, int(self.rest_frames)))
+        if n == 1 or self.delay_now or self.rest_skip or t not in frames:
+            self._rest, self._rest_n = None, 0
+            return frames
+        cur = frames[t]
+        if self._rest is None or self._rest_n >= n:
+            self._rest, self._rest_n = bytes(cur), 0
+        self._rest_n += 1
+        b = bytearray(self._rest)
+        for i in self.instant_channels().get(t, ()):
+            if i < len(cur) and i < len(b) and cur[i] == 0:
+                b[i] = 0
+        self._rest = bytes(b)
+        out = dict(frames)
+        out[t] = self._rest
+        return out
+
     def _loop(self):
         nxt = time.perf_counter()
         while self._run:
@@ -679,7 +727,7 @@ class Output:
             with self.rig.lock:
                 frames = self.rig.render_all()
             self._apply_ext(frames)
-            frames = self._per_target(self._delay(frames))
+            frames = self._dmx_rest(self._per_target(self._delay(frames)))
             if self.debug is not None:
                 raw = self.debug.frame()
                 if raw is not None:
