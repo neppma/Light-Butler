@@ -600,6 +600,8 @@ With the **DMX debugger** (**⚙** → **Devices and outputs**, below under **To
 - Do not test strobe channels when sensitive people are in the room.
 - The push button **Kurz dunkel** (briefly dark, or the space bar) sets all channels to 0 while you hold it.
 
+**Matrix test** (on the same page): shows two fields of 4×4 LEDs each on the pixel matrix in red, green, blue or white with four brightness levels, for example to compare two diffusers. Move the fields in the picture or with the arrows. Patterns like **Schachbrett** (checkerboard) or **Eine Zelle** (one cell) show how much light spills into the neighbouring cells. The rest of the matrix stays black, **Stopp** (stop) or BLACKOUT ends it.
+
 **Reaction test** (at the bottom of the same page, with all safety limits): for devices that react too slowly or not at all, it plays eight patterns of 5 seconds each in green on one device: A hard on plus off, B a ramp that changes in every frame, C the same ramp in short steps, D hard on plus off with mode 0, E and F like the radar hard on and then darker in steps (E short, F twice as long steps), G and H one after the other on and off like the radar (G with mode 5, H with mode 0). Tap a pattern, it runs until the next one or until stop; **Alle der Reihe nach** (all in turn) plays each for 5 seconds. The selection also offers “Alle … gleichzeitig” (all at once): then the patterns run on all devices of this type together. Which patterns the device shows cleanly tells what the problem is. The debugger above must be off for it.
 - BLACKOUT always takes priority. The debugger switches off when the page is closed and after 2 seconds without connection.
 

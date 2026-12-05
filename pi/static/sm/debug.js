@@ -129,3 +129,91 @@
   $('rstop').onclick = () => cmd({ react_test: null }).catch(() => {});
   poll();
 })();
+
+// Matrix-Test (02.12.2026, Wunsch von Markus: zwei gedruckte 4x4-Diffusoren vergleichen): Befehl matrix_test, Stand aus /api/matrix
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const COL = [['rot', 'Rot'], ['gruen', 'Grün'], ['blau', 'Blau'], ['weiss', 'Weiß'], ['aus', 'Aus']];
+  const PAT = [['voll', 'Ganzes Feld'], ['schach', 'Schachbrett'], ['zelle', 'Eine Zelle'], ['spalten', 'Jede 2. Spalte'], ['farben', 'Vier Farben'], ['stufen', 'Vier Stufen']];
+  let T = null, M = null, which = 'a', same = true;
+  const cmd = async d => {
+    const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matrix_test: d }) });
+    if (!r.ok) SM.toast('Matrix-Test: ' + ((await r.json().catch(() => ({}))).error || r.statusText), 5000);
+    poll();
+  };
+  const field = (k, v) => cmd(same ? { a: v, b: v } : { [k]: v });
+  const btn = (box, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; box.appendChild(b); return b; };
+  const mark = (b, on) => { b.style.outline = on ? '3px solid #ff9f1a' : ''; b.disabled = !T; };
+
+  for (const [k, n] of PAT) btn($('mpat'), n, () => cmd({ pattern: k })).dataset.k = k;
+  for (const k of ['a', 'b']) {
+    btn($('mwhich'), 'Feld ' + k.toUpperCase(), () => { which = k; show(); }).dataset.k = k;
+    const d = document.createElement('div');
+    d.id = 'mf_' + k;
+    d.innerHTML = '<div class="dim mfh"></div><div class="row mfc"></div><div class="row mfl"></div>';
+    $('mfields').appendChild(d);
+    for (const [c, n] of COL) btn(d.querySelector('.mfc'), n, () => field(k, { color: c })).dataset.c = c;
+    for (const l of [25, 50, 75, 100]) btn(d.querySelector('.mfl'), l + ' %', () => field(k, { level: l })).dataset.l = l;
+  }
+  for (const [n, dx, dy] of [['←', -1, 0], ['→', 1, 0], ['↑', 0, -1], ['↓', 0, 1]]) {
+    btn($('marr'), n, () => T && cmd({ [which]: { x: T[which].x + dx, y: T[which].y + dy } }));
+  }
+  $('msame').onclick = () => { same = !same; if (same && T) cmd({ b: { color: T.a.color, level: T.a.level } }); show(); };
+  $('mgo').onclick = () => cmd({});
+  $('mstop').onclick = () => cmd(null);
+  $('mpv').onclick = e => {
+    if (!T || !M) return;
+    const r = $('mpv').getBoundingClientRect();
+    cmd({ [which]: { x: Math.floor((e.clientX - r.left) / r.width * M.w) - 2, y: Math.floor((e.clientY - r.top) / r.height * M.h) - 2 } });
+  };
+
+  function show() {
+    $('mgo').disabled = !!T; $('mstop').disabled = !T;
+    for (const b of $('mpat').children) mark(b, T && T.pattern === b.dataset.k);
+    for (const b of $('mwhich').children) mark(b, which === b.dataset.k);
+    for (const b of $('marr').children) b.disabled = !T;
+    mark($('msame'), same);
+    for (const k of ['a', 'b']) {
+      const d = $('mf_' + k);
+      d.style.display = same && k === 'b' ? 'none' : '';
+      d.querySelector('.mfh').textContent = same ? 'Feld A und B' : 'Feld ' + k.toUpperCase();
+      for (const b of d.querySelectorAll('.mfc button')) mark(b, T && T[k].color === b.dataset.c);
+      for (const b of d.querySelectorAll('.mfl button')) mark(b, T && T[k].level === Number(b.dataset.l));
+    }
+    let t = T ? 'Test läuft' : '';
+    if (M && !M.ip) t = 'Keine Adresse (Einstellungen → Pixel-Matrix)';
+    else if (M && M.dry) t = 'Trockenlauf: nur Vorschau';
+    else if (M && T && M.reach === false) t = 'Matrix antwortet nicht';
+    $('mst').textContent = t;
+  }
+
+  function draw() {
+    const cv = $('mpv');
+    if (cv.width !== M.w || cv.height !== M.h) { cv.width = M.w; cv.height = M.h; }
+    const raw = T ? atob(M.px) : '', c = cv.getContext('2d'), img = c.createImageData(M.w, M.h);
+    for (let i = 0, j = 0; j < img.data.length; i += 3, j += 4) {
+      for (let q = 0; q < 3; q++) img.data[j + q] = T ? raw.charCodeAt(i + q) : 0;
+      img.data[j + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    if (T) for (const k of ['a', 'b']) {
+      c.strokeStyle = which === k ? '#ff9f1a' : '#556'; c.lineWidth = 0.4;
+      c.strokeRect(T[k].x - 0.5, T[k].y - 0.5, 5, 5);
+    }
+  }
+
+  let busy = false;
+  async function poll() {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await fetch('/api/matrix', { cache: 'no-store' });
+      if (r.ok) { M = await r.json(); T = M.test; draw(); show(); }
+    } catch (e) { /* weiter versuchen */ }
+    busy = false;
+  }
+  show();
+  poll();
+  setInterval(() => { if (!document.hidden) poll(); }, 700);
+})();

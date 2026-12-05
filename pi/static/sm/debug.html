@@ -29,6 +29,21 @@
   <div class="row"><select id="fx" style="flex:1"></select></div>
   <div id="rows"></div>
  </div>
+ <div class="card" id="mtest">
+  <h3 style="margin:0 0 6px;font-size:16px">Matrix-Test</h3>
+  <p class="dim" style="margin:0 0 8px">Zwei Felder mit je 4×4 LEDs auf der Pixel-Matrix, zum Vergleichen von Diffusoren. Der Rest der Matrix bleibt schwarz. Die Werte gehen roh hinaus, ohne Kontrast-Korrektur und Dimmer.</p>
+  <div class="row"><button id="mgo">Test starten</button><button id="mstop" disabled>Stopp</button><span id="mst" class="dim"></span></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+   <div><canvas id="mpv" width="32" height="32" style="width:240px;height:240px;background:#000;border-radius:6px;image-rendering:pixelated;touch-action:none;cursor:crosshair"></canvas>
+    <div class="row" id="mwhich"></div><div class="row" id="marr"></div>
+    <div class="dim" style="max-width:240px">Feld wählen, dann ins Bild tippen oder mit den Pfeilen schieben.</div></div>
+   <div style="flex:1;min-width:240px">
+    <div class="dim">Muster (beide Felder)</div><div class="row" id="mpat"></div>
+    <div class="row"><button id="msame">B wie A</button></div>
+    <div id="mfields"></div>
+   </div>
+  </div>
+ </div>
  <div class="card" id="react">
   <h3 style="margin:0 0 6px;font-size:16px">Reaktionstest</h3>
   <p class="dim" style="margin:0 0 8px">Für Geräte, die zu langsam oder gar nicht reagieren (zum Beispiel die 4in1-Washes): acht Muster in Grün, auf einem Gerät oder auf allen eines Typs gleichzeitig, mit allen Sicherheitsgrenzen, die anderen Lichter laufen weiter. Tippe ein Muster an: Es läuft, bis du ein anderes antippst oder stoppst. So kannst du in Ruhe hinschauen. Der Debugger oben muss dafür aus sein.</p>

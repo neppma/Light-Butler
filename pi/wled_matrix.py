@@ -926,6 +926,64 @@ def radar_frame(rd, w, h):
     return np.clip(frame, 0, 1)
 
 
+# Matrix-Test (02.12.2026, Wunsch von Markus: zwei gedruckte 4x4-Diffusoren vergleichen): zwei Felder, roh, ohne Gamma und Dimmer
+TEST_N = 4
+TEST_COLORS = {"rot": (1, 0, 0), "gruen": (0, 1, 0), "blau": (0, 0, 1), "weiss": (1, 1, 1), "aus": (0, 0, 0)}
+TEST_LEVELS = (25, 50, 75, 100)
+TEST_PATTERNS = ("voll", "schach", "zelle", "spalten", "farben", "stufen")
+TEST_S = 1800.0                            # ohne Bedienung nach 30 min aus
+
+
+def check_test(d, w, h, old=None):
+    """Angaben des Matrix-Tests pruefen: {"a": {x, y, color, level}, "b": {...}, "pattern"}; fehlende wie zuletzt."""
+    if not isinstance(d, dict):
+        raise ValueError("Matrix-Test: Angaben fehlen")
+    base = old or {"pattern": "voll", "a": {"x": max(0, w // 2 - TEST_N - 2), "y": max(0, h // 2 - 2), "color": "weiss", "level": 50},
+                   "b": {"x": min(w - TEST_N, w // 2 + 2), "y": max(0, h // 2 - 2), "color": "weiss", "level": 50}}
+    out = {"pattern": d.get("pattern", base["pattern"])}
+    if out["pattern"] not in TEST_PATTERNS:
+        raise ValueError("Unbekanntes Muster")
+    for k in ("a", "b"):
+        f = dict(base[k])
+        new = d.get(k) or {}
+        if not isinstance(new, dict):
+            raise ValueError("Matrix-Test: Feld ungueltig")
+        f.update({q: new[q] for q in ("x", "y", "color", "level") if q in new})
+        if f["color"] not in TEST_COLORS or f["level"] not in TEST_LEVELS:
+            raise ValueError("Unbekannte Farbe oder Helligkeit")
+        for q, m in (("x", w), ("y", h)):
+            if isinstance(f[q], bool) or not isinstance(f[q], (int, float)):
+                raise ValueError("Lage ungueltig")
+            f[q] = int(max(0, min(m - TEST_N, f[q])))
+        out[k] = f
+    return out
+
+
+def test_frame(d, w, h):
+    """Bild des Matrix-Tests (h, w, 3), 0..1: alles schwarz bis auf die zwei Felder."""
+    out = np.zeros((h, w, 3))
+    ys, xs = np.mgrid[0:TEST_N, 0:TEST_N]
+    p = d["pattern"]
+    for k in ("a", "b"):
+        f = d[k]
+        c = np.array(TEST_COLORS[f["color"]], float) * f["level"] / 100.0
+        cell = np.repeat(np.repeat(c[None, None], TEST_N, 0), TEST_N, 1)
+        if p == "schach":
+            cell = cell * ((xs + ys) % 2 == 0)[..., None]
+        elif p == "zelle":
+            cell = cell * ((xs == 1) & (ys == 1))[..., None]
+        elif p == "spalten":
+            cell = cell * (xs % 2 == 0)[..., None]
+        elif p == "farben" and f["color"] != "aus":       # vier Viertel: rot, gruen, blau, weiss
+            q = np.array([TEST_COLORS[n] for n in ("rot", "gruen", "blau", "weiss")], float)
+            cell = q[(xs // 2) + 2 * (ys // 2)] * f["level"] / 100.0
+        elif p == "stufen":                               # vier Spalten 25/50/75/100 % der Farbe
+            cell = np.array(TEST_COLORS[f["color"]], float) * (np.array(TEST_LEVELS)[xs] / 100.0)[..., None]
+        part = out[f["y"]:f["y"] + TEST_N, f["x"]:f["x"] + TEST_N]
+        part[:] = cell[:part.shape[0], :part.shape[1]]
+    return out
+
+
 class Matrix:
     """Verbindet MatrixFx mit der Show: Einstellungen, Adresse (matrix.json), Versand, Vorschau fuers Panel."""
 
@@ -943,6 +1001,7 @@ class Matrix:
         self.last = np.zeros((32, 32, 3), dtype=np.uint8)
         self._dq = collections.deque()            # Verzoegerung der Matrix (Bilder, 29.11.2026)
         self.was_on = False
+        self.test, self.test_t = None, 0.0        # Matrix-Test (Diffusor-Vergleich), None = aus
         self.pictures = None               # Lieferant der Bilder zum Lied (ShowManager.matrix_pictures, setzt das Panel)
         self.song_text = None              # Lieferant von Interpret, Titel, Album (ShowManager.matrix_song_text)
         self.pics = Pictures()
@@ -978,9 +1037,16 @@ class Matrix:
             for _ in range(n):
                 self.sender.send(data)
 
+    def set_test(self, d, cfg, now):
+        """Matrix-Test starten oder aendern ({...}) oder beenden (None)."""
+        self.test = None if d is None else check_test(d, int(cfg["pm_w"]), int(cfg["pm_h"]), self.test)
+        self.test_t = now
+
     def tick(self, s, cfg):
         """Ein Bild der Show: rechnen (nur wenn an oder die Vorschau offen ist) und senden (nur wenn an)."""
-        on = cfg["pm_on"] > 0.5 and bool(self.host) and not self.dry and self.reachable is not False   # antwortet nicht: nichts senden
+        if self.test is not None and (s.get("override") == "blackout" or s["t"] - self.test_t > TEST_S):
+            self.test = None
+        on = (cfg["pm_on"] > 0.5 or self.test is not None) and bool(self.host) and not self.dry and self.reachable is not False   # antwortet nicht: nichts senden
         want = on or s["t"] < self.preview_until
         if self.was_on and not on and self.reachable is not False:
             self._blank()
@@ -991,6 +1057,13 @@ class Matrix:
         if (w, h) != (self.fx.w, self.fx.h):
             self.fx.resize(w, h)
         s["pattern"] = PATTERNS[int(cfg["pm_pattern"]) % len(PATTERNS)]
+        if self.test is not None:                               # Matrix-Test: zwei Felder, roh (ohne Gamma, Dimmer, Verzoegerung)
+            frame = test_frame(self.test, w, h)
+            with self.lock:
+                self.last = (frame * 255 + 0.5).astype(np.uint8)
+            if on:
+                self._send(to_bytes(frame, 1.0, cfg["pm_rot"], cfg["pm_serp"] > 0.5, 1.0), dict(s, delay=0))
+            return
         if "sync" in s:                                         # Testpuls (Ton und Licht abgleichen): weiss, voll hell, hart
             data = bytes([255 if s["sync"] else 0]) * (w * h * 3)
             with self.lock:
@@ -1077,7 +1150,7 @@ class Matrix:
         return {"on": cfg["pm_on"] > 0.5, "ip": self.host, "dry": self.dry, "w": int(img.shape[1]), "h": int(img.shape[0]),
                 "pattern": int(cfg["pm_pattern"]), "patterns": PATTERN_LABELS.split("|"),
                 "pics": self.pics.status if cfg["pm_pics"] > 0.5 else "aus",
-                "reach": self.reachable,
+                "reach": self.reachable, "test": self.test,
                 "sent": self.sender.sent if self.sender else 0, "errors": self.sender.errors if self.sender else 0,
                 "px": base64.b64encode(img.tobytes()).decode()}
 

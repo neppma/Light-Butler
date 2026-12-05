@@ -600,6 +600,8 @@ Mit dem **DMX-Debugger** (**⚙** → **Geräte und Ausgänge**, unten bei **Tec
 - Teste keine Strobe-Kanäle, wenn empfindliche Menschen im Raum sind.
 - Der Taster **Kurz dunkel** (oder die Leertaste) setzt alle Kanäle auf 0, solange du hältst.
 
+**Matrix-Test** (auf derselben Seite): zeigt auf der Pixel-Matrix zwei Felder mit je 4×4 LEDs in Rot, Grün, Blau oder Weiß und vier Helligkeiten, zum Beispiel um zwei Diffusoren zu vergleichen. Felder verschiebst du im Bild oder mit den Pfeilen. Muster wie **Schachbrett** oder **Eine Zelle** zeigen, wie stark das Licht in die Nachbarzellen scheint. Der Rest der Matrix bleibt schwarz, **Stopp** oder BLACKOUT beendet ihn.
+
 **Reaktionstest** (unten auf derselben Seite, mit allen Sicherheitsgrenzen): Für Geräte, die zu langsam oder gar nicht reagieren, spielt er auf einem Gerät acht Muster je 5 Sekunden in Grün: A hart an und aus, B eine Rampe, die sich in jedem Bild ändert, C dieselbe Rampe in kurzen Stufen, D hart an und aus mit Mode 0, E und F wie beim Radar hart an und dann in Stufen dunkler (E kurze, F doppelt so lange Stufen), G und H im Ablauf des Radars nacheinander an und aus (G mit Mode 5, H mit Mode 0). Tippe ein Muster an, es läuft bis zum nächsten oder bis Stopp; **Alle der Reihe nach** spielt sie je 5 Sekunden. In der Auswahl stehen auch „Alle … gleichzeitig“: dann laufen die Muster auf allen Geräten dieses Typs zugleich. Welche Muster das Gerät sauber zeigt, verrät, woran es hakt. Der Debugger oben muss dafür aus sein.
 - BLACKOUT geht immer vor. Der Debugger geht beim Schließen der Seite und nach 2 Sekunden ohne Verbindung aus.
 

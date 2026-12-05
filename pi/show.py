@@ -142,6 +142,25 @@ def snap_blitz(hz, limit=None):
     return min(rates, key=lambda r: abs(r - float(hz)))
 
 
+def start_audio(src, tries=20, wait=3.0, sleep=time.sleep):
+    """Audio-Eingang starten. Beim Booten ist die USB-Karte manchmal noch nicht bereit: mehrmals versuchen. Gibt es gar keinen
+    Eingang (05.12.2026, neuer Pi ohne Soundkarte: der Dienst endete, das Panel war nie erreichbar), startet der Netzwerk-Eingang
+    (still, bis Ton kommt); den richtigen Eingang waehlt man dann im Panel. False = ohne eigenen Eingang gestartet."""
+    for attempt in range(tries):
+        try:
+            src.start()
+            return True
+        except Exception as e:            # noqa: BLE001
+            print(f"Audio nicht bereit ({e}); neuer Versuch in {wait:.0f} s ({attempt + 1}/{tries})", flush=True)
+            sleep(wait)
+    from audio_net import NET_NAME
+    print("Kein Audio-Eingang gefunden. Das Panel startet trotzdem, den Eingang dort waehlen "
+          "(Einstellungen, Ton und Musik). Bis dahin: Netzwerk-Eingang (still).", flush=True)
+    src.device = NET_NAME
+    src.start()
+    return False
+
+
 def strobe_on(frame, hz, on_frames):
     """Blitz-Muster nach Bildzaehler: ganze Bilder an, Rest der Periode aus. Jeder Zyklus ist exakt gleich lang."""
     period = max(2, int(round(FRAME_HZ / hz)))
@@ -3036,6 +3055,10 @@ class Show:
                 self.links.add(d["link_add"])
             if "link_del" in d:
                 self.links.remove(d["link_del"])
+            if "matrix_test" in d:                             # Matrix-Test (DMX-Debugger): zwei 4x4-Felder, None = aus
+                if self.matrix is None:
+                    raise ValueError("Keine Pixel-Matrix")
+                self.matrix.set_test(d["matrix_test"], self.cfg, self._t_now or time.time())
             if "matrix_ip" in d:                               # Adresse der Pixel-Matrix (matrix.json), leer = keine
                 if self.matrix is None:
                     raise ValueError("Pixel-Matrix nicht verfuegbar")
@@ -5613,15 +5636,8 @@ def main():
     def _term(signum, frame):            # systemd sendet SIGTERM: sauber beenden (Blackout)
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, _term)
-    for attempt in range(20):             # beim Booten ist die USB-Karte manchmal noch nicht bereit
-        try:
-            src.start()
-            break
-        except Exception as e:            # noqa: BLE001
-            print(f"Audio nicht bereit ({e}); neuer Versuch in 3 s ({attempt + 1}/20)", flush=True)
-            time.sleep(3)
-    else:
-        sys.exit("Audiogeraet nicht verfuegbar.")
+    if not start_audio(src):
+        show.note = "Kein Audio-Eingang gefunden: im Panel unter Einstellungen, Ton und Musik, einen Eingang waehlen"
     out.start()
     mc = None
     if not a.no_midi:
