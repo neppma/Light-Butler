@@ -2,7 +2,7 @@
 // Adresse, Muster, Helligkeit, Groesse, Drehung. Rechnung und Versand am Licht-Rechner (wled_matrix.py).
 (function () {
   'use strict';
-  let EN = false, S = {}, ipDirty = false;
+  let EN = false, S = {}, ipDirty = false, itxDirty = false;
   const $ = id => document.getElementById(id);
   const PAT_EN = ['Auto', 'Plasma', 'Rings', 'Level', 'Sparks', 'Tunnel', 'Test picture', 'Snake', 'Grid', 'Scanner', 'Explosion', 'Kaleidoscope', 'Glitch'];
 
@@ -56,6 +56,21 @@
     }
     [...$('lyr').children].forEach((b, i) => b.classList.toggle('on', i === Math.round(S.pm_lyrics || 0)));
     if (document.activeElement !== $('tpx')) { $('tpx').value = S.pm_text_px || 8; $('tpxv').textContent = (S.pm_text_px || 8) + (EN ? ' px/beat' : ' px/Beat'); }
+    if (!$('isz').children.length) {          // Text bei Stille (07.12.2026)
+      (EN ? ['small', 'medium', 'large', 'very large'] : ['klein', 'mittel', 'groß', 'sehr groß']).forEach((n, i) => {
+        const b = document.createElement('button'); b.textContent = n; b.onclick = () => set('pm_idle_size', i); $('isz').appendChild(b);
+      });
+      (EN ? ['normal', 'bold', 'italic', 'narrow'] : ['Normal', 'Fett', 'Kursiv', 'Eng']).forEach((n, i) => {
+        const b = document.createElement('button'); b.textContent = n; b.onclick = () => set('pm_idle_font', i); $('ifn').appendChild(b);
+      });
+    }
+    [...$('isz').children].forEach((b, i) => b.classList.toggle('on', i === Math.round(S.pm_idle_size ?? 1)));
+    [...$('ifn').children].forEach((b, i) => b.classList.toggle('on', i === Math.round(S.pm_idle_font || 0)));
+    if (!itxDirty && document.activeElement !== $('itx')) $('itx').value = S.pm_idle_text || '';
+    if (document.activeElement !== $('icol')) $('icol').value = S.pm_idle_color || '#ffffff';
+    if (document.activeElement !== $('ibg')) $('ibg').value = S.pm_idle_bg || '#000000';
+    if (document.activeElement !== $('isp')) { $('isp').value = S.pm_idle_speed || 20; $('ispv').textContent = $('isp').value + ' px/s'; }
+    if (document.activeElement !== $('ibr')) { $('ibr').value = Math.round((S.pm_idle_bright || 0.5) * 100); $('ibrv').textContent = $('ibr').value + ' %'; }
     [...pat.children].forEach((b, i) => b.classList.toggle('on', i === m.pattern));
     [...$('rot').children].forEach((b, i) => b.classList.toggle('on', i === S.pm_rot));
     $('on').classList.toggle('on', m.on); $('off').classList.toggle('on', !m.on);
@@ -155,6 +170,18 @@
     $('ld').onchange = () => set('pm_loud', Number($('ld').value));
     $('tpx').oninput = () => { $('tpxv').textContent = $('tpx').value + (EN ? ' px/beat' : ' px/Beat'); };
     $('tpx').onchange = () => set('pm_text_px', Number($('tpx').value));
+    $('itx').oninput = () => { itxDirty = true; };
+    const itxSave = () => { itxDirty = false; set('pm_idle_text', $('itx').value); };
+    $('itxsave').onclick = itxSave;
+    $('itx').onkeydown = e => { if (e.key === 'Enter') itxSave(); };
+    $('icol').onchange = () => set('pm_idle_color', $('icol').value);
+    $('ibg').onchange = () => set('pm_idle_bg', $('ibg').value);
+    $('isp').oninput = () => { $('ispv').textContent = $('isp').value + ' px/s'; };
+    $('isp').onchange = () => set('pm_idle_speed', Number($('isp').value));
+    $('ibr').oninput = () => { $('ibrv').textContent = $('ibr').value + ' %'; };
+    $('ibr').onchange = () => set('pm_idle_bright', Number($('ibr').value) / 100);
+    $('idemo').onclick = async () => { if (itxDirty) itxSave(); await cmd({ matrix_idle_demo: 10 }); };
+    $('idemo0').onclick = () => cmd({ matrix_idle_demo: 0 });
     $('w').onchange = () => set('pm_w', Number($('w').value));
     $('h').onchange = () => set('pm_h', Number($('h').value));
     poll();

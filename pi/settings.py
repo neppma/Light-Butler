@@ -450,6 +450,18 @@ DEFS = [
       0.7, 0.0, 1.0, 0.05, ""),
     P(G_MATRIX, "pm_loud_db", "Pixel-Matrix: Bereich der Huellkurve", "So viel leiser als die lauten Teile des Liedes ist ganz dunkel (bis auf einen Rest).",
       18.0, 6.0, 30.0, 1.0, "dB"),
+    P(G_MATRIX, "pm_idle_text", "Pixel-Matrix: Text bei Stille", "Steht hier etwas, zeigt die Matrix diesen Text, solange Stille ist (sonst bleibt sie dunkel). Passt er nicht auf die Matrix, laeuft er als Laufschrift durch. Leer = aus.",
+      "", 0.0, 0.0, 0.0, "text:120"),
+    P(G_MATRIX, "pm_idle_color", "Pixel-Matrix: Farbe des Stille-Texts", "Farbe der Schrift.", "#ffffff", 0.0, 0.0, 0.0, "color"),
+    P(G_MATRIX, "pm_idle_bg", "Pixel-Matrix: Hintergrund des Stille-Texts", "Farbe hinter der Schrift. Schwarz = kein Hintergrund.", "#000000", 0.0, 0.0, 0.0, "color"),
+    P(G_MATRIX, "pm_idle_size", "Pixel-Matrix: Groesse des Stille-Texts", "Hoehe der Buchstaben. Was nicht in die Hoehe der Matrix passt, wird kleiner gezeigt.",
+      1.0, 0.0, 3.0, 1.0, "switch:klein (7 px)|mittel (14 px)|groß (21 px)|sehr groß (28 px)"),
+    P(G_MATRIX, "pm_idle_font", "Pixel-Matrix: Schriftart des Stille-Texts", "Normal, fett, kursiv (schraeg) oder eng (ohne Abstand zwischen den Buchstaben, passt mehr hinein).",
+      0.0, 0.0, 3.0, 1.0, "switch:Normal|Fett|Kursiv|Eng"),
+    P(G_MATRIX, "pm_idle_speed", "Pixel-Matrix: Tempo der Laufschrift bei Stille", "So viele Pixel laeuft der Stille-Text je Sekunde weiter (nur wenn er laenger als die Matrix ist).",
+      20.0, 4.0, 80.0, 1.0, "px/s"),
+    P(G_MATRIX, "pm_idle_bright", "Pixel-Matrix: Helligkeit des Stille-Texts", "Helligkeit von Schrift und Hintergrund. Der General Dimmer wirkt zusaetzlich.",
+      0.5, 0.05, 1.0, 0.05, ""),
     P(G_MATRIX, "pm_serp", "Pixel-Matrix: Schlangenlinie", "An: jede zweite Zeile laeuft andersherum (Verkabelung im Zickzack). Nur noetig, wenn das Testbild zerrissen aussieht.",
       0.0, 0.0, 1.0, 1.0, "switch:aus|an"),
 ]
@@ -469,6 +481,13 @@ class Settings:
 
     # ---- Werte aendern ------------------------------------------------------------------------
     def _clamp(self, d, val):
+        if d.unit.startswith("text:"):                    # Text (07.12.2026): ohne Steuerzeichen, hoechstens N Zeichen
+            t = "".join(ch for ch in str(val if val is not None else "") if ch.isprintable())
+            return t.strip()[:int(d.unit[5:])]
+        if d.unit == "color":                             # Farbe als #rrggbb, sonst Standard
+            t = str(val or "").strip().lower()
+            ok = len(t) == 7 and t[0] == "#" and all(ch in "0123456789abcdef" for ch in t[1:])
+            return t if ok else d.default
         val = max(d.lo, min(d.hi, float(val)))
         if d.step >= 1.0 and float(d.step).is_integer():
             val = float(round(val))

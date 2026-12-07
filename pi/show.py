@@ -339,6 +339,8 @@ class Show:
         self.build_seen = 0.0                  # letztes Lebenszeichen vom gedrueckten WOW!-Taster (Sicherheit)
         self.build_p, self.bphase = 0.0, 0.0
         self.blitz, self.blitz_hz, self.blitz_t0 = False, 5.0, 0.0   # Blitz: Strobe auf Knopfdruck, Tempo per Regler
+        self.mx_flash = None                                 # Matrix: dieses Bild Blitz an/aus (STROBE, Burst), None = kein Blitz
+        self.mx_wow = None                                   # Matrix: Stand von WOW! in diesem Bild, None = kein WOW!
         self.beam_man, self.beam = False, dict(BEAM_DEFAULT)  # Beam (Vega-Gobo, Zoom, Roll, Prisma): von Hand oder Auto
         self.sa = None                                      # Szenen-Automatik: {"name", "until_step"} solange sie eine Szene zeigt
         self.sa_eb = None                                   # Szenen-Automatik: {"pid", "until_step"} solange sie ein Effektband-Preset zeigt
@@ -744,6 +746,7 @@ class Show:
         self.prev_state = self.state
         burst = self.strobe and now < self.burst_until
         burst_on = burst and strobe_on(self.burst_f, snap_blitz(self.strobe_hz), c["blitz_on_frames"])
+        self.mx_flash = self.mx_wow = None
         if burst:
             self.burst_f += 1
         flash = max(drop_flash, min(1.0, self.white_env))
@@ -872,9 +875,11 @@ class Show:
                                   and self.radar is None)
             if burst and not manual:
                 self._render_burst(burst_on, age=self.burst_f, hz=snap_blitz(self.strobe_hz), own=True)
+                self.mx_flash = bool(burst_on)
             if self.blitz and self.override != "blackout" and not self.sync_test and self.radar is None:   # Blitz: alles weiss im Takt
-                self._render_burst(strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"]), age=self.blitz_f,
-                                   hz=self._blitz_rate(), own=True)
+                lit = strobe_on(self.blitz_f, self._blitz_rate(), c["blitz_on_frames"])
+                self._render_burst(lit, age=self.blitz_f, hz=self._blitz_rate(), own=True)
+                self.mx_flash = bool(lit)                     # Matrix blitzt im selben Bild mit (06.12.2026)
                 self.blitz_f += 1
             if (c["laser_auto"] > 0.5 and self.override is None and not frozen and not building and not cfrozen and not sm_on
                     and self.sc is None and not self.aim and not self.talk and self.state not in ("idle", "gap")
@@ -1400,6 +1405,10 @@ class Show:
             s["radar"] = {"a": self.radar.angle(now), "blips": self.radar.blips(now), "cx": self.radar.cx / self.radar.w,
                           "cy": self.radar.cy / self.radar.h, "aspect": self.radar.w / self.radar.h}
         s["delay"] = 0 if self.override == "blackout" else self._delay_frames() + int(round(self.out_delays.get("matrix", 0) / 25.0))
+        if self.mx_wow is not None and self.override is None:
+            s["wow"] = self.mx_wow                                  # WOW!: immer wilder und heller, Blitze wie das Licht (06.12.2026)
+        if self.mx_flash is not None and self.override not in ("blackout", "allbright") and not frozen:
+            s["flash"] = self.mx_flash                              # STROBE/Burst: weiss im Takt des Lichts (06.12.2026)
         if self.sync_test and self.override not in ("blackout", "allbright") and self.sync_only in ("", "matrix"):
             s["sync"] = now - self.sync_t < self.SYNC_FLASH_S       # Testpuls: weiss, voll hell, hart (29.11.2026)
         try:
@@ -3059,6 +3068,14 @@ class Show:
                 if self.matrix is None:
                     raise ValueError("Keine Pixel-Matrix")
                 self.matrix.set_test(d["matrix_test"], self.cfg, self._t_now or time.time())
+            if "matrix_idle_demo" in d:                        # Stille-Text probehalber zeigen (Seite Pixel-Matrix), 0 = Ende
+                if self.matrix is None:
+                    raise ValueError("Keine Pixel-Matrix")
+                sec = max(0.0, min(30.0, float(d["matrix_idle_demo"])))
+                if sec:
+                    self.matrix.idle_demo_req = sec
+                else:
+                    self.matrix.idle_demo_req, self.matrix.idle_demo = 0.0, 0.0
             if "matrix_ip" in d:                               # Adresse der Pixel-Matrix (matrix.json), leer = keine
                 if self.matrix is None:
                     raise ValueError("Pixel-Matrix nicht verfuegbar")
@@ -5344,13 +5361,16 @@ class Show:
         lvl = 0.55 + 0.45 * prog
         if bt < 0:
             self._render_burst(False)                          # bis zum naechsten Beat dunkel
+            on = False
         elif solid:
             self._render_burst(True, 1.0, steady=True)
+            on = True
         else:
             cyc = per / mult
             pos = (bt * mult) % 1.0
             on = pos * cyc < max(0.03, min(0.07, 0.5 * cyc))
             self._render_burst(on, lvl, hz=mult / per)
+        self.mx_wow = {"p": prog, "on": bool(on) and bt >= 0, "lvl": 1.0 if solid else lvl, "solid": bool(solid)}   # Matrix (06.12.2026)
         for fx in self.spot:
             fx.set("shutter", 255)
             fx.preset("gobo", "open")

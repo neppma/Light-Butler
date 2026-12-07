@@ -172,3 +172,24 @@ def blit(frame, mask, color, x, y, alpha=1.0):
     region = frame[y0:y1, x0:x1]
     region[m] = region[m] * (1 - alpha) + c[m] * alpha
     return frame
+
+
+FONTS = ("normal", "fett", "kursiv", "eng")
+
+
+def styled(text, font=0, scale=1):
+    """Text in einer Schriftart (07.12.2026, Stille-Text der Matrix) -> Maske [7*scale, B].
+    0 normal, 1 fett (jede Linie eine Spalte breiter), 2 kursiv (oben nach rechts geneigt), 3 eng (ohne Abstand)."""
+    font = int(font) % len(FONTS)
+    mask = render([(text, (1, 1, 1))], scale=1, gap=0 if font == 3 else (2 if font == 1 else 1))[0]
+    if mask.shape[1] and font == 1:
+        mask = mask | np.pad(mask, ((0, 0), (1, 0)))[:, :-1]
+    if mask.shape[1] and font == 2:
+        out = np.zeros((H, mask.shape[1] + 3), dtype=bool)
+        for y in range(H):
+            sh = (H - 1 - y) // 2                          # Zeilen 0..6: 3, 2, 2, 1, 1, 0, 0 nach rechts
+            out[y, sh:sh + mask.shape[1]] = mask[y]
+        mask = out
+    if scale > 1:
+        mask = np.repeat(np.repeat(mask, scale, axis=0), scale, axis=1)
+    return mask

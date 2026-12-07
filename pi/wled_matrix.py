@@ -458,6 +458,17 @@ class MatrixFx:
             return np.maximum(self.scanner(s), self.plasma(s, 0.6) * 0.15)
         return np.maximum(self.tunnel(s), self.explosion(s) * 0.7)
 
+    def wow(self, s, p):
+        """WOW! (06.12.2026): je Prozent p wilder und heller. Tunnel und Scanner immer schneller, farbige Flaeche
+        darunter immer kraeftiger, dazu Kacheln auf dem Beat (Blitzgrenze ueber _trigger_ok)."""
+        self.clock(s)
+        a = self.tunnel(s, 1.0 + 5.0 * p) * (0.5 + 0.5 * p)
+        b = self.scanner(s, 1.0 + 3.0 * p)
+        c = self.plasma(s, 1.0 + 2.0 * p) * (0.3 + 0.5 * p)
+        d = self.raster(s) * p
+        self.frame = np.clip(np.maximum(np.maximum(a, b), np.maximum(c, d)), 0.0, 1.0)
+        return self.frame
+
     def render(self, s):
         """Ein Bild nach dem Zustand s (dict). Gibt (h, w, 3) mit 0..1 zurueck."""
         ov = s.get("override")
@@ -466,8 +477,8 @@ class MatrixFx:
             return self.frame
         if s.get("frozen"):
             return self.frame
-        if ov == "allbright":
-            self.frame = np.ones((self.h, self.w, 3)) * 0.6
+        if ov == "allbright":                   # Sonnenbrille: voll weiss (bis 06.12.2026 nur 60 %, mit Gamma kaum 30 %)
+            self.frame = np.ones((self.h, self.w, 3))
             return self.frame
         self.clock(s)
         pat = s.get("pattern", "auto")
@@ -887,6 +898,42 @@ class Pictures:
         return self.play(now, {"t": now}, None, pic_s, every, allowed, 0)
 
 
+def hex_rgb(t, default=(1.0, 1.0, 1.0)):
+    """#rrggbb -> (r, g, b) 0..1."""
+    try:
+        t = str(t).strip().lstrip("#")
+        return tuple(int(t[i:i + 2], 16) / 255.0 for i in (0, 2, 4)) if len(t) == 6 else default
+    except ValueError:
+        return default
+
+
+class IdleText:
+    """Text bei Stille (07.12.2026, Wunsch Markus): eigener Text in eigener Farbe auf eigenem Hintergrund.
+    Passt er nicht in die Breite, laeuft er als Laufschrift von rechts nach links durch (immer wieder)."""
+
+    def __init__(self):
+        self.key, self.mask, self.t0 = None, None, 0.0
+
+    def frame(self, cfg, w, h, t):
+        text = str(cfg["pm_idle_text"] or "")
+        size = int(cfg["pm_idle_size"]) + 1
+        while size > 1 and pixfont.H * size > h:          # hoeher als die Matrix: kleiner
+            size -= 1
+        key = (text, size, int(cfg["pm_idle_font"]))
+        if key != self.key:
+            self.key, self.mask, self.t0 = key, pixfont.styled(text, key[2], size), t
+        m = self.mask
+        f = np.empty((h, w, 3))
+        f[:] = hex_rgb(cfg["pm_idle_bg"], (0.0, 0.0, 0.0))
+        mw, mh = m.shape[1], m.shape[0]
+        if mw <= w:
+            x = (w - mw) // 2
+        else:                                              # Laufschrift: kommt von rechts herein, ganz hinaus, wieder von vorn
+            x = w - int((t - self.t0) * float(cfg["pm_idle_speed"])) % (mw + w)
+        col = np.broadcast_to(np.array(hex_rgb(cfg["pm_idle_color"]), dtype=float), (mh, mw, 3))
+        return pixfont.blit(f, m, col, x, (h - mh) // 2)
+
+
 def to_bytes(frame, bright, rot=0, serp=False, gamma=1.0):
     """Bild (h, w, 3, 0..1) -> Bytes in LED-Reihenfolge: Gamma, Helligkeit, Drehung (0..3 x 90 Grad), Schlangenlinie.
     Gamma (21.11.2026): LEDs leuchten linear, ein Bildschirm nicht. Ohne Korrektur sind 10 % am Bildschirm fast schwarz,
@@ -1001,11 +1048,16 @@ class Matrix:
         self.last = np.zeros((32, 32, 3), dtype=np.uint8)
         self._dq = collections.deque()            # Verzoegerung der Matrix (Bilder, 29.11.2026)
         self.was_on = False
+        self.flash_prev, self.flash_t = False, -9.0           # Matrix-Blitz (STROBE): letzter Zustand, Zeit des letzten Anstiegs
         self.test, self.test_t = None, 0.0        # Matrix-Test (Diffusor-Vergleich), None = aus
         self.pictures = None               # Lieferant der Bilder zum Lied (ShowManager.matrix_pictures, setzt das Panel)
         self.song_text = None              # Lieferant von Interpret, Titel, Album (ShowManager.matrix_song_text)
         self.pics = Pictures()
         self.quiet_k = 1.0                 # Stille (keine Musik, Pause im Lied): Matrix blendet dunkel (Wunsch 21.11.2026)
+        self.idle = IdleText()             # Text bei Stille (07.12.2026)
+        self.idle_k = 0.0                  # Anteil des Stille-Texts 0..1 (weich ein- und ausblenden)
+        self.idle_demo = 0.0               # Probe von der Seite Pixel-Matrix: Stille-Text bis zu dieser Zeit auch mit Musik
+        self.idle_demo_req = 0.0           # angefragte Dauer der Probe (s), beim naechsten Bild auf die Show-Uhr gesetzt
 
     def _load(self):
         if not self.path or not os.path.isfile(self.path):
@@ -1071,6 +1123,30 @@ class Matrix:
             if on:
                 self._send(data, s)
             return
+        if "wow" in s and "flash" not in s and s["pattern"] != "test":   # WOW! (06.12.2026): je Prozent wilder und heller
+            wv = s["wow"]
+            p = min(1.0, max(0.0, float(wv.get("p", 0.0))))
+            lit = self._flash_gate(s, bool(wv.get("on")), steady=bool(wv.get("solid")))
+            mr = cfg["pm_bright"] * s.get("master_raw", s.get("master", 1.0))
+            if lit:
+                frame, bright = np.ones((h, w, 3)), mr * float(wv.get("lvl", 1.0))
+            else:
+                frame = self.fx.wow(dict(s, state="build", build_p=p, level=max(s.get("level", 0.0), p)), p)
+                bright = mr * (0.35 + 0.65 * p)
+            with self.lock:
+                self.last = (np.clip(frame * bright, 0, 1) * 255 + 0.5).astype(np.uint8)
+            if on:
+                self._send(to_bytes(frame, bright, cfg["pm_rot"], cfg["pm_serp"] > 0.5, cfg["pm_gamma"]), s)
+            return
+        if "flash" in s:                                        # STROBE/Burst (06.12.2026): weiss im Takt des Lichts, hart
+            lit = self._flash_gate(s, bool(s["flash"]))
+            v = int(round(255 * cfg["pm_bright"] * s.get("master_raw", s.get("master", 1.0)))) if lit else 0
+            with self.lock:
+                self.last = np.full((h, w, 3), v, np.uint8)
+            if on:
+                self._send(bytes([v]) * (w * h * 3), s)
+            return
+        self.flash_prev = False
         if "radar" in s:                                        # Radar (Raumplan): Radarschirm statt der Muster
             frame = radar_frame(s["radar"], w, h)
             bright = cfg["pm_bright"] * s.get("master_raw", s.get("master", 1.0))
@@ -1099,10 +1175,43 @@ class Matrix:
         else:
             m = s.get("master", 1.0)
         bright = cfg["pm_bright"] * m * self.quiet_k
+        if self.idle_demo_req:
+            self.idle_demo, self.idle_demo_req = s["t"] + self.idle_demo_req, 0.0
+        idle = (bool(cfg["pm_idle_text"]) and (s.get("state") == "idle" or s["t"] < self.idle_demo) and s["pattern"] != "test"
+                and not s.get("override") and not s.get("frozen") and not s.get("dark"))
+        if idle or self.idle_k > 0.0:                      # Text bei Stille (07.12.2026): statt dunkel der eigene Text
+            self.idle_k += (1 - math.exp(-dt / (0.8 if idle else 0.15))) * ((1.0 if idle else 0.0) - self.idle_k)
+            if self.idle_k < 0.004 and not idle:
+                self.idle_k = 0.0
+            elif self.idle_k > 0.996 and idle:
+                self.idle_k = 1.0                          # ganz eingeblendet: Text steht ruhig
+            if not cfg["pm_idle_text"] or s.get("override") or s.get("frozen") or s.get("dark"):
+                self.idle_k = 0.0                          # BLACKOUT, FREEZE, Laser-Szene, Text geloescht: sofort weg
+        if self.idle_k > 0.0:
+            ib = cfg["pm_idle_bright"] * s.get("master_raw", s.get("master", 1.0))
+            tf = self.idle.frame(cfg, w, h, s["t"])
+            g = cfg["pm_gamma"]
+            gam = (lambda x: np.clip(x, 0, 1) ** g) if abs(g - 1.0) > 1e-6 else (lambda x: np.clip(x, 0, 1))
+            ik = self.idle_k
+            mix = gam(frame) * (bright * (1 - ik)) + gam(tf) * (ib * ik)      # gemischt nach der Gamma-Korrektur
+            with self.lock:
+                self.last = (np.clip(frame * bright * (1 - ik) + tf * ib * ik, 0, 1) * 255 + 0.5).astype(np.uint8)
+            if on:
+                self._send(to_bytes(mix, 1.0, cfg["pm_rot"], cfg["pm_serp"] > 0.5, 1.0), s)
+            return
         with self.lock:
             self.last = (np.clip(frame * bright, 0, 1) * 255 + 0.5).astype(np.uint8)
         if on:
             self._send(to_bytes(frame, bright, cfg["pm_rot"], cfg["pm_serp"] > 0.5, cfg["pm_gamma"]), s)
+
+    def _flash_gate(self, s, lit, steady=False):
+        """Weisser Blitz der Matrix: ohne Strobe-Erlaubnis hoechstens 2 Anstiege pro Sekunde (Dauerlicht zaehlt nicht)."""
+        if lit and not steady and not self.flash_prev and not s.get("strobe") and s["t"] - self.flash_t < gap_s(False) - 1e-6:
+            lit = False
+        if lit and not self.flash_prev:
+            self.flash_t = s["t"]
+        self.flash_prev = lit
+        return lit
 
     def _send(self, data, s):
         """Senden, um s["delay"] Bilder verzoegert (Licht-Verzoegerung, Ton-Licht-Versatz, Ausgleich der Matrix; 29.11.2026).

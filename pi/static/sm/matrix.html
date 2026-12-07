@@ -49,6 +49,19 @@
  <div class="row"><label data-en="Zigzag">Schlangenlinie</label><div class="seg"><button id="s0" data-en="off">aus</button><button id="s1" data-en="on">an</button></div></div>
  <div class="dim" data-en="Check with the test picture: top left red, top right green, bottom left blue, arrow pointing up. Without strobe permission beat, kick and hi-hat trigger something new at most twice a second.">Mit dem Testbild prüfen: oben links rot, oben rechts grün, unten links blau, Pfeil nach oben. Ohne Strobe-Erlaubnis lösen Beat, Kick und Hi-Hat höchstens zweimal pro Sekunde etwas Neues aus.</div>
 </div>
+<div class="card">
+ <div class="row"><b data-en="Text during silence">Text bei Stille</b></div>
+ <div class="dim" data-en="Your own text, shown on the matrix while there is silence (instead of dark). Has nothing to do with the song. If it is longer than the matrix, it scrolls through. Empty = off.">Dein eigener Text, den die Matrix zeigt, solange Stille ist (statt dunkel). Hat nichts mit dem Lied zu tun. Ist er länger als die Matrix, läuft er durch. Leer = aus.</div>
+ <div class="row"><label data-en="Text">Text</label>
+  <input type="text" id="itx" maxlength="120" autocomplete="off" placeholder="z. B. Willkommen!"><button id="itxsave" data-en="Save">Speichern</button></div>
+ <div class="row"><label data-en="Colour">Schriftfarbe</label><input type="color" id="icol">
+  <label data-en="Background" style="min-width:0;margin-left:14px">Hintergrund</label><input type="color" id="ibg"></div>
+ <div class="row"><label data-en="Size">Größe</label><div class="seg" id="isz"></div></div>
+ <div class="row"><label data-en="Font">Schriftart</label><div class="seg" id="ifn"></div></div>
+ <div class="row"><label data-en="Speed">Tempo</label><input type="range" id="isp" min="4" max="80" step="1" style="flex:1"><span id="ispv" class="dim"></span></div>
+ <div class="row"><label data-en="Brightness">Helligkeit</label><input type="range" id="ibr" min="5" max="100" step="5" style="flex:1"><span id="ibrv"></span></div>
+ <div class="row"><label data-en="Try it">Probieren</label><button id="idemo" data-en="Show now (10 s)">Jetzt zeigen (10 s)</button><button id="idemo0" data-en="Stop">Stopp</button></div>
+</div>
 <script src="/static/sm/nav.js"></script>
 <script src="/static/sm/matrix.js"></script>
 </body></html>
