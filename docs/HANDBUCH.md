@@ -175,7 +175,7 @@ Alle außer AUTO sind **Taster**: Sie wirken nur, solange du drückst.
 ### Bewegung, Ziele und Beam
 
 - **Bewegung** für Moving Head und Spider: **Float**, **Center**, **Random**, **Sweep**, **Circle**, **Tilt**, **Pan**, **Swim**. Nochmal antippen gibt frei. Feinregler unter Bewegung und Licht-Mix stellen Fächer, Tempo, Versatz und Größe ein.
-- **Ziele** richten Moving Head und Spider auf einen festen Platz, zum Beispiel **Couch**, **Table**, **Door**, **Bar**. Nur diese Geräte leuchten dann weiß. Nochmal antippen (oder **Free**) beendet das.
+- **Ziele** richten Moving Head und Spider auf einen festen Platz, zum Beispiel **Couch**, **Table**, **Door**, **Bar**. Nur diese Geräte leuchten dann, weiß oder in der gewählten Farbe. Nochmal antippen (oder **Free**) beendet das.
   - Eigenes Ziel: **✎ Bearbeiten**, dann **+ Target**, Name eingeben, mit den Reglern ausrichten, **Speichern**.
   - Geräte mit mehr als zwei Armen (zum Beispiel der King Kong): beim Ziel das Gerät wählen, dann hat jeder Arm einen eigenen Regler, dazu der Winkel des Karussells.
   - Wählst du eine Szene mit Bewegung, ist das Ziel wieder frei.

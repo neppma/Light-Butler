@@ -5225,15 +5225,25 @@ class Show:
         return (since % (per * beats)) < duty * per * beats
 
     def _render_aimlight(self):
-        """Ziel (Bank, Tisch, Tuer, Bar): Vega und Docooler leuchten den Bereich weiss an (Docooler nur Weiss-LEDs)."""
+        """Ziel (Bank, Tisch, Tuer, Bar): Vega und Docooler (und King Kong) leuchten den Bereich weiss an (Docooler nur
+        Weiss-LEDs). Mit gewaehlter Farbe (11.12.2026, Wunsch: King Kong beim Ziel) in dieser Farbe, auch Mehrfarben und
+        Regenbogen (wechseln wie sonst); ohne Farbwahl oder Weiss wie frueher."""
+        col = self.auto_color
+        tinted = (col is not None and col != "white") or self.auto_rainbow
         for fx, zi in self.bars:
-            self.paint(fx, zi, 0, 0, 0, w=1.0)
+            if not tinted:
+                self.paint(fx, zi, 0, 0, 0, w=1.0)
+            elif col == "uv" and not self.auto_rainbow:
+                self.paint(fx, zi, 0.35, 0, 1.0, uv=1.0)
+            else:
+                r, g, b = hsv(self.hue, 1.0, 1.0)
+                self.paint(fx, zi, r, g, b)
             if "strobe" in fx.map:
                 fx.set("strobe", 0)
         for fx in self.spot:
             fx.set("dimmer", 255 * self.master)
             fx.set("shutter", 255)
-            fx.preset("colorwheel", "white")
+            fx.preset("colorwheel", self._wheel_auto(self.last_t or 0.0, fx) if tinted else "white")
             fx.preset("gobo", "open")
             fx.set("gobo_rot", 0)
 

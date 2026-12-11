@@ -175,7 +175,7 @@ All except AUTO are **push buttons**: they only act while you hold them.
 ### Movement, targets and Beam
 
 - **Movement** for moving head and spiders: **Float**, **Center**, **Random**, **Sweep**, **Circle**, **Tilt**, **Pan**, **Swim**. Tap again releases it. Fine sliders below Movement and Light Mix set fan, speed, shift and size.
-- **Targets** point the moving head and the spiders at a fixed spot, for example **Couch**, **Table**, **Door**, **Bar**. Only these devices then light up white. Tap again (or **Free**) ends this.
+- **Targets** point the moving head and the spiders at a fixed spot, for example **Couch**, **Table**, **Door**, **Bar**. Only these devices then light up, white or in the chosen color. Tap again (or **Free**) ends this.
   - Your own target: **✎ Edit**, then **+ Target**, enter a name, aim with the sliders, **Save**.
   - Devices with more than two arms (for example the King Kong): choose the device in the target, then every arm has its own slider, plus the angle of the carousel.
   - Choosing a scene with movement releases the target.
