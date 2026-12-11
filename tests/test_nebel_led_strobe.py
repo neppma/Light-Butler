@@ -50,6 +50,33 @@ except Exception as e:                                  # noqa: BLE001
     import traceback; traceback.print_exc()
 check(ok, "60 s Show, Ziel, Szenen, Blackout, WOW, Alles hell: kein Absturz")
 
+# Nebel-Knopf (11.12.2026, Freund: kein Nebel auf DMX): dunkle Lichtbilder (Ziel, Ruhe, Laser-Abschnitt) beendeten den Schub
+import time as _t
+for grp in ("fx", "ambient"):
+    c3 = yaml.safe_load(open(path, encoding="utf-8"))
+    c3["fixtures"][-1]["group"] = grp
+    p3 = os.path.join(tempfile.mkdtemp(prefix="s2l_fmn_"), "fixtures.yaml")
+    with open(p3, "w", encoding="utf-8") as f:
+        yaml.safe_dump(c3, f, allow_unicode=True)
+    r3, s3 = build(seed=6, strobe=False, config=p3)
+    f3 = r3["fm"]
+    k3 = Clock(s3)
+    k3.run(2)
+    s3.pilot = False
+    s3.command({"aim": "bank"})                             # Ziel: alles ausser Spider und Moving Head per blackout() dunkel
+    s3.cfg.set("fog_via", 0)
+    T0 = [9000.0]
+    s3._fog_clock = lambda: T0[0]
+    s3.command({"hold": {"name": "fog", "on": True}})
+    _t.sleep(0.02)
+    k3.run(0.5)
+    pump = r3.render_all()[r3.target][f3.address - 1 + f3.map["pump"] - 1]
+    check(pump == 255, "Gruppe %s, Ziel aktiv: Nebel-Knopf gibt Nebel auf DMX aus (%d)" % (grp, pump))
+    s3.command({"blackout": True})
+    k3.run(0.1)
+    check(r3.render_all()[r3.target][f3.address - 1 + f3.map["pump"] - 1] == 0, "BLACKOUT: Nebel sofort aus")
+    s3.command({"blackout": False})
+
 for grp in ("fx", "bars", "wash", "uv"):
     c2 = yaml.safe_load(open(path, encoding="utf-8"))
     c2["fixtures"][-1]["group"] = grp

@@ -20,12 +20,13 @@ path = os.path.join(tmp, "fixtures.yaml")
 yaml.safe_dump(cfg, open(path, "w", encoding="utf-8"), allow_unicode=True)
 
 
-def run(setting=1, haken=True, strobe=True, macro=0, secs=120, seed=4):
+def run(setting=1, haken=True, strobe=True, macro=0, secs=120, seed=4, share=100):
     rig, sh = build(seed=seed, config=path, strobe=strobe, pilot=True)
     kk = rig["kk"]
     kk.extra["laser_auto"] = haken
     sh.cfg.set("laser_auto", setting)
     sh.cfg.set("laser_auto_macro", macro)
+    sh.cfg.set("laser_auto_share", share)
     g = lambda p: rig.render_all()[rig.target][kk.address - 1 + kk.map[p] - 1]
     out = []
     clk = Clock(sh)
@@ -42,6 +43,13 @@ on = [x for x in o if x[1] or x[2]]
 check(on, "Einstellung und Haken: Laser in AUTO")
 check(all(x[4] not in ("idle", "gap") for x in on), "nur mit Musik (King Kong lebhaft: ab Chillen eine Stufe hoeher)")
 check(all(x[3] <= 50 for x in o), "ohne laser_auto_macro: Kanal 26 bleibt auf DMX")
+# Anteil (11.12.2026): 100 % = wie bisher, weniger = weniger Laser-Takte, 0 = aus
+cnt = lambda o2: sum(1 for x in o2 if x[1] or x[2])  # noqa: E731
+n100 = cnt(o)
+n50 = cnt(run(share=50)[4])
+n25 = cnt(run(share=25)[4])
+n0 = cnt(run(share=0)[4])
+check(n100 > n50 > n25 > 0 and n0 == 0, f"Anteil: 100 % {n100}, 50 % {n50}, 25 % {n25}, 0 % {n0} Laser-Bilder")
 fr = rig.render_all()[rig.target]
 dark_ok = True
 rig2_, sh2_, clk2_, g2_, _o = run(secs=1)

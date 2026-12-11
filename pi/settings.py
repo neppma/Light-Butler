@@ -395,6 +395,8 @@ DEFS = [
       40.0, 10.0, 100.0, 5.0, "%"),
     P(G_LASER, "laser_auto", "Laser in AUTO", "An: AUTO nutzt die Laser der Geraete mit dem Haken 'Laser freigegeben' (Fixtures), mit laufender Musik ab Stufe Groove (2 von 8 Takten), bei Party 4 von 8, bei Vollgas und beim Drop durchgehend, im Takt gepulst (lebhafte Geraete wie der King Kong eine Stufe hoeher). BLACKOUT, Stille, Freeze, Sprache, Szenen und Ziele schalten sie aus. Nicht in Augenhoehe richten.",
       0.0, 0.0, 1.0, 1.0, "switch:Aus|An"),
+    P(G_LASER, "laser_auto_share", "Laser in AUTO: Anteil", "Wie viele Takte die Laser in AUTO mitmachen. 100 % = wie bisher (Groove 2 von 8 Takten, Party 4 von 8, Vollgas und Drop immer). 50 % = halb so viele (Vollgas und Drop 4 von 8), 25 % = ein Viertel, mindestens 1 von 8 Takten. 0 = Laser in AUTO aus. Wie stark sie im Takt pulsieren, regelt Laser: Puls-Anteil.",
+      100.0, 0.0, 100.0, 5.0, "%"),
     P(G_LASER, "laser_auto_macro", "Laser in AUTO: Geraetemodi beim Drop", "Nur mit 'Laser in AUTO' und Strobe-Erlaubnis: beim Drop laeuft das eigene Zufallsprogramm des Geraets (zum Beispiel Kanal 26 beim King Kong, Wert 51) mit Lasern und Stroboskopen; danach steuert wieder der Light-Butler. Der Reset des Geraets wird nie gesendet.",
       0.0, 0.0, 1.0, 1.0, "switch:Aus|An"),
     P(G_LASER, "ktv_fx_a", "KTV-Muster A", "Normalbetrieb: wechselt alle 2 Takte mit Muster B. Kanal 15 des KTV in der Szene Laser bei \"Light-Butler steuert\". Mit dem DMX-Debugger findest du schoene Werte (Kanal 315), je 2 Werte ein Effekt. Hoechstens 244, darueber laufen Selbstlauf und Sound.",

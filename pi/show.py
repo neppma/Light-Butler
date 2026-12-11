@@ -5042,8 +5042,8 @@ class Show:
         for fx in self.rig.fixtures:
             if not fx.locked:
                 fx.blackout()
-            elif fx.manual_ok:
-                fx.manual_vals = None              # laufender Nebelschub endet sofort
+            if fx.manual_ok:
+                fx.manual_vals = None              # laufender Nebelschub endet sofort (auch FM-1500, 11.12.2026)
         for fx in self.presets:
             fx.set("dimmer", 0)
         self.mo = {"hold": True}
@@ -5164,8 +5164,14 @@ class Show:
         tier = max(self._fx_tier(fx, self.eff_tier()) for fx in lasers)      # Temperament (lively) zaehlt mit
         if not drop and tier < 1:
             return
-        if not drop and tier < 3 and (self.step // bl) % 8 >= (2 if tier == 1 else 4):
-            return                                                # Groove 2 von 8 Takten, Party 4 von 8, Vollgas immer
+        share = self.cfg["laser_auto_share"] / 100.0            # Anteil (11.12.2026, Wunsch Freund), 100 % = wie frueher
+        if share <= 0.0:
+            return
+        n = 8 if (drop or tier >= 3) else (2 if tier == 1 else 4)  # Groove 2 von 8 Takten, Party 4 von 8, Vollgas und Drop immer
+        if share < 1.0:
+            n = max(1, int(round(n * share)))
+        if n < 8 and (self.step // bl) % 8 >= n:
+            return
         mixed = drop or (self.step // (2 * bl)) % 2 == 1          # abwechselnd ganz dunkel und gemischt, beim Drop gemischt
         self._laser_dark(lasers, mixed)                           # Laser-Abschnitt: die anderen Lichter dunkel (Wunsch 28.11.2026)
         gate = raw and (prev_on or not prev_gate)                 # nur am Anfang eines Pulses an (hoechstens 2/s ohne Erlaubnis)

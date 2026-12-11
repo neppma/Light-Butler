@@ -239,7 +239,8 @@ class Fixture:
             self.set_zone(i, r=r, g=g, b=b, w=w, uv=uv)
 
     def blackout(self):
-        self.manual_vals, self.manual_until = None, 0.0   # Handbetrieb (Nebel) immer beenden
+        if not self.fog:                                   # 11.12.2026: Nebelmaschine mit LEDs (FM-1500, nicht ganz gesperrt):
+            self.manual_vals, self.manual_until = None, 0.0   # dunkle Lichtbilder beendeten den Schub im ersten Bild;
         self.laser_unlock = False                          # Laser-Freigabe immer beenden
         self.mode_unlock = False
         self.mode_scene = False
