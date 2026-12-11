@@ -619,7 +619,7 @@ function renderFix(){
   const nano=f.type==='nanoleaf_panel',ed=FXEDIT&&!nano;
   const d=document.createElement('div');d.className='fx';
   const h=document.createElement('div');h.className='fxh';
-  h.innerHTML='<span class="fxn">#'+esc(f.nr)+'</span><span class="fxl">'+esc(f.label)+(f.locked?' <small style="color:#c8a050">(gesperrt)</small>':'')+(f.user_added?' <small style="color:#7ec8ff">neu/geändert</small>':'')+'</span><span class="fxa">ab DMX '+f.address+(f.nano_host||f.own_target?' · '+esc(f.nano_host||f.own_target):'')+'</span>';
+  h.innerHTML='<span class="fxn">#'+esc(f.nr)+'</span><span class="fxl">'+esc(f.label)+(f.locked?' <small style="color:#c8a050">(gesperrt)</small>':'')+(f.pending?' <small style="color:#e0a040">gilt nach Neustart</small>':f.user_added?' <small style="color:#7ec8ff">neu/geändert</small>':'')+'</span><span class="fxa">ab DMX '+f.address+(f.nano_host||f.own_target?' · '+esc(f.nano_host||f.own_target):'')+'</span>';
   const b=document.createElement('div');b.className='fxb';b.style.display=FIXOPEN.has(f.name)?'block':'none';
   let t=(FXEDIT&&nano?nanoForm(f):'')+(f.laser?'<label style="display:block;margin:6px 4px;font-size:13px;color:#ffb86b"><input type="checkbox" data-la="'+esc(f.name)+'"'+(f.laser_auto?' checked':'')+'> '+esc(tr('laser_auto_fx'))+'</label>':'')+(f.dmx&&!nano?'<details class="dipw"'+(f.dip?' open':'')+'><summary>'+esc(tr('dip_h'))+'</summary><div class="dipin">'+dipHtml(f.address,f.dip,f.dip_offset)+'</div></details>':'')+(f.hw_strobe?'<div style="padding:6px 4px"><button class="sbtest" data-n="'+esc(f.name)+'">Einzel-Strobe testen (3 s)</button>'+(f.blitz_ok?'':' <small style="color:#889">nicht im allgemeinen Strobe (dunkel)</small>')+'</div>':'')+(ed?editForm(f):'');
   t+='<table><tr><th>Kanal</th><th>DMX</th><th>Beschreibung</th><th>Wert</th></tr>';
@@ -636,7 +636,10 @@ function renderFix(){
   const nt=b.querySelector('[data-a="nanotoken"]');if(nt)nt.onclick=()=>{const i=b.querySelector('[data-k="nano_token"]');const v=i.value.trim();i.value='';if(v)c({nano_token:v}).then(loadFix)};
   if(ed){
    b.querySelectorAll('.fxd').forEach(i=>i.onchange=()=>c({fx_desc:{type:i.dataset.type,param:i.dataset.param,text:i.value}}));
-   b.querySelector('[data-a="save"]').onclick=()=>{const g=k=>b.querySelector('[data-k="'+k+'"]').value;
+   const sv=b.querySelector('[data-a="save"]'),fk=()=>['label','nr','address','group','target'].map(k=>b.querySelector('[data-k="'+k+'"]').value).join('|'),F0=fk();   // 11.12.2026: gruen nur bei Aenderung
+   const fdirty=()=>{const ch=fk()!==F0;sv.disabled=!ch;sv.classList.toggle('ok',ch);sv.classList.toggle('saved',!ch);sv.textContent=ch?'Speichern':'✓ Gespeichert'};
+   ['label','nr','address','group','target'].forEach(k=>{const i=b.querySelector('[data-k="'+k+'"]');i.addEventListener('input',fdirty);i.addEventListener('change',fdirty)});fdirty();
+   sv.onclick=()=>{const g=k=>b.querySelector('[data-k="'+k+'"]').value;
     c({fx_save:{name:f.name,label:g('label'),nr:+g('nr'),address:+g('address'),group:g('group'),target:g('target').trim()}}).then(loadFix)};
    b.querySelector('[data-a="del"]').onclick=()=>{if(confirm('Fixture '+f.label+' entfernen? Es verschwindet nach dem Neustart aus der Show (Wiederherstellen bleibt möglich).'))c({fx_delete:f.name}).then(loadFix)}}
   h.onclick=()=>{const o=b.style.display==='none';b.style.display=o?'block':'none';if(o)FIXOPEN.add(f.name);else FIXOPEN.delete(f.name);pollFix()};
@@ -2246,6 +2249,13 @@ def dmx_page(lang="de"):
 
 
 def fixtures_info(rig):
+    saved = {}
+    try:
+        import fixture_edit as _fe0
+        if getattr(rig, "user", None) is not None and getattr(rig, "base_cfg", None) is not None:
+            saved = {e["name"]: e for e in _fe0.apply_user(rig.base_cfg, rig.user)["fixtures"]}
+    except Exception:                                      # noqa: BLE001
+        saved = {}
     """Statische Beschreibung aller Fixtures mit allen Kanaelen (fuer die Fixture-Ansicht im Panel)."""
     out = []
     nano = [f for f in rig.fixtures if f.group == "nano"]
@@ -2272,8 +2282,10 @@ def fixtures_info(rig):
             allowed = _fe.allowed_groups(f.type, f.tdef)
         except Exception:                                  # noqa: BLE001
             allowed = [f.group]
+        sv = saved.get(f.name) or {}                  # 11.12.2026: gespeicherte Gruppe/Adresse gleich zeigen (gilt nach dem Neustart)
         out.append({"nr": f.extra.get("nr", ""), "name": f.name, "label": f.extra.get("label", f.name), "type": f.type,
-                    "group": f.group, "address": f.address, "end": f.address + f.n - 1, "n": f.n,
+                    "group": sv.get("group", f.group), "address": int(sv.get("address", f.address)),
+                    "pending": sv.get("group", f.group) != f.group or int(sv.get("address", f.address)) != f.address, "end": f.address + f.n - 1, "n": f.n,
                     "target": f.target or rig.target, "own_target": f.extra.get("target", ""), "locked": f.locked,
                     "allowed": allowed, "user_added": bool(f.extra.get("user_added")), "channels": chans,
                     "hw_strobe": bool(f.tdef.get("hw_strobe")) and not f.locked, "blitz_ok": f.blitz_ok,

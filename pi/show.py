@@ -732,7 +732,14 @@ class Show:
                 and self._base_tier() >= 2 and self.state == "normal" and self._style("flash", True) and not self.talk):
             self.white_env = 1.6        # nach Abklingen im ersten Frame ca. 1,0
         cool = c["burst_cool_drop_s"] if drop_start else c["burst_cool_s"]
-        if (self.strobe and self.state not in ("idle", "gap", "build") and not self.talk
+        ds = int(c["drop_strobe"])                                # 11.12.2026 Strobe im Drop (Wunsch Freund), 0 = wie bisher
+        in_drop = (ds > 0 and self.state == "drop" and not drop_start and new_steps and self.strobe and not self.talk
+                   and self.step % ((1, 2, 4)[min(ds, 3) - 1] * bl) == 0 and now >= self.burst_until)
+        if in_drop:
+            per = (1, 2, 4)[min(ds, 3) - 1] * bl * 60.0 / (self.bpm if self.bpm > 0 else 120.0)
+            self.burst_start, self.burst_until = now, now + min(c["burst_len_s"], 0.5 * per)
+            self.burst_f = 0
+        elif (self.strobe and self.state not in ("idle", "gap", "build") and not self.talk
                 and now - self.last_burst > cool
                 and (drop_start or (new_steps and self.step % (16 * bl) == 0 and self.arousal > 0.6))):
             self.burst_start, self.burst_until, self.last_burst = now, now + c["burst_len_s"], now

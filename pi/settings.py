@@ -226,6 +226,8 @@ DEFS = [
       30.0, 10.0, 120.0, 5.0, "s"),
     P(G_FLASH, "burst_cool_drop_s", "Strobo-Burst: Pause bei Drop", "Mindestabstand, wenn der Burst durch einen Drop ausgeloest wird.",
       12.0, 5.0, 60.0, 1.0, "s"),
+    P(G_FLASH, "drop_strobe", "Strobe im Drop", "Nur mit Strobe-Erlaubnis: waehrend der ganzen Drop-Phase ein Strobo-Burst auf jedem Takt (oder jedem 2. / 4. Takt), hoechstens halb so lang wie der Abstand, sonst so lang wie 'Strobo-Burst: Dauer'. Aus = wie bisher nur ein Burst am Anfang des Drops. Wie lange der Drop dauert: 'Drop: Dauer'.",
+      0.0, 0.0, 3.0, 1.0, "switch:aus|jeder Takt|jeder 2. Takt|jeder 4. Takt"),
     P(G_FLASH, "burst_len_s", "Strobo-Burst: Dauer", "So lange dauert ein automatischer Strobo-Burst.",
       1.0, 0.3, 3.0, 0.1, "s"),
 ] + [
