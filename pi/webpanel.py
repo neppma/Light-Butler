@@ -198,9 +198,9 @@ details.sg{background:#181a22;border-radius:10px;margin:6px 0;overflow:hidden}de
 .sceditor input[type=range]{width:100%;margin-top:4px}.sceditor .chk{display:flex;align-items:center;gap:8px;color:#dde}.sceditor .chk input{width:auto;margin:0}
 .sceditor .klabel{font-size:13px;color:#aab;margin:10px 0 2px}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.kinds .klabel{grid-column:1/3}.kinds .kmem{font-size:11px;color:#889;display:block;margin-left:24px}.schelp{margin:4px 0 10px;background:#1d2030;border-radius:8px;padding:6px 10px}.schelp>summary{cursor:pointer;color:#9fd0ff;font-size:14px}.schelp p{font-size:13px;color:#ccd;margin:6px 0;line-height:1.4}#scenegrid .sab{display:block;font-size:10px;color:#9ab;font-weight:400;margin-top:2px}
 .devs .dgrp{margin:10px 0 2px;font-size:13px;color:#cfd3e6}.devs .drow{display:flex;align-items:center;gap:8px;margin:2px 0 2px 18px}
-.devs .drow label{margin:0;flex:1}.devs .dset{min-height:40px;padding:4px 14px;font-size:15px;font-weight:600;background:#2a3350;border:1px solid #5a7ac0;color:#dfe8ff;border-radius:8px}.devs .dset .gear{font-size:20px;vertical-align:-2px;margin-right:4px}.devs .dset.on{border-color:#f0a030}
+.numin{width:68px;box-sizing:border-box;margin-left:8px;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:6px;font-size:15px;vertical-align:middle;font-family:inherit}#aimset input[type=range]{width:calc(100% - 84px);vertical-align:middle}.devs .drow label{margin:0;flex:1}.devs .dset{min-height:40px;padding:4px 14px;font-size:15px;font-weight:600;background:#2a3350;border:1px solid #5a7ac0;color:#dfe8ff;border-radius:8px}.devs .dset .gear{font-size:20px;vertical-align:-2px;margin-right:4px}.devs .dset.on{border-color:#f0a030}
 .fxset{margin:4px 0 10px 18px;padding:8px 10px;border-left:2px solid #3a3f58;background:#1c1f2a;border-radius:0 8px 8px 0}
-.fxset .chr{display:grid;grid-template-columns:auto 1fr 3em;gap:6px;align-items:center;font-size:12.5px;color:#aab;margin:4px 0}
+.fxset .chr{display:grid;grid-template-columns:auto 1fr 76px;gap:6px;align-items:center;font-size:12.5px;color:#aab;margin:4px 0}
 .fxset .chr small{grid-column:2/4;color:#778;margin-top:-4px}.fxset .chr b{color:#eee;text-align:right}.fxset .warn{color:#ffb86b;font-size:12px;margin:4px 0}
 .ebtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ebtn button{flex:1 1 30%;min-height:44px;padding:8px}.ebtn .ok{background:#1c7a3a}.ebtn .del{background:#8a2a2a}
 #audiobody select{width:100%;background:#222536;color:#eee;border:1px solid #3a3f58;border-radius:6px;padding:9px;font-size:15px;margin:4px 0 8px}
@@ -1207,6 +1207,15 @@ function tapTempo(e){e.preventDefault();const now=performance.now(),b=document.g
  if(TAPS.length<4){b.textContent=tr('tap_btn').replace(/<br>/g,' ')+' · '+TAPS.length;return}
  const bpm=Math.round(600000*(TAPS.length-1)/(TAPS[TAPS.length-1]-TAPS[0]))/10;b.textContent=bpm+' BPM';
  if(bpm>=60&&bpm<=200)c({bpm:bpm})}
+function numPairs(root){if(!root)return;root.querySelectorAll('input[type=range]').forEach(rg=>{   // Zahlenfeld rechts neben jedem Regler (11.12.2026)
+  const bv=rg.nextElementSibling&&rg.nextElementSibling.tagName==='B'?rg.nextElementSibling:null,at=bv||rg;   // Wertanzeige b bleibt (versteckt) dahinter
+  let n=at.nextElementSibling&&at.nextElementSibling.classList.contains('numin')?at.nextElementSibling:null;
+  if(!n){n=document.createElement('input');n.type='number';n.className='numin';if(rg.id)n.id=rg.id+'_n';
+   n.min=rg.min;n.max=rg.max;n.step=rg.step||1;at.insertAdjacentElement('afterend',n);if(bv)bv.style.display='none';
+   rg.addEventListener('input',()=>{n.value=rg.value});
+   n.addEventListener('change',()=>{let v=+n.value;if(isNaN(v))v=+rg.value;v=Math.max(+rg.min||0,Math.min(rg.max===''?100:+rg.max,v));
+    n.value=v;rg.value=v;rg.dispatchEvent(new Event('input',{bubbles:true}))})}
+  if(document.activeElement!==n)n.value=rg.value})}
 let aimTimer=null, barSel='all';
 function aimsend(){const g=id=>document.getElementById(id);
  g('v_u').textContent=g('s_u').value+' %';g('v_v').textContent=g('s_v').value+' %';g('v_t1').textContent=g('s_t1').value;g('v_t2').textContent=g('s_t2').value;
@@ -1223,7 +1232,7 @@ function drawArms(a){const g=id=>document.getElementById(id),ar=(a.arms||{})[bar
   ar.forEach((v,i)=>{h+='<div><span>'+tr('aim_arm')+' '+(i+1)+'</span> <span id="v_arm'+(i+1)+'"></span></div><input type="range" id="s_arm'+(i+1)+'" min="0" max="255" oninput="aimArm('+(i+1)+',this.value)">'});
   if(hd!==undefined)h+='<div><span>'+tr('aim_head')+'</span> <span id="v_head"></span></div><input type="range" id="s_head" min="0" max="255" oninput="aimArm(&quot;head&quot;,this.value)">';
   am.innerHTML=h}
- ar.forEach((v,i)=>{g('s_arm'+(i+1)).value=v;g('v_arm'+(i+1)).textContent=v});if(hd!==undefined){g('s_head').value=hd;g('v_head').textContent=hd}}
+ ar.forEach((v,i)=>{g('s_arm'+(i+1)).value=v;g('v_arm'+(i+1)).textContent=v});if(hd!==undefined){g('s_head').value=hd;g('v_head').textContent=hd}numPairs(am)}
 const BZ=[1,2,4,5,6.7,10];
 function bzi(hz){let b=0;BZ.forEach((v,i)=>{if(Math.abs(v-hz)<Math.abs(BZ[b]-hz))b=i});return b}
 (()=>{const b=document.getElementById('blitzhz');BZ.forEach((v,i)=>{const e=document.createElement('button');e.textContent=String(v).replace('.',',');
@@ -1572,7 +1581,7 @@ function devWire(d){const sync=()=>d.querySelectorAll('.e_dg').forEach(g=>{const
   const mw=()=>{const w=p.querySelector('.f_mvw');if(w)w.style.display=p.querySelector('.f_mvc:checked')?'':'none'};mw();   // Hinweis: feste Bewegungs-Kanaele
   p.querySelectorAll('.f_chk').forEach(x=>x.onchange=mw);
   p.querySelectorAll('.f_ch').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value;p.querySelector('.f_chk[data-p="'+r.dataset.p+'"]').checked=true;mw()});
-  p.querySelectorAll('.f_la').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value+' %'})})}
+  p.querySelectorAll('.f_la').forEach(r=>r.oninput=()=>{r.nextSibling.textContent=r.value+' %'});numPairs(p)})}
 function devCollect(d){const D=SCO.devices||[],all=[...d.querySelectorAll('.e_dv,.e_dk')],on=all.filter(x=>x.checked),fx={};
  d.querySelectorAll('.fxset').forEach(p=>{const dv=D[+p.dataset.i],e={},g=c2=>p.querySelector(c2);if(!dv)return;
   if(g('.f_col')&&g('.f_col').value)e.color=g('.f_col').value;if(+g('.f_lv').value<100)e.level=+g('.f_lv').value/100;
@@ -1828,7 +1837,7 @@ function draw(){drawHlBtn();drawSafety();pwDraw();drawSync();drawOd();drawHints(
   document.getElementById('bpm_auto').classList.toggle('on',!S.bpm_manual)})();
  if(document.activeElement.id!=='master'){document.getElementById('master').value=Math.round(S.master*100);mdisp(Math.round(S.master*100))}
  drawAims();drawHome();drawFine();drawBeam();drawEB();mark('#aim button','v',S.aim||'');
- const as=document.getElementById('aimset');as.style.display=S.aim?'block':'none';
+ const as=document.getElementById('aimset');as.style.display=S.aim&&AIMEDIT?'block':'none';   // Regler nur beim Bearbeiten (11.12.2026)
  if(S.aim&&S.aim_vals&&!document.activeElement.id.startsWith('s_')){const g=id=>document.getElementById(id),a=S.aim_vals;
   const bp=a.bars[barSel]||a.bars.all;
   const ca=(S.aims||[]).find(x=>x.key===S.aim);g('aimname').innerHTML=ca?aimLabel(ca):esc(S.aim);g('s_u').value=Math.round(a.vega_u*100);g('s_v').value=Math.round(a.vega_v*100);g('s_t1').value=bp[0];g('s_t2').value=bp[1];
@@ -1836,7 +1845,7 @@ function draw(){drawHlBtn();drawSafety();pwDraw();drawSync();drawOd();drawHints(
   const bs=document.getElementById('barsel');if(bs.dataset.n!==Object.keys(a.bars).join()){bs.dataset.n=Object.keys(a.bars).join();bs.innerHTML='';
    Object.keys(a.bars).forEach(k=>{const b=document.createElement('button');b.innerHTML=k==='all'?tr('aim_all'):esc(k.replace('docooler_','D'));b.dataset.bar=k;b.style.cssText='margin:2px;padding:8px 12px;min-height:0';b.onclick=()=>{barSel=k;draw()};bs.appendChild(b)})}
   bs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.bar===barSel));drawArms(a);
-  g('aimvega').style.display=a.spot===false?'none':''}
+  g('aimvega').style.display=a.spot===false?'none':'';numPairs(as)}
  mark('#mix button','v',S.mixbtn||'');mark('#speed button','v',S.speed);mark('#style button','v',S.style_man||'auto');document.querySelectorAll('#style button').forEach(b=>b.classList.toggle('eff',S.style_man==='auto'&&b.dataset.v===S.style_eff));mark('#move button','v',S.move);document.querySelectorAll('#color button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.color||(S.colors||[]).includes(b.dataset.v)));
  markScenes();drawGL();
  if(S.scene_rev!==undefined&&S.scene_rev!==SCREV&&!document.getElementById('sceditor'))loadScenes();
