@@ -185,6 +185,9 @@ GROUP_LABELS = [("bar", "Docooler"), ("wash", "Washes"), ("barlight", "PAR Barli
 OUT_DELAY_MAX = 300                                         # ms, Ausgleich je Ausgang (29.11.2026)
 TV_SEEN_S = 300.0                                           # so lange nach der letzten Abfrage von /api/takt gibt es den Regler TV
 
+USB_FPS = (0, 30, 25, 20, 15, 10)        # Einstellung dmx_usb_fps: 0 = jedes Show-Bild (40/s)
+
+
 class Show:
     def __init__(self, rig, src, master=1.0, strobe=False, gamma=2.2, base=0.10,
                  attack=0.01, release=0.15, white=True, strobe_hz=6.0, flash_every=16, move="all", bar_sway=1.0,
@@ -581,6 +584,8 @@ class Show:
             r = self._dmx_router()
             if r is not None:                              # DMX-Weg: OLA-Pi (Art-Net) oder USB-Adapter am Pi
                 r.set_via("usb" if self.cfg["dmx_via"] > 0.5 else "ola")
+                if hasattr(r, "set_fps"):                  # USB-Adapter: weniger Bilder pro Sekunde (11.12.2026)
+                    r.set_fps(USB_FPS[int(self.cfg["dmx_usb_fps"]) % len(USB_FPS)])
             ddp = {px.host for px, _s in self.radar_px.values() if not px.err and not self.pixel_dry}   # Radar: das Effektband
             if self.eb_cal is not None and not self.eb_cal.get("err") and not self.pixel_dry:            # bekommt Pixel per DDP,
                 ddp.add(self.eb_cal["host"])                     # Einmessen ebenso; Art-Net dorthin schon ab dem Start pausiert

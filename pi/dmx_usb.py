@@ -81,6 +81,8 @@ class OpenDmxSender:
         self._lock = threading.Lock()
         self._run = False
         self._thread = None
+        self.max_fps = 0                                # Bilder pro Sekunde hoechstens (11.12.2026), 0 = jedes Show-Bild
+        self.last_tx = 0.0
 
     def status(self):
         return {"ok": self.ser is not None, "port": self.port, "err": "" if self.ser is not None else self.err,
@@ -120,6 +122,12 @@ class OpenDmxSender:
         while self._run:
             self._new.wait(self.KEEP_S)
             self._new.clear()
+            fps = self.max_fps
+            if fps > 0:                                 # weniger Bilder: bis zum naechsten erlaubten Zeitpunkt warten,
+                rest = self.last_tx + 1.0 / fps - time.monotonic()      # dann das neueste Bild senden
+                if rest > 0:
+                    time.sleep(rest)
+            self.last_tx = time.monotonic()
             with self._lock:
                 f = self._frame
             if f is not None and self._run:
@@ -198,7 +206,13 @@ class DmxRouter:
         self.usb = None
         self.via = "ola"
         self.blank = {}
+        self.fps = 0                                    # USB: Bilder pro Sekunde hoechstens, 0 = jedes Show-Bild
         self._lock = threading.Lock()
+
+    def set_fps(self, fps):
+        self.fps = max(0, int(fps))
+        if self.usb is not None:
+            self.usb.max_fps = self.fps
 
     def set_via(self, via):
         via = "usb" if via == "usb" else "ola"
@@ -214,6 +228,7 @@ class DmxRouter:
             return self.ola
         if self.usb is None:
             self.usb = self.make_usb()
+            self.usb.max_fps = self.fps
         return self.usb
 
     def send(self, data):
