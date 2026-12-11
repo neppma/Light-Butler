@@ -1343,7 +1343,7 @@ class Show:
         if self.style_man:
             return self.style_man
         m = self.mx
-        if m and m.get("plan") and m.get("deck") is not None:
+        if m and m.get("deck") is not None and (m.get("plan") or m.get("genre") or m.get("grp")):   # Genre auch ohne Analyse
             if self.cfg["mixxx_genre_style"] < 0.5:
                 return None
             return self.gstyles.style_of_groups(m.get("grp")) or self.gstyles.style(m.get("genre"))   # Gruppe (Weihnachten) vor Genre

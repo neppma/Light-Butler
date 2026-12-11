@@ -702,7 +702,7 @@
   }
   function planMsg(d, k) {
     const it = d.item, m = d.marks;
-    if (!m || !m.du) return { type: 'plan', d: 11 + k, key: '', info: 'Keine Analyse am Musik-Rechner' };
+    if (!m || !m.du) return { type: 'plan', d: 11 + k, key: '', info: 'Keine Analyse am Musik-Rechner', genre: (it && it.genre) || '', grp: (it && it.grp) || '' };   // Genre auch ohne Analyse (11.12.2026)
     return { type: 'plan', d: 11 + k, key: String(it.path).slice(-60), title: m.title || ((it.artist ? it.artist + ' - ' : '') + (it.name || '')),
       du: m.du, ev: m.ev || [], en: m.en || [], cu: m.cu || [], se: m.se || [], genre: m.genre || it.genre || '', fp: m.fp || '',
       lvl: m.lvl || undefined, le: m.le || undefined, ki: it.kid || undefined };

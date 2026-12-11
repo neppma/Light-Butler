@@ -236,6 +236,7 @@ class MixxxLink:
         self.lib_last_t = 0.0           # wann das letzte Stueck kam (stockt die Uebertragung, sind Teile verloren)
         self.mac_ip, self.music_port = "", 0   # Absender der Bruecke und Port ihres Vorhoer-Servers (Seite /musik)
         self.infos = {}                 # Deck-Nr -> Text, warum es (noch) keinen Plan gibt (von der Bruecke)
+        self.tags = {}                  # Deck -> Genre/Gruppe eines Liedes ohne Analyse (Auto-DJ, 11.12.2026)
         self.genres = []                # [Genre, Anzahl Lieder] aus der Mixxx-Bibliothek (fuer die Genre-Stile im Panel)
         self.stats, self.stats_t = None, 0.0   # Statistik der Bibliothek von der Bruecke (Seite Statistik), Empfangszeit
         self.last_rx = 0.0
@@ -455,6 +456,10 @@ class MixxxLink:
                 d = int(msg.get("d", 0))
                 if not msg.get("key"):
                     self.plans.pop(d, None)                       # Lied ausgeworfen oder (noch) kein Plan
+                    if msg.get("genre") or msg.get("grp"):        # 11.12.2026: Genre auch ohne Analyse (Licht-Stil, Auto-DJ)
+                        self.tags[d] = {"genre": str(msg.get("genre") or "")[:40], "grp": str(msg.get("grp") or "")[:120]}
+                    else:
+                        self.tags.pop(d, None)
                     if msg.get("info"):
                         self.infos[d] = str(msg["info"])[:160]
                     else:
@@ -556,6 +561,8 @@ class MixxxLink:
                 p = {"type": "plan", "d": m["d"], "key": str(m.get("key") or "")[:64]}
                 if not p["key"]:
                     p["info"] = str(m.get("info") or "Keine Analyse am Musik-Rechner")[:160]
+                    p["genre"] = str(m.get("genre") or "")[:40]
+                    p["grp"] = str(m.get("grp") or "")[:120]
                 else:
                     p["title"] = str(m.get("title") or "")[:120]
                     p["du"] = _f(m.get("du"))
@@ -618,6 +625,9 @@ class MixxxLink:
                        "fbpm": d.get("fb", 0.0)})
             pl = self.plans.get(best)
             if pl is None:
+                tg = self.tags.get(best)
+                if tg:
+                    st["genre"], st["grp"] = tg["genre"], tg["grp"]
                 st["status"] = self.infos.get(best) or "Lied nicht erkannt oder noch nicht analysiert"
                 st["status_key"] = "" if self.infos.get(best) else "mx_unknown"   # Hinweis der Bruecke bleibt wie er ist
                 return st
