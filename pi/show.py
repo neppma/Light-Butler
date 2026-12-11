@@ -776,10 +776,12 @@ class Show:
                   or self.radar is not None)
         if not manual or (cfrozen and self.sc is None):   # STOP in AUTO: Bewegung laeuft wie in AUTO weiter
             self.mo = None
-            if self.auto_move:                                 # Bewegung per Knopf vorgegeben: die Muster der Szenen nutzen
+            vary = None if self.auto_move else self._move_vary()   # 11.12.2026: Bewegungsart wechselt mit der Musik (Einstellung)
+            if self.auto_move or vary:                         # Bewegung per Knopf vorgegeben: die Muster der Szenen nutzen
                 bpm_m = self.manual_bpm or (self.bpm if self.bpm > 0 else 120.0)
                 self.scenes.beatpos += dt * bpm_m / 60.0
-                self.scenes.motion(self, now, Scene(move=self.auto_move, mspeed=self.auto_speed or "mid"))
+                self.scenes.motion(self, now, Scene(move=self.auto_move or vary,
+                                                    mspeed=self.auto_speed or (self._pilot_speed() if vary else "mid")))
         self._nano_effect_tick(now, sm_on)
         with self.rig.lock:
             if self.showman is not None and self.showman.dirty and not sm_on:
@@ -2779,7 +2781,7 @@ class Show:
 
     def _fx_move(self, fx):
         """Bewegung fuer ein Geraet: die gewaehlte; nach der Musik bei lebhaften Geraeten je 8 Takte ein anderes Muster."""
-        m = self.sc.move if self.sc is not None else (self.auto_move or "auto")
+        m = self.sc.move if self.sc is not None else (self.auto_move or self._move_vary() or "auto")   # move_vary (11.12.2026)
         if self.sc is not None and (self.sc.fx.get(fx.name) or {}).get("move"):
             m = self.sc.fx[fx.name]["move"]                       # eigene Bewegung dieses Geraets in der Szene (29.11.2026)
         if m in ("auto", "duck", "fan") and fx.tdef.get("lively"):
@@ -4064,8 +4066,33 @@ class Show:
     def _pilot_speed(self):
         return {0: "slow", 1: "slow", 2: "mid"}.get(int(self.eff_tier()), "fast")
 
+    # Bewegungsarten nach Stufe fuer move_vary (11.12.2026, Wunsch Markus und Freund): ruhig ruhige, Vollgas lebhafte Muster
+    VARY_MOVES = {0: ("calm", "duck"), 1: ("duck", "horizontal", "vertical", "circle"),
+                  2: ("circle", "horizontal", "fan", "duck", "sweep", "random"), 3: ("sweep", "random", "circle", "fan")}
+
+    def _move_vary(self):
+        """Einstellung move_vary: je Phrase (8 Takte) eine andere Bewegungsart passend zur Stufe; Drop = Schwenk.
+        Aufbau, Stille und Ruhe: None (die Musik-Bewegung wie bisher). Aus = None = Licht wie frueher."""
+        if self.cfg["move_vary"] < 0.5 or self.state in ("idle", "gap", "build") or self.talk:
+            return None
+        if self.state == "drop":
+            return "sweep"
+        tier = max(0, min(3, int(self.eff_tier())))
+        pool = self.VARY_MOVES[tier]
+        ph = self.step // (8 * max(1, self.bar_len))
+        key = (ph, tier)
+        if getattr(self, "_mv_key", None) != key:
+            prev = getattr(self, "_mv_cur", None)
+            pick = [m for m in pool if m != prev] or list(pool)
+            self._mv_cur = random.Random(ph * 7 + tier).choice(pick)
+            self._mv_key = key
+        return self._mv_cur
+
     def _pilot_move(self):
         """Bewegungsknopf, der der Musik-Bewegung am aehnlichsten ist (Annaeherung, siehe _render_motion)."""
+        mv = self._move_vary()
+        if mv:
+            return mv                                  # mit move_vary: genau die Bewegung, die laeuft
         if self.state == "drop":
             return "sweep"
         return "random" if self.state == "build" or self.eff_tier() >= 2 else "duck"

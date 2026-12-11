@@ -77,6 +77,8 @@ DEFS = [
       0.30, 0.10, 1.00, 0.05, "s"),
     P(G_KICK, "kick_env_decay", "Nachleuchten nach Kick", "Wie lange die Kick-Aufhellung abklingt. Kleiner = knackiger.",
       0.22, 0.05, 1.00, 0.01, "s"),
+    P(G_TIER, "move_vary", "Bewegung wechselt mit der Musik", "An: AUTO waehlt je Phrase (8 Takte) selbst eine Bewegungsart passend zur Stufe (Chillen ruhig/Ente, Groove Ente/waagrecht/senkrecht/Kreis, Party Kreis/Faecher/Schwenk/Zufall, Vollgas lebhaft), beim Drop Schwenk; der Bewegungsknopf zeigt genau diese. Im Aufbau und in der Stille die Musik-Bewegung wie bisher. Eine von Hand gewaehlte Bewegung geht vor. Aus = wie bisher.",
+      0.0, 0.0, 1.0, 1.0, "switch:aus|an"),
     P(G_KICK, "auto_solo", "Geraete der Reihe nach", "Wie im Show-Assistenten: In AUTO spielt immer nur eine Gruppe (Moving Head, Nanoleaf, Spider, Eyes/Derby, Washes), der Wechsel kommt auf dem Beat, das Ambiente bleibt. Bei Drop und Stille arbeiten alle wie immer. 0 = aus.",
       0.0, 0, 1, 1, ""),
     P(G_KICK, "auto_solo_bars", "Geraete der Reihe nach: Takte", "So viele Takte bleibt eine Gruppe dran, bevor die naechste kommt.",
