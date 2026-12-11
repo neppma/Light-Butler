@@ -2484,7 +2484,7 @@ def _watch_hosts(show, every=5.0):
     hosts += [(names[n], fx.target, 80) for n in names for fx in show.rig.fixtures if fx.name == n and fx.target]
     if getattr(show.rig, "nano", None):
         hosts.append(("Nanoleaf", show.rig.nano["host"], int(show.rig.nano.get("port", 16021))))
-    if getattr(show, "home", None) is not None:              # HomeMatic-CCU (Bereich Haus)
+    if getattr(show, "home", None) is not None and (show.home.ccu.get("host") or "").strip():   # CCU nur, wenn eingetragen (11.12.2026)
         hosts.append(("CCU", show.home.ccu["host"], int(show.home.ccu["ports"].get("HmIP-RF", 2010))))
     show.reach = {n: None for n, _, _ in hosts}
     show.reach_ip = {n: ip for n, ip, _ in hosts}
