@@ -119,7 +119,7 @@ def fixture_list(rig):
                     "target": fx.target or "", "locked": fx.locked, "attrs": attrs_for(fx),
                     "map": [{"param": p, "ch": c, "locked": p in fx.locked_params or fx.locked, "limit": fx.limits.get(p)}
                             for p, c in sorted(fx.map.items(), key=lambda kv: kv[1])],
-                    "desc": fx.tdef.get("desc", {})})
+                    "desc": fx.tdef.get("desc", {}), "parts": [str(x) for x in fx.tdef.get("parts") or []]})
     return out
 
 

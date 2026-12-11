@@ -984,7 +984,7 @@ def render(plan, song, parts, opts, seed=0, steps=None):
                     _storm(tk, role, s, d, parts, flash_ok)
                     _play(tk, role, s, parts, opts, rng, None, goboes)
             if opts["laser"] and s["laser"]:                     # Eyes und Derby: Laser nur am Drop
-                for f in parts.get("fx", []):
+                for f in [x for r in ROLES if r != "laser" for x in parts.get(r, [])]:   # Eyes, Derby, King Kong (11.12.2026)
                     if "laser" in _attrs([f]):
                         tk.clip({"fixture": f["name"]}, "laser", t, d, "laser", laser_pulse=1.0, duty=0.5, laser_color="bunt", laser_pattern=s["i"] % 16)
         elif s.get("lead") == "wave" and steps:                  # Lichtwelle durch den Raum
@@ -1042,7 +1042,32 @@ def suggest(doc, meta, opts, peaks=None, refine=None, stems=None, room=None):
         plan = refine(plan, song)
     own = [g for g in doc.get("groups") or [] if not str(g.get("id", "")).startswith("raum_")]
     new = dict(doc, tracks=render(plan, song, parts, opts, seed, steps), groups=own + groups, scene_clips=[], scenes=[])
+    new["tracks"] += multi_parts(new["tracks"], meta, new["groups"])
     return new, plan, song
+
+
+PART_LIGHTS = ("center_beam", "motif", "strip1", "strip2")    # eigene Lichter von Geraeten mit Teilen (King Kong)
+
+
+def multi_parts(tracks, meta, own_groups=()):
+    """11.12.2026 (Freund: King Kong blieb im Assistenten dunkel): Geraete mit mehreren Lichtern (Typ-Schluessel parts) bekommen
+    die Dimmer-Clips ihrer Gruppe auch auf Center-Beam, Bodenpunkte und LED-Ringe. Ohne solche Geraete: keine neue Spur."""
+    multi = [f for f in meta["fixtures"] if f.get("parts") and not f.get("locked")]
+    if not multi:
+        return []
+    groups = {g["id"]: set(g["fixtures"]) for g in list(meta.get("groups") or []) + list(own_groups)}
+    out = []
+    for f in multi:
+        have = {a["attr"] for a in f["attrs"]}
+        clips = [c for t in tracks if t["attr"] == "dimmer" and (t["target"].get("fixture") == f["name"]
+                                                                 or f["name"] in groups.get(t["target"].get("group"), ()))
+                 for c in t["clips"]]
+        if not clips:
+            continue
+        for p in PART_LIGHTS:
+            if p in have:
+                out.append({"target": {"fixture": f["name"]}, "attr": p, "keys": [], "clips": [json.loads(json.dumps(c)) for c in clips]})
+    return out
 
 
 # ---- Claude als Zusatz ---------------------------------------------------------------------------------------------------
