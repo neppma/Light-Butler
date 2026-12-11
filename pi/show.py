@@ -839,6 +839,10 @@ class Show:
                 self._render_aimlight()                       # Ziel: nur Vega und Docooler, weiss
             elif self.sc is not None:
                 self.scenes.render(self, now, dt, self.sc)
+                if self.cfg["amb_scenes"] > 0.5 and not self.sc.special:     # 11.12.2026: Ambiente, das die Szene dunkel
+                    dark = {fx.name for fx in self.rgb_amb if not any(fx.get(k) for k in ("r", "g", "b") if k in fx.map)}
+                    if dark:                                                 # laesst, mit Grundhelligkeit
+                        self._render_ambient(now, dt, 0.0, only=dark)
             elif self.state == "idle":
                 self._render_idle(now, dt)
             elif self.state == "gap":
@@ -2456,10 +2460,12 @@ class Show:
             return self.wheel_name((now * 0.08) % 1.0)
         return self.wheel_name(self.hue)
 
-    def _render_ambient(self, now, dt, flash):
+    def _render_ambient(self, now, dt, flash, only=None):
         """Theke/Couchtisch (WLED): ruhig, sehr langsame Lautstaerke, kein Beat-Pulsieren.
-        Totband: Werte werden nur gesendet, wenn sie sich merklich aendern (kein Flackern)."""
+        Totband: Werte werden nur gesendet, wenn sie sich merklich aendern (kein Flackern). only = nur diese Namen."""
         for ai, fx in enumerate(self.rgb_amb):
+            if only is not None and fx.name not in only:
+                continue
             b = max(self.dim * self.loud_k * (0.35 + 0.25 * self.level_amb), self.cfg["amb_idle"])   # nie dunkler als die Grundhelligkeit
             tgt = self._acolor(b, ai / max(1, len(self.rgb_amb) - 1), fx, 0)[:3]
             if self.auto_color == "white":
@@ -2474,7 +2480,8 @@ class Show:
             if old is None or flash > 0.05 or max(abs(a - b2) for a, b2 in zip(vals, old)) >= 3:
                 self.amb_sent[fx.name] = vals
             fx.set_color(*self.amb_sent[fx.name])
-            fx.set("dimmer", 255)
+            if "dimmer" in fx.map:                     # 11.12.2026: Nebelmaschine mit LEDs hat keinen Dimmer
+                fx.set("dimmer", 255)
             if "strobe" in fx.map:
                 fx.set("strobe", 0)
 
@@ -2889,7 +2896,7 @@ class Show:
         age: Bilder seit dem Start. Der Effektband bekommt in den ersten 4 Bildern (100 ms) nur das Preset (Solid weiss) und
         bleibt dunkel, damit WLED es laden kann, bevor er im Takt der anderen mitblitzt."""
         sync = self.cfg["blitz_band_sync"] > 0.5
-        amb = set(id(f) for f in self.rgb_amb)
+        amb = set(id(f) for f in self.rgb_amb if not (f.fog and f.zones()))   # 11.12.2026: Nebelmaschine mit LEDs blitzt
         if own and not steady:
             self._own_strobe(hz)
         for fx in self.rig.fixtures:
@@ -5327,7 +5334,8 @@ class Show:
                 self.paint(fx, zi, 0, 0, 0, uv=1.0)
         for fx in self.rgb_amb:
             fx.set_color(255, 255, 255)
-            fx.set("dimmer", 255)
+            if "dimmer" in fx.map:                     # Nebelmaschine mit LEDs: ohne Dimmer
+                fx.set("dimmer", 255)
         for fx in self.spot:
             fx.set("dimmer", 255)
             fx.set("shutter", 255)
@@ -5356,7 +5364,8 @@ class Show:
                 fx.set("strobe", 0)
         for fx in self.rgb_amb:
             fx.set_color(*[255 * clamp01(c) * self.master for c in (r, g, b)])
-            fx.set("dimmer", 255)
+            if "dimmer" in fx.map:                     # Nebelmaschine mit LEDs: ohne Dimmer
+                fx.set("dimmer", 255)
 
     def _render_manual_build(self, now, dt):
         """WOW!: Strobo im BPM-Raster. Je 2 Beats doppelt so schnell (1/4, 1/8, 1/16, 1/32 Noten) und heller,
@@ -5437,7 +5446,8 @@ class Show:
                 fx.set("strobe", 0)
         for fx in self.rgb_amb:
             fx.set_color(*[255 * clamp01(c) * self.master for c in (max(r, fl), max(g, fl), max(bl, fl))])
-            fx.set("dimmer", 255)
+            if "dimmer" in fx.map:                     # Nebelmaschine mit LEDs: ohne Dimmer
+                fx.set("dimmer", 255)
         for fx in self.spot:
             fx.set("dimmer", 255 * self.master * max(lvl, fl))
             fx.set("shutter", 255)

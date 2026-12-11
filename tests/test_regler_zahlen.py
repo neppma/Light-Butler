@@ -10,4 +10,5 @@ check("numPairs(as)" in js and "numPairs(am)" in js, "Ziel: Position und Arme be
 check("numPairs(p)})}" in js, "Szene: Kanaele je Geraet bekommen Zahlenfelder")
 check("S.aim&&AIMEDIT?'block':'none'" in js, "Ziel-Regler nur beim Bearbeiten")
 check("rg.dispatchEvent(new Event('input'" in js, "Zahl schiebt den Regler und loest dasselbe aus wie Ziehen")
+check("'✓ Gespeichert'" in js and "b.disabled=!ch" in js, "Szene: Speichern nur aktiv bei Aenderung, sonst grau mit Gespeichert")
 finish("test_regler_zahlen")

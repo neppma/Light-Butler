@@ -97,6 +97,29 @@ check("paket_das_es_nicht_gibt_xyz" in err and "Installer" in err and rd(os.path
       f"fehlendes Paket: nichts geaendert, Hinweis auf den Installer ({err[:60]})")
 check(update.missing_modules([os.path.dirname(update.__file__)]) == update.missing_modules([os.path.dirname(update.__file__)]), "Pruefung wiederholbar")
 
+# Download unterwegs beschaedigt (Bad CRC-32, 11.12.2026): neu laden, sonst nichts aendern
+GOOD = fake_zip()
+i = GOOD.index(b"# neu")
+BAD = GOOD[:i] + b"X" + GOOD[i + 1:]
+check(update.zip_ok(GOOD) and not update.zip_ok(BAD) and not update.zip_ok(GOOD[:100]), "kaputtes ZIP wird erkannt")
+seq = [BAD, GOOD]
+def get_seq(url, timeout=20, limit=0):
+    return seq.pop(0) if url == update.ZIP_URL else get(url)
+u4 = update.Updater(base, get=get_seq)
+u4.run()
+check(rd(os.path.join(base, "show.py")).startswith("# neu"), "einmal beschaedigt: zweiter Versuch klappt")
+update.Updater(base, get=get).undo()
+def get_bad(url, timeout=20, limit=0):
+    return BAD if url == update.ZIP_URL else get(url)
+u5 = update.Updater(base, get=get_bad)
+try:
+    u5.run()
+    err = ""
+except ValueError as e:
+    err = str(e)
+check("beschaedigt" in err and rd(os.path.join(base, "show.py")) == "# alt\n" and not u5.want_restart,
+      "immer beschaedigt: nichts geaendert, verstaendliche Meldung")
+
 # Entwicklungsordner
 dev = os.path.join(tmp, "projekt", "pi")
 os.makedirs(os.path.join(tmp, "projekt", ".git"))

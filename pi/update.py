@@ -43,6 +43,18 @@ def _get(url, timeout=20, limit=MAX_ZIP):
     return data
 
 
+DL_TRIES = 3
+
+
+def zip_ok(data):
+    """True, wenn das ZIP vollstaendig und ohne Pruefsummenfehler ist."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            return z.testzip() is None
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError):
+        return False
+
+
 def dev_checkout(base=HERE):
     """Entwicklungsordner (git): dort nie per Knopf aktualisieren."""
     d = os.path.dirname(base)
@@ -215,8 +227,16 @@ class Updater:
                   msg="Neuer Stand auf GitHub." if newer else "Du hast den neuesten Stand.")
 
     def run(self):
-        self._set(msg="Lade den neuesten Stand von GitHub …")
-        data = self.get(ZIP_URL, timeout=120)
+        data = None
+        for i in range(DL_TRIES):                             # 11.12.2026: Download unterwegs beschaedigt (Bad CRC-32
+            self._set(msg="Lade den neuesten Stand von GitHub …" + (" (Versuch %d)" % (i + 1) if i else ""))   # beim Freund)
+            got = self.get(ZIP_URL, timeout=120)                # -> pruefen und neu laden, sonst nichts tauschen
+            if zip_ok(got):
+                data = got
+                break
+        if data is None:
+            raise ValueError("Der Download kam %d-mal beschaedigt an (Netzwerk?). Nichts wurde geaendert, bitte spaeter "
+                             "nochmal probieren." % DL_TRIES)
         tmp = os.path.join(os.path.dirname(self.base), ".lb-update-tmp")
         shutil.rmtree(tmp, ignore_errors=True)
         try:

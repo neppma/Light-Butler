@@ -182,6 +182,8 @@ class Fixture:
         if param not in self.map:
             if self.tdef.get("custom") or self.extra.get("user_added"):     # eigene Typen: fehlende Kanaele (z. B. strobe) ignorieren
                 return
+            if param == "dimmer" and self.zones():          # 11.12.2026: Farbgeraet ohne Dimmer (FM-1500 als Ambiente): nichts zu tun
+                return
             raise KeyError(f"{self.name}: unbekannter Parameter '{param}'")
         self.values[param] = clamp(value)
 

@@ -417,6 +417,8 @@ DEFS = [
     P(G_AMB, "amb_idle", "Ambiente: Grundhelligkeit", "Theke, Couchtisch und Barlicht (Gruppe ambient) leuchten nie dunkler als das, auch in Stille und Pausen. Sie blinken nie mit; beim Strobe gehen sie fuer den Kontrast aus. 0 = Ambiente darf ganz dunkel werden.",
       0.25, 0.0, 0.6, 0.05, ""),
     # ---- Pixel-Matrix (WLED, DDP) ----------------------------------------------------------------
+    P(G_AMB, "amb_scenes", "Ambiente auch in Szenen", "An: Ambiente-Geraete (Gruppe ambient, zum Beispiel eine Nebelmaschine mit LEDs), die eine Szene dunkel laesst, leuchten mit der Grundhelligkeit in der Farbe der Show weiter, damit der Raum nie ganz finster ist. Nicht in Spezialszenen (Laser, Alles aus). Aus = wie frueher.",
+      0.0, 0.0, 1.0, 1.0, "switch:aus|an"),
     P(G_RADAR, "radar_s", "Radar: eine Umdrehung", "So lange braucht der Radar-Strahl (Knopf Radar im Raumplan) fuer eine Runde.", 4.0, 1.0, 20.0, 0.5, "s"),
     P(G_RADAR, "radar_band_m", "Radar: Streifen am Effektband", "So lang zieht der gruene Streifen hinter dem Strahl am Effektband nach (LED fuer LED). Der Strahl ist nicht ueberall gleich schnell, deshalb rechnet der Light-Butler fuer jede LED aus, wie schnell sie ausgeht.", 2.0, 0.3, 8.0, 0.1, "m"),
     P(G_RADAR, "radar_glow", "Radar: Nachleuchten", "So schnell glimmt ein Geraet ab, nachdem der Strahl es ueberstrichen hat (Zeit, bis es auf gut ein Drittel abgeklungen ist).", 1.5, 0.2, 6.0, 0.1, "s"),
